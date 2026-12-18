@@ -33,7 +33,7 @@
 }
 [data-theme='nuit'],
 [data-palette='nuit'] {
-  --theme-image: url(assets/sky.webp);
+  --theme-image: radial-gradient(ellipse at 18% 110%, #6477c9, #273e81 39%, #141e47 68%, #090f24);
   --rail: #090f1d;
   --side: #0e1729;
   --main: #121b2e;
@@ -54,7 +54,7 @@
 }
 [data-theme='graphite'],
 [data-palette='graphite'] {
-  --theme-image: url(assets/themes/graphite.webp);
+  --theme-image: linear-gradient(145deg, #121417, #414348 42%, #252729 42.2%, #141619);
   --rail: #0f1011;
   --side: #17181a;
   --main: #1c1d1f;
@@ -80,7 +80,7 @@
 [data-theme='creme'],
 [data-palette='creme'] {
   color-scheme: light;
-  --theme-image: url(assets/themes/creme.webp);
+  --theme-image: radial-gradient(ellipse at 10% 110%, #caa584, #f8e1c4 48%, #f5ebd6 48.4%, #ece0cb);
   --rail: #edddca;
   --side: #f9f0e2;
   --main: #fff9ee;
@@ -106,7 +106,7 @@
 }
 [data-theme='aurore'],
 [data-palette='aurore'] {
-  --theme-image: url(assets/themes/aurore.webp);
+  --theme-image: linear-gradient(125deg, #142437 8%, #167675 29%, #6ebda7 40%, #4f5285 58%, #241d4f 75%);
   --rail: #110f25;
   --side: #1b1535;
   --main: #161833;
@@ -130,7 +130,7 @@
 }
 [data-theme='kawaii'],
 [data-palette='kawaii'] {
-  --theme-image: url(assets/themes/kawaii.webp);
+  --theme-image: radial-gradient(ellipse at 90% 0%, #c7889d, #864f6b 37%, #52344e 65%, #301f36);
   --rail: #15111a;
   --side: #201925;
   --main: #241e2a;
@@ -156,7 +156,7 @@
 }
 [data-theme='pixel'],
 [data-palette='pixel'] {
-  --theme-image: url(assets/themes/pixel.webp);
+  --theme-image: linear-gradient(170deg, #393168 25%, #725797 25% 44%, #bb738f 44% 56%, #f9ad7e 56% 68%, #44386b 68%);
   --rail: #15132e;
   --side: #201e40;
   --main: #232247;
@@ -181,13 +181,14 @@
   --decor-max: 17%;
 }
 
-:root[data-theme] {
+:root[data-theme],
+#app.custom-wallpaper {
   --hover: color-mix(in srgb, var(--accent) 9%, transparent);
   --interactive: color-mix(in srgb, var(--accent) 13%, var(--raised));
   --control: color-mix(in srgb, var(--main) 74%, var(--rail));
   --shadow: 0 16px 55px color-mix(in srgb, var(--shade) 24%, transparent);
   --matte: color-mix(in srgb, transparent calc(var(--decor-max) * var(--decor)), var(--main));
-  --discussion: linear-gradient(var(--matte), var(--matte)), var(--theme-image) 28% center / cover;
+  --discussion: linear-gradient(var(--matte), var(--matte)), var(--wallpaper, var(--theme-image)) center / cover;
   font-family: var(--type);
   accent-color: var(--accent);
 }

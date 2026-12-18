@@ -173,3 +173,143 @@ test('Les décisions de modération empêchent de revenir par invitation', () =>
   send(0, 'moderate', { action: 'ban', member: 1 });
   assert.throws(() => send(0, 'space-join', { code }));
 });
+
+function staff() {
+  const ctx = fixture();
+  const { send, create, issue } = ctx;
+  const s = create({ template: 'study' });
+  const code = issue();
+  for (const id of [2, 3]) send(id, 'space-join', { code });
+  const role = (name, permissions = []) => {
+    send(1, 'space-role', { name, permissions, color: '#123456' });
+    return s.roles.at(-1).id;
+  };
+  const assign = (member, ...roles) => send(1, 'space-assign', { member, roles });
+  return { ...ctx, role, assign, s, code };
+}
+
+test('Rôles cumulés et droits de serveur isolés des droits de la plateforme', () => {
+  const { role, assign, s, send, read, state, code } = staff();
+  const leader = role('Intendance', ['admin']);
+  const helper = role('Accueil', ['invite']);
+  const chat = role('Équipe', ['write', 'react']);
+  assert.throws(() => send(2, 'space-assign', { member: 2, roles: [leader] }));
+  assert.throws(() => send(0, 'space-settings', { name: 'Global', emblem: 'Cloud' }));
+  assert.throws(() => send(1, 'space-everyone', { permissions: ['admin'] }));
+  assert.throws(() => send(1, 'space-role', { name: 'Intendance', permissions: [], color: '#123456' }));
+  assert.throws(() => send(1, 'space-role', { name: 'Test', permissions: ['foo'], color: '#123456' }));
+  assert.throws(() => send(1, 'space-role', { name: 'Test', permissions: [], color: ';background:url()' }));
+  assign(2, leader);
+  send(2, 'space-settings', { name: 'Club', emblem: 'Cloud' });
+  assert.equal(s.name, 'Club');
+  assert.equal(read(2).moderation, undefined);
+  assert.throws(() => send(2, 'moderate', { action: 'kick', member: 3 }));
+  assert.throws(() => send(2, 'space-assign', { member: 3, roles: [leader] }));
+  assert.throws(() => send(2, 'space-role', { name: 'Test', permissions: ['admin'], color: '#123456' }));
+  assert.throws(() => send(2, 'space-delete-role', { id: leader }));
+  assert.throws(() => send(2, 'remove-member', { member: 1 }));
+  send(2, 'space-assign', { member: 3, roles: [helper, chat] });
+  assert.equal(read(3).spaceInvites[0].code, code);
+  assert.throws(() => send(3, 'edit-channel', { id: s.channels[0].id, name: 'interdit' }));
+  send(2, 'edit-channel', { id: s.channels[0].id, name: 'modifié' });
+  assert.equal(s.channels[0].name, 'modifié');
+  assign(2);
+  assert.throws(() => send(2, 'space-settings', { name: 'Autre', emblem: 'Cloud' }));
+  assert.equal(read(2).spaceInvites.length, 0);
+  send(3, 'leave-space');
+  send(3, 'space-join', { code });
+  assert(s.roles.every((r) => !r.members.includes(3)));
+  assert.equal(read(3).spaceInvites.length, 0);
+  assert.equal(state.people[2].admin, false);
+});
+
+test('Salons privés, écriture restreinte et accès vocal vérifiés par le service', () => {
+  const { state, s, send, assign, read, role } = staff();
+  const [main, room] = s.channels,
+    voice = s.channels.find((c) => c.group === 2);
+  const study = role('Révisions', ['voice']);
+  const author = role('Rédaction', ['write']);
+  send(1, 'edit-channel', { id: room.id, name: 'secret', access: [study], writers: [author] });
+  send(1, 'edit-channel', { id: voice.id, name: 'Studio', access: [study] });
+  send(1, 'post', { channel: room.id, text: 'résultats' });
+  assert.equal(read(2).messages.length, 0);
+  assert.equal(
+    read(2)
+      .servers.find((x) => x.id === s.id)
+      .channels.some((c) => c.id === room.id),
+    false,
+  );
+  assert(!mayRead(state, 2, room.id));
+  assert(!mayRead(state, 2, voice.id, true));
+  assert.throws(() => send(2, 'post', { channel: room.id, text: 'test' }));
+  assign(2, study);
+  assert(mayRead(state, 2, room.id));
+  assert(mayRead(state, 2, voice.id, true));
+  assert.equal(read(2).messages[0].text, 'résultats');
+  assert.throws(() => send(2, 'post', { channel: room.id, text: 'test' }));
+  assert.throws(() => send(2, 'poll', { channel: room.id, text: 'test', options: ['a', 'b'] }));
+  assign(2, study, author);
+  send(2, 'post', { channel: room.id, text: 'test' });
+  const id = state.messages.at(-1).id;
+  send(1, 'space-everyone', { permissions: [] });
+  assert.throws(() => send(2, 'pin', { id }));
+  assert.throws(() => send(2, 'react', { id, emoji: '✨' }));
+  assert.throws(() =>
+    send(2, 'post', {
+      channel: room.id,
+      text: 'test',
+      image: { name: 'image', url: 'data:image/png;base64,QQ==' },
+    }),
+  );
+  assert.throws(() => send(3, 'post', { channel: main.id, text: 'test' }));
+  send(2, 'edit', { id, text: 'autre' });
+  send(1, 'space-delete-role', { id: author });
+  assert.throws(() => send(2, 'edit', { id, text: 'encore' }));
+  assert.deepEqual(room.writers, []);
+  send(1, 'space-delete-role', { id: study });
+  assert.deepEqual(room.access, []);
+  assert(!mayRead(state, 2, room.id));
+  assert(!mayRead(state, 2, voice.id, true));
+  assert.deepEqual(read(2).messages, []);
+  assert.throws(() => assign(2, study));
+});
+
+test('Déplacer un salon conserve ses messages, son type et un accès commun', () => {
+  const { s, send, read } = staff();
+  const [first, second, third] = s.channels;
+  send(1, 'post', { channel: third.id, text: 'Bonjour' });
+  const op = { id: third.id, group: 1, before: first.id };
+  assert.throws(() => send(2, 'space-move', op));
+  assert.throws(() => send(1, 'space-move', { ...op, before: 'inconnu' }));
+  assert.throws(() => send(1, 'space-move', { ...op, group: 2, before: null }));
+  send(1, 'space-move', op);
+  assert.deepEqual(s.channels.slice(0, 3), [third, first, second]);
+  send(1, 'space-move', { id: third.id, group: 0 });
+  assert.equal(third.group, 0);
+  assert.equal(read(2).messages[0].channel, third.id);
+  for (const c of s.channels.filter((c) => c.group === 1 && c !== first))
+    send(1, 'edit-channel', { id: c.id, name: c.name, access: [] });
+  assert.throws(() => send(1, 'edit-channel', { id: first.id, name: 'inaccessible', access: [] }));
+  assert.throws(() => send(1, 'remove-channel', { id: first.id }));
+  assert.throws(() => send(1, 'space-move', { id: first.id, group: 0 }));
+  assert.equal(first.name, 'général');
+});
+
+test('Modération par rôle et hiérarchie des exclusions', () => {
+  const { s, role, assign, send, state } = staff();
+  const senior = role('Référents', ['remove']),
+    junior = role('Modération', ['remove', 'moderate']);
+  assign(2, senior);
+  assign(3, junior);
+  assert.throws(() => send(3, 'remove-member', { member: 2 }));
+  assert.throws(() => send(2, 'remove-member', { member: 1 }));
+  send(1, 'post', { channel: s.channels[0].id, text: 'essai' });
+  const id = state.messages[0].id;
+  assert.throws(() => send(2, 'delete', { id }));
+  send(3, 'delete', { id });
+  send(1, 'space-rank', { id: junior, delta: -1 });
+  assert.throws(() => send(2, 'remove-member', { member: 3 }));
+  send(3, 'remove-member', { member: 2 });
+  assert(!s.members.includes(2));
+  assert(!s.roles.some((r) => r.members.includes(2)));
+});

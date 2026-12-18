@@ -168,3 +168,108 @@ test('Mise à jour obligatoire après détection vérifiée, même hors ligne, e
   assert((await offline.apply()).available);
   assert(!(await guard(dir, source, cache).inspect()).available);
 });
+
+test('Les règles globales ferment les inscriptions, persistent et préservent les comptes existants', async (t) => {
+  const file = path.join(temp(t), 'db');
+  const founder = account('Gris');
+  const guest = account('Vert');
+  const host = createService(file, provider);
+  await host.request('root', 'register', founder);
+  await host.request('root', 'state', {
+    op: { type: 'moderate', action: 'policy', key: 'registrations', value: false },
+  });
+  const next = createService(file, provider);
+  await assert.rejects(next.request('guest', 'registration-code', guest), /inscriptions sont fermées/);
+  await assert.rejects(next.request('guest', 'register', guest), /inscriptions sont fermées/);
+  const own = (await next.request('root', 'login', founder)).data;
+  assert.equal(own.moderation.policy.registrations, false);
+  await next.request('root', 'state', {
+    op: { type: 'moderate', action: 'policy', key: 'registrations', value: true },
+  });
+  const user = (await next.request('guest', 'register', guest)).data;
+  assert(!user.moderation && !user.policy);
+  assert.equal(user.settings.shareActivity, false);
+});
+
+test('Les restrictions sont appliquées aux opérations réelles, y compris les anciennes créations de serveurs', () => {
+  const s = init();
+  const policy = (key, value, who = 0) => apply(s, who, { type: 'moderate', action: 'policy', key, value });
+  assert.throws(() => policy('posting', false, 1));
+  assert.throws(() => policy('__proto__', true));
+  assert.throws(() => policy('groups', 0));
+  assert.throws(() => policy('slow', 86400));
+  const post = { type: 'post', channel: 'home-1-main', text: 'Salut' };
+  apply(s, 1, post);
+  const id = s.messages[0].id;
+  for (const [key, attempts] of [
+    ['requests', [{ type: 'request', name: 'Sora' }]],
+    [
+      'invitations',
+      [{ type: 'member' }, { type: 'space-join' }, { type: 'space-invite' }, { type: 'group', members: [0] }],
+    ],
+    ['servers', [{ type: 'server' }, { type: 'space-create' }]],
+    ['groups', [{ type: 'group' }]],
+    ['posting', [post, { type: 'edit', id, text: 'Remplacement' }, { type: 'pin', id }]],
+    ['polls', [{ type: 'poll', channel: post.channel }]],
+    ['reactions', [{ type: 'react', id, emoji: '👍' }]],
+    ['images', [{ ...post, image: { url: 'data:image/png;base64,QQ==' } }]],
+  ]) {
+    policy(key, false);
+    for (const op of attempts) assert.throws(() => apply(s, 1, op), /désactivée par l’administration/);
+    policy(key, true);
+  }
+  policy('slow', 60);
+  apply(s, 1, post);
+  apply(s, 1, { type: 'delete', id: s.messages.at(-1).id });
+  assert.throws(() => apply(s, 1, { ...post, channel: 'home-1-music' }), /Mode lent/);
+  apply(s, 2, { ...post, channel: 'home-2-main' });
+  policy('slow', 0);
+  apply(s, 1, post);
+  assert(snapshot(s, 0).moderation.history.some((entry) => entry.description.includes('Mode lent')));
+});
+
+test('La suspension temporaire bloque uniquement les échanges écrits et protège les comptes administrateurs', () => {
+  const s = init();
+  const timeout = (member, minutes) => apply(s, 0, { type: 'moderate', action: 'timeout', member, minutes });
+  const post = { type: 'post', channel: 'home-1-main', text: 'Salut' };
+  assert.throws(() => timeout(0, 10));
+  assert.throws(() => timeout(1, -1));
+  timeout(1, 60);
+  assert.throws(() => apply(s, 1, post), /suspendu/);
+  assert.throws(() => apply(s, 1, { ...post, channel: 'dm-0-1' }), /suspendu/);
+  assert(snapshot(s, 0).moderation.members[1].until > Date.now());
+  apply(s, 1, { type: 'note', member: 1, text: 'privée' });
+  timeout(1, 0);
+  apply(s, 1, post);
+  timeout(1, 10);
+  s.timeouts[1] = Date.now() - 10;
+  apply(s, 1, post);
+  timeout(1, 10);
+  apply(s, 0, { type: 'moderate', action: 'role', member: 1, value: true });
+  assert.throws(() => timeout(1, 10));
+  assert.throws(() => apply(s, 1, { type: 'moderate', action: 'language', member: 0, langue: 'en' }));
+  assert(!s.timeouts[1]);
+  assert(!JSON.stringify(snapshot(s, 0)).includes('privée'));
+});
+
+test('Gestion d’un espace sans accès supplémentaire aux codes, aux salons ou aux messages', () => {
+  const s = init();
+  const post = { type: 'post', channel: 'home-1-main', text: 'uniquement chez Yuki' };
+  const server = 'home-1';
+  const moderate = (action, value) => apply(s, 0, { type: 'moderate', action, server, value });
+  apply(s, 1, post);
+  apply(s, 1, { type: 'space-invite', server });
+  const code = s.spaceInvites[0].code;
+  const admin = snapshot(s, 0);
+  assert(!JSON.stringify(admin).includes(code));
+  assert(!JSON.stringify(admin).includes(post.text));
+  assert(admin.moderation.spaces.find((room) => room.id === server).invite);
+  moderate('revoke-invites');
+  assert.throws(() => apply(s, 2, { type: 'space-join', code }));
+  assert.throws(() => apply(s, 1, { type: 'moderate', action: 'read-only', server, value: true }));
+  moderate('read-only', true);
+  assert.throws(() => apply(s, 1, post), /lecture seule/);
+  apply(s, 2, { ...post, channel: 'home-2-main' });
+  moderate('read-only', false);
+  apply(s, 1, post);
+});

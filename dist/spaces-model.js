@@ -129,9 +129,158 @@ const KumoSpacesModel = (() => {
     });
   }
 
+  // Les droits sont locaux au serveur. « admin » ne donne aucun droit sur l’hôte.
+  const defaults = ['write', 'attach', 'react', 'poll', 'pin', 'voice'];
+  const permissions = [...defaults, 'invite', 'moderate', 'remove', 'admin'];
+  const rolesOf = (s, id) => (s?.roles || []).filter((r) => r.members.includes(id));
+  function can(s, who, permission, c) {
+    if (!s || s.kind === 'group' || !s.members.includes(who)) return false;
+    const roles = rolesOf(s, who);
+    if (s.owner === who || roles.some((r) => r.permissions.includes('admin'))) return true;
+    const granted = (key) =>
+      (s.everyone ?? defaults).includes(key) || roles.some((r) => r.permissions.includes(key));
+    // null = tous les membres ; [] = uniquement les administrateurs.
+    const included = (ids) => ids == null || roles.some((r) => ids.includes(r.id));
+    if (c && !included(c.access)) return false;
+    if (permission === 'read') return c?.group !== 2 || granted('voice');
+    if (['write', 'attach', 'poll'].includes(permission) && (!granted('write') || !included(c?.writers)))
+      return false;
+    return granted(permission);
+  }
+  function canRemove(s, who, target) {
+    if (target === s.owner || target === who || !can(s, who, 'remove')) return false;
+    if (s.owner === who) return true;
+    if (can(s, target, 'admin')) return false;
+    if (can(s, who, 'admin')) return true;
+    const rank = (id) => {
+      const index = s.roles.findIndex((r) => r.members.includes(id));
+      return index < 0 ? s.roles.length : index;
+    };
+    return rank(who) < rank(target);
+  }
+  function ids(s, values) {
+    valid(
+      Array.isArray(values) && values.length <= 40 && values.every((id) => s.roles?.some((r) => r.id === id)),
+      'Ce rôle n’existe plus.',
+    );
+    return [...new Set(values)];
+  }
+  const checked = (values, choices) => {
+    valid(
+      Array.isArray(values) && values.length <= choices.length && values.every((p) => choices.includes(p)),
+      'Vérifie les permissions choisies.',
+    );
+    return [...new Set(values)];
+  };
+  function manage(s, who, op) {
+    valid(can(s, who, 'admin'), 'Administration du serveur requise.');
+    const owner = s.owner === who;
+    const roles = s.roles || [];
+    const role = roles.find((r) => r.id === op.id);
+    const protectedRole = (r) => r.permissions.includes('admin');
+    const editable = (r) => owner || !protectedRole(r);
+    switch (op.type) {
+      case 'space-everyone':
+        s.everyone = checked(op.permissions, defaults);
+        break;
+      case 'space-assign': {
+        valid(
+          s.members.includes(op.member) && (owner || !can(s, op.member, 'admin')),
+          'Ce membre est protégé.',
+        );
+        const wanted = ids(s, op.roles);
+        for (const r of roles) {
+          if (wanted.includes(r.id) === r.members.includes(op.member)) continue;
+          valid(editable(r), 'Seul le propriétaire peut nommer des administrateurs.');
+        }
+        for (const r of roles)
+          r.members = wanted.includes(r.id)
+            ? [...new Set([...r.members, op.member])]
+            : r.members.filter((x) => x !== op.member);
+        break;
+      }
+      case 'space-role': {
+        valid(op.id == null || (role && editable(role)), 'Ce rôle est protégé ou a été supprimé.');
+        valid(role || roles.length < 40, 'Limite de 40 rôles atteinte.');
+        const name = typeof op.name === 'string' ? op.name.normalize('NFKC').trim() : '';
+        valid(
+          name &&
+            name.length <= 28 &&
+            !/[\u0000-\u001f]/u.test(name) &&
+            !roles.some((r) => r !== role && r.name.toLowerCase() === name.toLowerCase()),
+          'Choisis un nom de rôle unique de 1 à 28 caractères.',
+        );
+        valid(typeof op.color === 'string' && /^#[0-9a-f]{6}$/i.test(op.color), 'Couleur invalide.');
+        const values = { name, color: op.color, permissions: checked(op.permissions, permissions) };
+        valid(editable(values), 'Seul le propriétaire peut créer un rôle administrateur.');
+        if (role) Object.assign(role, values);
+        else (s.roles ||= []).push({ ...values, id: crypto.randomUUID(), members: [] });
+        break;
+      }
+      case 'space-delete-role':
+        valid(role && editable(role), 'Ce rôle est protégé ou a été supprimé.');
+        s.roles = roles.filter((r) => r !== role);
+        for (const c of s.channels)
+          for (const field of ['access', 'writers'])
+            if (c[field]) c[field] = c[field].filter((id) => id !== op.id);
+        break;
+      case 'space-rank': {
+        valid(role && editable(role) && [1, -1].includes(op.delta), 'Ce rôle ne peut pas être déplacé.');
+        const i = roles.indexOf(role),
+          j = i + op.delta;
+        valid(roles[j] && editable(roles[j]), 'Ce rôle ne peut pas être déplacé.');
+        [roles[i], roles[j]] = [roles[j], roles[i]];
+        break;
+      }
+      case 'space-move': {
+        const c = s.channels.find((item) => item.id === op.id);
+        const group = op.group;
+        valid(
+          c && [0, 1, 2].includes(group) && (group === 2) === (c.group === 2),
+          'Déplace le salon vers une catégorie du même type.',
+        );
+        const rest = s.channels.filter((item) => item !== c);
+        valid(
+          group === c.group ||
+            !rest.some(
+              (x) =>
+                x.group === group &&
+                x.name.normalize('NFKC').toLowerCase() === c.name.normalize('NFKC').toLowerCase(),
+            ),
+          'Un salon porte déjà ce nom dans cette catégorie.',
+        );
+        valid(
+          (group === 1 && c.access == null) || rest.some((x) => x.group === 1 && x.access == null),
+          'Conserve un salon textuel ouvert à tous.',
+        );
+        const at =
+          op.before == null ? rest.length : rest.findIndex((x) => x.id === op.before && x.group === group);
+        valid(at >= 0, 'Ce salon a changé de place. Réessaie.');
+        c.group = group;
+        rest.splice(at, 0, c);
+        s.channels = rest;
+        break;
+      }
+    }
+  }
+
+  function access(s, c, op) {
+    const next = {};
+    for (const key of ['access', 'writers']) {
+      if (!Object.hasOwn(op, key)) continue;
+      next[key] = op[key] === null ? null : ids(s, op[key]);
+    }
+    valid(
+      c.group !== 1 ||
+        next.access == null ||
+        s.channels.some((x) => x !== c && x.group === 1 && x.access == null),
+      'Conserve un salon textuel ouvert à tous.',
+    );
+    return next;
+  }
   // Un code par serveur, généré sur l’hôte. L’état public des serveurs ne contient aucun code.
   const active = (invite) => invite.expiresAt > Date.now() && (!invite.limit || invite.uses < invite.limit);
-  const managed = (s, who) => s && s.kind !== 'group' && s.owner === who && s.members.includes(who);
+  const managed = (s, who) => can(s, who, 'invite');
   function directory(state, who) {
     const invitations = state.spaceInvites || [];
     const owned = new Set(state.servers.filter((s) => managed(s, who)).map((s) => s.id));
@@ -155,7 +304,7 @@ const KumoSpacesModel = (() => {
   }
   function issue(state, who, op) {
     const server = state.servers.find((s) => s.id === op.server);
-    valid(managed(server, who), 'Seul le propriétaire du serveur peut gérer les invitations.');
+    valid(managed(server, who), 'Droit de gérer les invitations requis.');
     const invitations = (state.spaceInvites || []).filter(active);
     const current = invitations.find((i) => i.server === server.id);
     if (op.type === 'space-revoke') {
@@ -203,6 +352,7 @@ const KumoSpacesModel = (() => {
   // Exclusion explicite, départ volontaire et transfert de propriété ont des effets différents.
   function depart(state, server, member, removed) {
     if (server.kind === 'group') return;
+    for (const role of server.roles || []) role.members = role.members.filter((id) => id !== member);
     if (state.spaceLastJoin?.[member] === server.id) delete state.spaceLastJoin[member];
     if (server.owner === member && state.spaceInvites) {
       state.spaceInvites = state.spaceInvites.filter((i) => i.server !== server.id);
@@ -237,6 +387,20 @@ const KumoSpacesModel = (() => {
         throw Error('Action inconnue.');
     }
   }
-  return { templates, channels, directory, apply, depart, photo };
+  return {
+    templates,
+    channels,
+    directory,
+    apply,
+    depart,
+    photo,
+    can,
+    rolesOf,
+    canRemove,
+    manage,
+    access,
+    permissions,
+    defaults,
+  };
 })();
 if (typeof module !== 'undefined') module.exports = KumoSpacesModel;

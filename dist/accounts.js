@@ -94,6 +94,7 @@ const KumoAccounts = (() => {
     if (!model.community.active(db.state, id)) throw Error('Ce compte est banni de ce serveur Kumo.');
   }
   function registration(db, input) {
+    model.community.registration(db.state);
     const name = model.normalize(input.name);
     model.validName(name);
     if (db.state.people.some((p) => model.key(p.name) === model.key(name)))

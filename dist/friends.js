@@ -10,7 +10,7 @@ const KumoFriends = (() => {
   const names = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
   const sortByName = (a, b) => names.compare(a.name, b.name);
   const online = (p) => p.status !== 'offline';
-  const subtitle = (p) => (online(p) && p.activity) || statuses[p.status] || 'Hors ligne';
+  const subtitle = (p) => (online(p) && KumoActivity.label(p)) || statuses[p.status] || 'Hors ligne';
   const blocked = (id) => data.settings?.blocked?.includes(id) || false;
   const starred = (id) => data.settings?.favorites?.includes(id) || false;
   const count = (n) => (n ? `<span class="count">${n > 99 ? '99+' : n}</span>` : '');
@@ -79,8 +79,8 @@ const KumoFriends = (() => {
       $('#channels').scrollTop = 0;
     }
     const inbox = $('#kf-inbox');
-    inbox.classList.toggle('active', home());
-    inbox.setAttribute('aria-pressed', String(home()));
+    inbox.classList.toggle('active', home() && !KumoActivity.active);
+    inbox.setAttribute('aria-pressed', String(home() && !KumoActivity.active));
     $('#kf-requests').innerHTML = count(incoming().length);
     sideList();
   }
@@ -167,7 +167,7 @@ const KumoFriends = (() => {
                   : '';
             return `<button class="user-row kf-thread ${active ? 'active' : ''} ${kind === 'groups' ? 'kg-group' : ''}"
             aria-pressed="${active}" data-act="${kind === 'groups' ? 'kg-open' : 'dm'}" data-id="${esc(item.id)}" title="${esc(item.name)} · ${esc(item.description)}">
-          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut">${esc(item.description)}</small></span>${trailing}
+          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut" ${kind === 'groups' ? '' : 'data-now-playing="' + item.id + '"'}>${esc(item.description)}</small></span>${trailing}
         </button>`;
           })
           .join('')
@@ -230,6 +230,7 @@ const KumoFriends = (() => {
   }
 
   function draw() {
+    if (KumoActivity.active && home()) return KumoActivity.draw();
     reset();
     if (!$('#kf-main-search')) {
       $('#friends').innerHTML = `<div class="friends-in kf-home">
@@ -321,7 +322,7 @@ const KumoFriends = (() => {
       return `<div class="friend-row kf-row" role="group" aria-label="${esc(p.name)}">
         <button class="friend-bio" data-act="member" data-id="${p.id}" title="Voir le profil de ${esc(p.name)}">
           ${face(p, 42, friends)}<span class="user-text">
-            <span class="user-line">${username(p)}</span><small class="cut">${esc(label)}</small>
+            <span class="user-line">${username(p)}</span><small class="cut" ${friends ? 'data-now-playing="' + p.id + '"' : ''}>${esc(label)}</small>
           </span>
         </button>
         ${buttons(p, true)}
@@ -352,7 +353,9 @@ const KumoFriends = (() => {
   function empty(query, total) {
     if (friendTab === 'all' && !total && !query && !favoritesOnly) {
       return `<section class="first kf-welcome">
-        <div class="kf-hero"><div class="night-view"></div>
+        <div class="kf-hero"><div class="night-view">${me().banner ? '<img class="welcome-cover" src="' + esc(me().banner) + '" alt="">' : ''}
+            <button type="button" class="kf-custom" data-act="custom-profile">${icon('Pencil', 15)} Personnaliser</button>
+          </div>
           <button class="kf-portrait" data-act="member" data-id="${who}" title="Voir mon profil" aria-label="Voir mon profil">${face(me(), 66)}</button>
         </div>
         <h2>Bienvenue, ${esc(me().name)} !</h2>
@@ -504,7 +507,7 @@ const KumoFriends = (() => {
       return;
     const side = e.target.id === 'kf-side-search';
     const main = e.target.id === 'kf-main-search';
-    if (home() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    if (!KumoActivity.active && home() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       const input =
         app.classList.contains('left-open') || ($('.kf-toolbar')?.hidden && !mobile.matches)
           ? $('#kf-side-search')

@@ -63,6 +63,19 @@ async function installBridge() {
   const firstScan = gate.inspect().catch(() => {});
   setInterval(() => gate.inspect().catch(() => {}), 60000).unref();
   const checked = (e) => e.senderFrame === e.sender.mainFrame && e.senderFrame.url === entry;
+  const media = require('./media.cjs');
+  let poll,
+    lastPoll = -Infinity;
+  ipcMain.handle('kumo:now-playing', async (event) => {
+    const id = event.sender.id;
+    if (!checked(event) || gate.required() || !service.canShareActivity(id)) return null;
+    if (Date.now() - lastPoll > 4000) {
+      lastPoll = Date.now();
+      poll = media.nowPlaying();
+    }
+    const result = await poll;
+    return service.canShareActivity(id) ? result : null;
+  });
   ipcMain.handle('kumo:smtp', async (event, operation, config) => {
     if (gate.required() || !checked(event) || service.user(event.sender.id) !== 0)
       return { error: 'Réservé au premier compte de cet ordinateur.' };
@@ -222,13 +235,62 @@ if (!app.requestSingleInstanceLock()) {
     await installBridge();
     Menu.setApplicationMenu(null);
     const ses = session.defaultSession;
+    const trusted = (page) =>
+      !!page && !page.isDestroyed() && page.getURL() === entry && service.has(page.id);
+    // Une source explicite par partage. Ne jamais sélectionner le premier écran automatiquement.
+    ses.setDisplayMediaRequestHandler(async (request, done) => {
+      const view = BrowserWindow.getAllWindows().find((w) => w.webContents.mainFrame === request.frame);
+      if (
+        !view ||
+        !trusted(view.webContents) ||
+        !request.userGesture ||
+        !request.videoRequested ||
+        request.audioRequested
+      )
+        return done(null);
+      let selected = null;
+      try {
+        const sources = await require('electron').desktopCapturer.getSources({
+          types: ['window', 'screen'],
+          thumbnailSize: { width: 0, height: 0 },
+        });
+        let page = 0;
+        while (sources.length && !view.isDestroyed() && trusted(view.webContents)) {
+          const batch = sources.slice(page, page + 6);
+          const { response } = await dialog.showMessageBox(view, {
+            title: 'Kumo · Partage d’écran',
+            message: 'Que veux-tu diffuser aux participants du salon ?',
+            detail: batch
+              .map((s, i) => i + 1 + '  ·  ' + s.name.replace(/[\r\n]+/g, ' ').slice(0, 100))
+              .join('\n'),
+            buttons: [
+              'Annuler',
+              ...batch.map((_, i) => String(i + 1)),
+              ...(sources.length > 6 ? ['Suite'] : []),
+            ],
+            defaultId: 0,
+            cancelId: 0,
+            noLink: true,
+          });
+          if (response <= 0) break;
+          if (response <= batch.length) {
+            selected = batch[response - 1];
+            break;
+          }
+          page = page + 6 >= sources.length ? 0 : page + 6;
+        }
+      } catch {}
+      done(selected && !view.isDestroyed() && trusted(view.webContents) ? { video: selected } : null);
+    });
     ses.setPermissionCheckHandler(
       (page, permission, origin, details) =>
-        page?.getURL() === entry && permission === 'media' && details.mediaType === 'audio',
+        trusted(page) &&
+        (permission === 'display-capture' || (permission === 'media' && details.mediaType === 'audio')),
     );
     ses.setPermissionRequestHandler(async (page, permission, done, details) => {
+      if (permission === 'display-capture') return done(trusted(page));
       if (
-        page?.getURL() !== entry ||
+        !trusted(page) ||
         permission !== 'media' ||
         details.mediaTypes?.length !== 1 ||
         details.mediaTypes[0] !== 'audio'

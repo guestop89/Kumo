@@ -38,6 +38,7 @@ function pack(dir, key) {
     'server.cjs',
     'service.cjs',
     'mail.cjs',
+    'media.cjs',
     'vendor',
   ])
     add(name);

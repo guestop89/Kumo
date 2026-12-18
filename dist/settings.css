@@ -1009,3 +1009,104 @@ body.opt-reducedMotion *::before {
 .pf-media .secondary:hover {
   background: var(--hover);
 }
+
+/* Règles d’hôte et gestion des espaces. */
+#settings .ad-tabs {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+#settings .ad-tabs button {
+  min-width: max-content;
+  padding-inline: 10px;
+  font-size: .86rem;
+}
+#settings .ad-tabs button.active {
+  color: var(--accent);
+}
+.ad-metrics,
+.ad-metrics span,
+.ad-member {
+  display: flex;
+  align-items: center;
+}
+.ad-metrics {
+  margin-bottom: 16px;
+  gap: 7px 18px;
+  flex-wrap: wrap;
+  color: var(--soft);
+  font-size: .82rem;
+}
+.ad-metrics span {
+  gap: 6px;
+}
+.ad-metrics svg {
+  color: var(--accent);
+}
+.ad-metrics button {
+  margin-left: auto;
+}
+.ad-member {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 2px 6px;
+  border-radius: var(--corner);
+  text-align: left;
+}
+.ad-member:hover {
+  background: var(--hover);
+}
+#settings .ad-users {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.2fr);
+  gap: 8px;
+}
+#settings .ad-users select,
+#settings .ad-users .st-search,
+#settings #admin-space {
+  height: 42px;
+}
+#settings .ad-users .st-search input {
+  min-width: 0;
+}
+#settings .st-inner:has(.ad-tabs) .st-row {
+  min-height: 51px;
+  padding-block: 11px;
+}
+#settings #admin-selection input:disabled {
+  cursor: default;
+  opacity: .6;
+}
+#settings .ad-event .st-desc strong {
+  font-size: .88rem;
+}
+#settings #admin-selection .st-person b {
+  overflow-wrap: anywhere;
+}
+#settings [data-pref=ban] strong {
+  color: var(--error);
+}
+@media (max-width: 860px) {
+  #settings .ad-users {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  #settings #admin-user {
+    grid-column: 1 / -1;
+  }
+  #settings .ad-metrics {
+    gap: 8px;
+    font-size: .76rem;
+  }
+}
+@media (max-width: 520px) {
+  #settings .ad-tabs {
+    gap: 3px;
+  }
+  #settings .ad-metrics span svg {
+    display: none;
+  }
+  #settings .ad-tabs button {
+    height: 32px;
+    padding-inline: 5px;
+  }
+}

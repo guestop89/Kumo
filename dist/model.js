@@ -72,7 +72,14 @@ const KumoModel = (() => {
     if (!community.active(state, who)) return false;
     return (
       state.servers.some(
-        (s) => s.members.includes(who) && s.channels.some((c) => c.id === id && (c.group === 2) === voice),
+        (s) =>
+          s.members.includes(who) &&
+          s.channels.some(
+            (c) =>
+              c.id === id &&
+              (c.group === 2) === voice &&
+              (s.kind === 'group' || spaces.can(s, who, 'read', c)),
+          ),
       ) ||
       (!voice &&
         state.people.some((p) => p.id !== who && dm(who, p.id) === id && areFriends(state, who, p.id)))
@@ -81,7 +88,11 @@ const KumoModel = (() => {
   function snapshot(state, who, online) {
     if (!community.active(state, who)) throw Error('Connexion requise.');
     const relationships = state.relationships.filter((r) => r.to === who || r.from === who);
-    const servers = state.servers.filter((s) => s.members.includes(who));
+    const servers = state.servers
+      .filter((s) => s.members.includes(who))
+      .map((s) =>
+        s.kind === 'group' ? s : { ...s, channels: s.channels.filter((c) => spaces.can(s, who, 'read', c)) },
+      );
     const visible = new Set([
       who,
       ...community.settings(state, who).blocked,
@@ -121,6 +132,7 @@ const KumoModel = (() => {
       if (!condition) throw Error(text);
     };
     requireThat(user && user.id === who && community.active(state, who));
+    community.guard(state, who, op);
     const clean = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
     const mid = op.id;
     const message = state.messages.find((m) => m.id === mid);
@@ -128,6 +140,20 @@ const KumoModel = (() => {
     const name = op.type === 'profile' ? normalize(op.name) : clean(op.name, 32);
     const accessible = (id) => mayRead(state, who, id);
     const owns = server && server.owner === who && server.members.includes(who);
+    const roomId = ['post', 'poll'].includes(op.type) ? op.channel : message?.channel;
+    const roomServer = state.servers.find((s) => s.channels.some((c) => c.id === roomId));
+    const permitted = (permission) => {
+      if (roomServer && roomServer.kind !== 'group')
+        requireThat(
+          spaces.can(
+            roomServer,
+            who,
+            permission,
+            roomServer.channels.find((c) => c.id === roomId),
+          ),
+          'Tes rôles ne permettent pas cette action dans ce salon.',
+        );
+    };
     function invitees(ids) {
       requireThat(
         Array.isArray(ids) &&
@@ -147,6 +173,14 @@ const KumoModel = (() => {
       case 'preferences':
       case 'moderate':
         community.apply(state, who, op, spaces);
+        break;
+      case 'space-everyone':
+      case 'space-assign':
+      case 'space-role':
+      case 'space-delete-role':
+      case 'space-rank':
+      case 'space-move':
+        spaces.manage(server, who, op);
         break;
       case 'space-create':
       case 'space-invite':
@@ -212,6 +246,7 @@ const KumoModel = (() => {
           });
           break;
         }
+        permitted(op.image ? 'attach' : 'write');
         const text = clean(op.text, 2000);
         requireThat(text || op.image, 'Ton message est vide.');
         const msg = {
@@ -236,6 +271,7 @@ const KumoModel = (() => {
         break;
       }
       case 'edit':
+        permitted('write');
         requireThat(!message.poll, 'Un sondage publié ne peut plus être modifié.');
         if (message.channel.startsWith('dm-')) {
           requireThat(message.author === who && !op.text && !op.image && !op.poll);
@@ -249,14 +285,18 @@ const KumoModel = (() => {
         break;
       case 'delete':
         requireThat(
-          message.author === who || (!message.channel.startsWith('dm-') && community.admin(state, who)),
+          message.author === who ||
+            (!message.channel.startsWith('dm-') &&
+              (community.admin(state, who) || spaces.can(roomServer, who, 'moderate'))),
         );
         state.messages.splice(state.messages.indexOf(message), 1);
         break;
       case 'pin':
+        permitted('pin');
         message.pinned = !message.pinned;
         break;
       case 'react': {
+        permitted('react');
         requireThat(
           typeof op.emoji === 'string' &&
             op.emoji.length <= 12 &&
@@ -321,14 +361,18 @@ const KumoModel = (() => {
         break;
       }
       case 'member': {
-        requireThat(owns, 'Seul le propriétaire peut inviter ses amis.');
+        requireThat(owns || spaces.can(server, who, 'invite'), 'Droit d’invitation requis.');
         const ids = invitees(op.members ?? [op.member]);
         requireThat(ids.length, 'Sélectionne au moins un ami.');
+        requireThat(
+          owns || !ids.some((id) => state.spaceExclusions?.[server.id]?.includes(id)),
+          'Seul le propriétaire peut réadmettre une personne exclue.',
+        );
         server.members = [...new Set([...server.members, ...ids])];
         break;
       }
       case 'space-settings':
-        requireThat(owns, 'Seul le propriétaire peut modifier cet espace.');
+        requireThat(owns || spaces.can(server, who, 'admin'), 'Administration requise.');
         requireThat(
           name && (op.emblem === '' || emblems.includes(op.emblem)),
           'Indique un nom et une icône.',
@@ -345,7 +389,8 @@ const KumoModel = (() => {
       case 'leave-space': {
         const member = op.type === 'leave-space' ? who : op.member;
         requireThat(server?.members.includes(who) && server.members.includes(member));
-        if (op.type === 'remove-member') requireThat(owns && member !== who);
+        if (op.type === 'remove-member')
+          requireThat((owns && member !== who) || spaces.canRemove(server, who, member));
         requireThat(server.id !== 'home-' + member, 'Tu ne peux pas quitter ton serveur personnel.');
         if (op.type === 'leave-space' && Object.hasOwn(op, 'nextOwner')) {
           const next =
@@ -365,13 +410,14 @@ const KumoModel = (() => {
       }
       case 'edit-channel':
       case 'remove-channel': {
-        requireThat(owns && server.kind !== 'group');
+        requireThat(spaces.can(server, who, 'admin'), 'Administration du serveur requise.');
         const channel = server.channels.find((c) => c.id === op.id);
         requireThat(channel, 'Ce salon a été supprimé.');
         if (op.type === 'remove-channel') {
           requireThat(
-            channel.group !== 1 || server.channels.some((c) => c !== channel && c.group === 1),
-            'Conserve au moins un salon textuel.',
+            channel.group !== 1 ||
+              server.channels.some((c) => c !== channel && c.group === 1 && c.access == null),
+            'Conserve au moins un salon textuel ouvert à tous.',
           );
           server.channels.splice(server.channels.indexOf(channel), 1);
           state.messages = state.messages.filter((m) => m.channel !== channel.id);
@@ -383,14 +429,17 @@ const KumoModel = (() => {
             ),
             'Ce salon existe déjà.',
           );
-          Object.assign(channel, { name, topic: channel.group === 2 ? '' : clean(op.topic, 80) });
+          Object.assign(channel, {
+            ...spaces.access(server, channel, op),
+            name,
+            topic: channel.group === 2 ? '' : clean(op.topic, 80),
+          });
         }
         break;
       }
       case 'channel': {
         requireThat(
-          owns &&
-            server.kind !== 'group' &&
+          spaces.can(server, who, 'admin') &&
             name &&
             [0, 1, 2].includes(op.group) &&
             typeof op.id === 'string' &&
@@ -402,6 +451,7 @@ const KumoModel = (() => {
           'Ce salon existe déjà.',
         );
         server.channels.push({
+          ...spaces.access(server, { group: op.group }, op),
           id: op.id,
           name,
           topic: clean(op.topic, 80),
@@ -415,6 +465,7 @@ const KumoModel = (() => {
           typeof op.channel === 'string' && !op.channel.startsWith('dm-') && accessible(op.channel),
           'Les sondages sont réservés aux groupes et aux salons textuels.',
         );
+        permitted('poll');
         const text = clean(op.text, 180);
         requireThat(
           text && Array.isArray(op.options) && op.options.length >= 2 && op.options.length <= 8,
@@ -446,8 +497,7 @@ const KumoModel = (() => {
         requireThat(!poll.closed, 'Ce sondage est terminé.');
         if (op.type === 'close-poll') {
           requireThat(
-            message.author === who ||
-              state.servers.some((s) => s.owner === who && s.channels.some((c) => c.id === message.channel)),
+            message.author === who || roomServer?.owner === who || spaces.can(roomServer, who, 'moderate'),
             'Seuls l’auteur ou le propriétaire peuvent clore ce sondage.',
           );
           poll.closed = true;
@@ -465,6 +515,7 @@ const KumoModel = (() => {
       default:
         throw Error('Action inconnue.');
     }
+    community.recordPost(state, who, op);
     state.revision++;
     return state;
   }

@@ -34,11 +34,9 @@ const KumoGroups = (() => {
     if (!Voice.room) return;
     const space = data.servers.find((s) => s.channels.some((c) => c.id === Voice.room));
     if (!space) return Voice.stop();
+    const room = space.channels.find((c) => c.id === Voice.room);
     for (const [id, peer] of Voice.peers) {
-      if (space.members.includes(peer.user)) continue;
-      Voice.peers.delete(id);
-      peer.pc.close();
-      peer.audio.srcObject = null;
+      if (!KumoSpacesModel.can(space, peer.user, 'read', room)) Voice.remove(id, false);
     }
   }
 
@@ -172,21 +170,10 @@ const KumoGroups = (() => {
   function settings() {
     const s = server();
     if (!s) return;
+    if (!isGroup(s)) return KumoSpaces.settings();
     const owner = s.owner === who;
-    const canLeave = s.id !== 'home-' + who;
-    const title = 'Paramètres du ' + label(s);
-    const body = `${owner ? field('Nom du ' + label(s), 'name', '', s.name) + icons(s.emblem, isGroup(s), !!s.logo) : `<p class="hint">${esc(s.name)}</p>`}
-    ${
-      owner && !isGroup(s)
-        ? `<div class="kg-section">Salons ${button('add-channel', 'Plus', 'Créer un salon', '1', '', 18)}</div>
-      <div class="kg-list scroll">${s.channels
-        .map(
-          (c) =>
-            `<button type="button" class="option" data-act="kg-channel" data-id="${c.id}" title="Modifier ${esc(c.name)}">${icon(c.icon, 17)}<span class="cut">${esc(c.name)}</span>${icon('Pencil', 15)}</button>`,
-        )
-        .join('')}</div>`
-        : ''
-    }
+    const title = 'Paramètres du groupe';
+    const body = `${owner ? field('Nom du groupe', 'name', '', s.name) + icons(s.emblem, true) : `<p class="hint">${esc(s.name)}</p>`}
     <div class="kg-section">${memberCount(s.members.length)} ${owner ? button('add-member', 'UserRoundPlus', 'Ajouter des membres', '', '', 18) : ''}</div>
     <div class="kg-list scroll">${s.members
       .map(person)
@@ -197,7 +184,7 @@ const KumoGroups = (() => {
       </div>`,
       )
       .join('')}</div>
-    ${canLeave ? `<button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le ${label(s)}</button>` : ''}`;
+    <button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le groupe</button>`;
     if (!owner) return modal(title, body, 'kg-dialog');
     showForm(title, body, 'Enregistrer', async (values) => {
       if (
@@ -206,39 +193,12 @@ const KumoGroups = (() => {
           server: s.id,
           name: values.get('name'),
           emblem: values.get('emblem'),
-          ...(values.has('photo') ? { photo: values.get('photo') } : {}),
         })
       ) {
         dialog.close();
         render(atEnd());
       }
     });
-    if (!isGroup(s)) KumoSpaces.attachPhoto($('#kg-form'), s);
-  }
-
-  function editChannel(id) {
-    const c = channels().find((c) => c.id === id);
-    if (!c) return notify('Salon introuvable.');
-    const spaceId = sid;
-    const removable = c.group !== 1 || channels().some((x) => x.group === 1 && x.id !== id);
-    showForm(
-      'Modifier le salon',
-      field('Nom du salon', 'name', '', c.name) +
-        (c.group === 2 ? '' : field('Description', 'topic', 'Facultative', c.topic, 80, false)) +
-        (removable
-          ? `<button type="button" class="option danger kg-leave" data-act="kg-delete-channel" data-id="${id}">${icon('Trash2', 17)}Supprimer le salon</button>`
-          : ''),
-      'Enregistrer',
-      async (values) => {
-        let name = values.get('name').trim();
-        if (c.group !== 2) name = name.toLowerCase().replace(/^#+/, '').trim().replace(/\s+/g, '-');
-        if (await commit({ type: 'edit-channel', id, server: spaceId, name, topic: values.get('topic') })) {
-          render(atEnd());
-          settings();
-        }
-      },
-      'kg-settings',
-    );
   }
 
   function confirmChange(action, id) {
@@ -396,7 +356,9 @@ const KumoGroups = (() => {
     const total = new Set(p.votes.flat()).size;
     const best = Math.max(...p.votes.map((v) => v.length));
     const common = p.multiple && total > 1 ? p.options.filter((_, i) => p.votes[i].length === total) : [];
-    const mayClose = !p.closed && (m.author === who || server()?.owner === who);
+    const mayClose =
+      !p.closed &&
+      (m.author === who || server()?.owner === who || KumoSpacesModel.can(server(), who, 'moderate'));
     return `<section class="kg-poll" aria-label="Sondage">
       <div class="kg-meta">${pollIcon(17)} ${p.closed ? 'Sondage terminé' : p.multiple ? 'Choix multiples' : 'Choix unique'}</div>
       <h3>${esc(m.text)}</h3>
@@ -466,7 +428,7 @@ const KumoGroups = (() => {
       case 'kg-delete-channel':
         return confirmChange(act, id);
       case 'kg-channel':
-        return editChannel(id);
+        return KumoSpaces.editChannel(id);
       case 'kg-poll':
         return newPoll();
       case 'kg-week':

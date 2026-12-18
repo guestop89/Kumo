@@ -56,6 +56,7 @@ const KumoSettings = (() => {
     for (const k of ['compact', 'contrast', 'largeText', 'reducedMotion'])
       document.body.classList.toggle('opt-' + k, cfg[k]);
     Voice.config = cfg;
+    KumoLayout.sync();
     $('.send').title = cfg.enterSend ? 'Envoyer (Entrée)' : 'Envoyer (Ctrl + Entrée)';
     for (const peer of Voice.peers.values()) peer.audio.volume = cfg.volume / 100;
     const next = new Map(data.people.filter((p) => p.photo).map((p) => [p.id, p.photo]));
@@ -106,12 +107,13 @@ const KumoSettings = (() => {
   function identity(p, preview = false) {
     return `<div class="pf-id">${banner(p)}
       <div class="pf-content">
-        <div class="pf-line">${preview && p.photo ? '<span class="avatar" style="--d:76px"><img width="76" height="76" alt="" src="' + esc(p.photo) + '"></span>' : face(p, 76, true)}
+        <div class="pf-line">${preview && p.photo ? '<span class="avatar" style="--d:76px"><img width="76" height="76" alt="" src="' + esc(p.photo) + '"></span>' : face(p, preview ? 76 : 56, true)}
         <div class="pf-acts">${preview ? '' : p.id === who ? action('edit', 'Modifier', 'Pencil', 'secondary compact') : friendButtons(p)}</div></div>
         <h2>${esc(p.name)}</h2>
         <div class="pf-meta">${statuses[p.status]}<span>·</span><button type="button" data-pref="copy" data-user="${p.id}" title="Copier l’identifiant">${tag(p.id)} ${icon('Copy', 13)}</button></div>
         ${badges(p)}
-        ${p.activity ? '<p class="pf-activity">' + icon('Sparkles', 15) + esc(p.activity) + '</p>' : ''}
+        ${preview ? '' : KumoSpaces.badges(p.id)}
+        <p class="pf-activity" ${preview ? '' : 'data-now-playing="' + p.id + '"'}>${esc(preview ? p.activity : KumoActivity.label(p))}</p>
         ${p.bio ? '<p class="pf-bio">' + esc(p.bio) + '</p>' : ''}
       </div></div>`;
   }
@@ -129,6 +131,7 @@ const KumoSettings = (() => {
   }
   function card(p) {
     const note = data.settings.notes[p.id] || '';
+    dialog.dataset.person = p.id;
     modal(
       'Profil',
       identity(p) +
@@ -327,7 +330,11 @@ const KumoSettings = (() => {
           group(
             'Visibilité',
             toggle('showOnline', 'Afficher ma présence', 'Désactive pour apparaître hors ligne.') +
-              toggle('shareActivity', 'Afficher mon activité', 'Montrer le texte de statut de mon profil.') +
+              toggle(
+                'shareActivity',
+                'Afficher mon activité',
+                'Afficher mon statut et autoriser le partage en direct avec mes amis depuis Activité.',
+              ) +
               toggle(
                 'typing',
                 'Afficher quand j’écris',
@@ -338,6 +345,8 @@ const KumoSettings = (() => {
       case 'look':
         return (
           `<button type="button" data-pref="themes" class="st-scene"><span>${icon('Palette', 21)} Choisir un thème</span></button>` +
+          group('Navigation sur cet appareil', KumoLayout.choices()) +
+          group('Fond des discussions', KumoLayout.wallpaper()) +
           group(
             'Interface',
             link('themes', 'Thèmes et fonds', 'Six ambiances et un réglage d’intensité du décor', 'Palette') +
@@ -565,28 +574,148 @@ const KumoSettings = (() => {
       pic.close();
     }
   }
+  let selectedSpace = null;
+  const adminSearch = (id, label) =>
+    `<div class="st-search">${icon('Search', 17)}<input type="search" id="${id}" placeholder="${label}" aria-label="${label}"></div>`;
+  const canModerate = (p) => p.id !== 0 && p.id !== who && (!p.admin || who === 0);
+  function adminRules(cfg) {
+    const option = (key, hint = '') =>
+      `<label class="st-row">${description(KumoCommunity.rules[key], hint)}
+      <input type="checkbox" role="switch" data-policy="${key}" ${cfg[key] ? 'checked' : ''}></label>`;
+    return (
+      intro(
+        'Ces règles s’appliquent aux membres de tous les espaces de cet hôte. Les administrateurs Kumo en sont exemptés.',
+      ) +
+      group(
+        'Accès',
+        option('registrations', 'La fermeture ne déconnecte aucun compte existant.') +
+          option('requests', 'Les demandes en attente restent valides.') +
+          option('invitations', 'Ajout de membres, création et utilisation des codes.') +
+          option('servers') +
+          option('groups'),
+      ) +
+      group(
+        'Discussions collectives',
+        option(
+          'posting',
+          'Désactive pour passer tous les espaces en lecture seule. Les messages privés restent disponibles.',
+        ) +
+          `<label class="st-row">${description('Mode lent', 'Délai entre deux publications par compte, tous salons et groupes confondus.')}
+          <select data-policy="slow">${KumoCommunity.slowValues
+            .map(
+              (n) =>
+                `<option value="${n}" ${n === cfg.slow ? 'selected' : ''}>${n ? (n >= 60 ? n / 60 + ' min' : n + ' s') : 'Désactivé'}</option>`,
+            )
+            .join('')}</select></label>` +
+          option('images') +
+          option('polls') +
+          option('reactions'),
+      )
+    );
+  }
+  function adminSpace(m) {
+    const space = m.spaces.find((s) => s.id === selectedSpace) || m.spaces[0];
+    if (!space) return intro('Aucun groupe ou serveur à gérer.');
+    selectedSpace = space.id;
+    const people = m.members.filter((p) => space.members.includes(p.id));
+    const summary = [
+      space.group ? 'Groupe' : 'Serveur',
+      people.length + (people.length === 1 ? ' membre' : ' membres'),
+      space.channels + (space.channels === 1 ? ' salon' : ' salons'),
+    ].join(' · ');
+    const owner = people.find((p) => p.id === space.owner);
+    return (
+      `<div class="st-directory">${adminSearch('admin-space-search', 'Espace ou propriétaire')}
+        <select id="admin-space" aria-label="Espace à gérer">${spaceOptions(m.spaces)}</select></div>
+      <div id="admin-selection"><div class="st-person"><div>${icon(space.group ? 'UsersRound' : 'Hash', 20)}
+        <strong>${esc(space.name)}</strong>${summary}</div>
+        <b>${esc(owner?.name || 'Propriétaire absent')}</b></div>` +
+      group(
+        'Modération de l’espace',
+        `<label class="st-row">${description('Lecture seule', 'Bloquer les publications, votes et réactions des membres dans cet espace.')}
+          <input type="checkbox" role="switch" id="admin-lock" ${space.readOnly ? 'checked' : ''}></label>` +
+          (m.policy.posting
+            ? ''
+            : '<div class="st-row">' +
+              description('Lecture seule globale', 'L’écriture reste désactivée par les règles de l’hôte.') +
+              '</div>') +
+          (space.invite
+            ? link(
+                'revoke-invites',
+                'Révoquer le code',
+                'Le code actuel cessera de fonctionner immédiatement.',
+                'KeyRound',
+              )
+            : ''),
+      ) +
+      group(
+        'Membres',
+        people
+          .map((p) => {
+            const title =
+              p.id === space.owner ? 'Propriétaire' : p.banned ? 'Banni' : p.admin ? 'ADMIN' : 'Membre';
+            return `<div class="st-row">
+            <button type="button" class="ad-member" data-manage="${p.id}">${description(p.name, title + ' · ' + tag(p.id))}${icon('ChevronRight', 16)}</button>
+            ${canModerate(p) && p.id !== space.owner ? action('remove-space', 'Retirer', 'UserRoundMinus', 'secondary compact', 'data-user="' + p.id + '"') : ''}</div>`;
+          })
+          .join(''),
+      ) +
+      '</div>'
+    );
+  }
+  function spaceOptions(list) {
+    return list
+      .map(
+        (s) =>
+          `<option value="${esc(s.id)}" ${selectedSpace === s.id ? 'selected' : ''}>${esc(s.name)} · ${s.group ? 'Groupe' : 'Serveur'}${s.readOnly ? ' · Verrouillé' : ''}</option>`,
+      )
+      .join('');
+  }
   function adminView() {
     const m = data.moderation;
     if (!m) return '';
-    const tabs = `<div class="st-tabs">${[
+    const tabs = `<div class="st-tabs ad-tabs" role="group" aria-label="Administration">${[
       ['members', 'Comptes'],
+      ['spaces', 'Espaces'],
+      ['policy', 'Règles'],
       ['badges', 'Badges'],
       ['history', 'Journal'],
     ]
-      .map(([key, title]) => action('tab-' + key, title, null, subsection === key ? 'active' : ''))
-      .join('')}</div>`;
+      .map(([key, title]) =>
+        action(
+          'tab-' + key,
+          title,
+          null,
+          subsection === key ? 'active' : '',
+          'aria-pressed="' + (subsection === key) + '"',
+        ),
+      )
+      .join('')}</div>
+      <div class="ad-metrics">
+        <span>${icon('UsersRound', 15)} ${m.members.length} compte${m.members.length === 1 ? '' : 's'}</span>
+        <span>${icon('Shield', 15)} ${m.members.filter((p) => p.admin).length} admin.</span>
+        <span>${icon('UserRoundMinus', 15)} Bannis · ${m.members.filter((p) => p.banned).length}</span>
+        <span>${icon('Hash', 15)} ${m.spaces.length} espace${m.spaces.length === 1 ? '' : 's'}</span>
+        ${action('admin-refresh', '', 'RefreshCw', 'icon', 'aria-label="Actualiser les données" title="Actualiser les données"')}
+      </div>`;
+    if (subsection === 'policy') return tabs + adminRules(m.policy);
+    if (subsection === 'spaces') return tabs + adminSpace(m);
     if (subsection === 'history') {
       return (
         tabs +
+        adminSearch('admin-history', 'Action, membre ou date') +
         group(
           '100 dernières actions',
           m.history
             .map((event) => {
               const author = m.members.find((p) => p.id === event.by),
                 user = m.members.find((p) => p.id === event.target);
-              return `<div class="st-row">${description(event.description + (user ? ' · ' + user.name : ''), author.name + ' · ' + new Date(event.time).toLocaleString('fr-FR'))}</div>`;
+              return `<div class="st-row ad-event">${description(event.description + (user ? ' · ' + user.name + ' ' + tag(user.id) : ''), author.name + ' · ' + new Date(event.time).toLocaleString('fr-FR'))}</div>`;
             })
-            .join('') || intro('Aucune action enregistrée.'),
+            .join('') +
+            '<p class="st-intro" id="ad-empty" ' +
+            (m.history.length ? 'hidden' : '') +
+            '>Aucune action trouvée.</p>',
         )
       );
     }
@@ -603,28 +732,53 @@ const KumoSettings = (() => {
         )
       );
     }
-    const p = m.members.find((x) => x.id === actor) || m.members.find((x) => x.id !== who) || m.members[0];
+    const p = m.members.find((x) => x.id === actor) || m.members.find(canModerate) || m.members[who];
     actor = p.id;
-    const canManage = p.id !== 0 && p.id !== who && (!p.admin || who === 0);
+    const canManage = canModerate(p);
+    const protectedAccount = !canManage && p.id !== who;
+    const timedOut = p.until > Date.now();
+    const timeout =
+      !p.admin && !p.banned && canManage
+        ? group(
+            'Écriture',
+            `<label class="st-row">${description(
+              'Suspension temporaire',
+              timedOut
+                ? 'Jusqu’au ' + new Date(p.until).toLocaleString('fr-FR')
+                : 'Messages privés, publications, modifications, votes et réactions.',
+            )}<select id="admin-timeout" aria-label="Durée de suspension">
+        <option value="" selected disabled>${timedOut ? 'Modifier' : 'Choisir'}</option>
+        ${timedOut ? '<option value="0">Lever</option>' : ''}
+        <option value="10">10 min</option><option value="60">1 heure</option>
+        <option value="1440">1 jour</option><option value="10080">7 jours</option>
+      </select></label>`,
+          )
+        : '';
     const badges = data.badgeCatalog
       .map(
         (b) =>
-          `<label class="st-row">${description(b.name)}<input role="switch" type="checkbox" data-assign="${b.id}" ${p.badges.includes(b.id) ? 'checked' : ''}></label>`,
+          `<label class="st-row">${description(b.name)}<input role="switch" type="checkbox" data-assign="${b.id}" ${protectedAccount ? 'disabled' : ''} ${p.badges.includes(b.id) ? 'checked' : ''}></label>`,
       )
       .join('');
     const rooms = m.spaces.filter((s) => s.members.includes(p.id) && s.owner !== p.id);
     return (
       tabs +
-      `<div class="st-directory"><div class="st-search">${icon('Search', 18)}<input type="search" id="admin-search" placeholder="Nom ou identifiant" aria-label="Rechercher un compte"></div>
+      `<div class="st-directory ad-users">${adminSearch('admin-search', 'Nom ou identifiant')}
+      <select id="admin-filter" aria-label="Filtrer les comptes">
+        <option value="">Tous</option><option value="admin">Admin</option>
+        <option value="timeout">Suspendus</option><option value="banned">Bannis</option>
+      </select>
       <select id="admin-user" aria-label="Compte à gérer">${memberOptions(m.members)}</select></div>
-      <div class="st-person"><div>${icon(p.admin ? 'Crown' : 'UserRound', 22)}<strong>${esc(p.name)}</strong>${tag(p.id)}</div><b>${p.banned ? 'Banni' : p.id === 0 ? 'Fondateur' : p.admin ? 'ADMIN' : 'Membre'}</b></div>` +
+      <div id="admin-selection"><div class="st-person"><div>${icon(p.admin ? 'Crown' : 'UserRound', 22)}<strong>${esc(p.name)}</strong>${tag(p.id)}
+      ${p.createdAt ? ' · ' + new Date(p.createdAt).toLocaleDateString('fr-FR') : ''}</div><b>${p.banned ? 'Banni' : p.id === 0 ? 'Fondateur' : p.admin ? 'ADMIN' : timedOut ? 'Écriture suspendue' : 'Membre'}</b></div>` +
       group(
         'Rôle et badges',
         `<label class="st-row">${description('ADMIN', p.id === 0 ? 'Le fondateur conserve ce rôle.' : 'Accès aux paramètres de modération.')}<input type="checkbox" role="switch" id="admin-role" ${p.admin ? 'checked' : ''} ${who === 0 && p.id !== 0 && !p.banned ? '' : 'disabled'}></label>
-      <label class="st-row">${description('Langue')}<select id="admin-lang">${languages(p.langue)}</select></label>` +
+      <label class="st-row">${description('Langue')}<select id="admin-lang" ${protectedAccount ? 'disabled' : ''}>${languages(p.langue)}</select></label>` +
           badges +
           link('tab-badges', 'Gérer les badges personnalisés', '', 'Sparkles'),
       ) +
+      timeout +
       (canManage
         ? group(
             'Modération',
@@ -655,7 +809,8 @@ const KumoSettings = (() => {
               )
               .join(''),
           )
-        : '')
+        : '') +
+      '</div>'
     );
   }
   function badgeForm(b) {
@@ -708,25 +863,107 @@ const KumoSettings = (() => {
   }
   async function moderate(action, values = {}) {
     await save({ type: 'moderate', action, ...values });
-    if (section === 'admin') goPage('admin');
+    redrawAdmin();
     feedback('Action enregistrée');
+  }
+  function redrawAdmin() {
+    if (section !== 'admin' || !pane.open) return;
+    const scroll = pane.querySelector('.st-inner');
+    const y = scroll.scrollTop;
+    goPage('admin');
+    scroll.scrollTop = y;
+  }
+  function narrowAdminList(select, list, options) {
+    select.innerHTML =
+      '<option disabled selected value="">' +
+      (list.length ? 'Choisir dans la liste (' + list.length + ')' : 'Aucun résultat') +
+      '</option>' +
+      options(list);
+    select.value = '';
+    $('#admin-selection').hidden = true;
   }
   function adminEvents() {
     if (!data.moderation) return;
+    const history = $('#admin-history');
+    if (history)
+      history.oninput = () => {
+        const term = history.value.trim().toLowerCase();
+        let found = false;
+        for (const row of pane.querySelectorAll('.ad-event')) {
+          row.hidden = !row.textContent.toLowerCase().includes(term);
+          if (!row.hidden) found = true;
+        }
+        $('#ad-empty').hidden = found;
+      };
+    for (const input of pane.querySelectorAll('[data-policy]')) {
+      input.onchange = () => {
+        const key = input.dataset.policy;
+        const value = key === 'slow' ? Number(input.value) : input.checked;
+        const change = () => moderate('policy', { key, value });
+        if (!value && (key === 'registrations' || key === 'posting')) {
+          input.checked = true;
+          return confirmAction(
+            key === 'posting' ? 'Placer tous les espaces en lecture seule ?' : 'Fermer les inscriptions ?',
+            key === 'posting'
+              ? 'Les membres pourront encore lire les salons et discuter en privé.'
+              : 'Aucun nouveau compte ne pourra être créé sur cet hôte avant la réouverture.',
+            'Confirmer',
+            change,
+          );
+        }
+        input.disabled = true;
+        change().catch((error) => {
+          redrawAdmin();
+          feedback(error.message, true);
+        });
+      };
+    }
+    const space = $('#admin-space');
+    if (space) {
+      space.onchange = () => {
+        selectedSpace = space.value;
+        goPage('admin');
+      };
+      $('#admin-space-search').oninput = (e) => {
+        const term = e.target.value.trim().toLowerCase();
+        const m = data.moderation;
+        const list = m.spaces.filter((s) =>
+          (s.name + ' ' + m.members[s.owner]?.name).toLowerCase().includes(term),
+        );
+        narrowAdminList(space, list, spaceOptions);
+      };
+      $('#admin-lock').onchange = (e) => {
+        const server = selectedSpace;
+        const value = e.target.checked;
+        e.target.checked = !value;
+        confirmAction(
+          value ? 'Activer la lecture seule ?' : 'Lever la lecture seule ?',
+          'Cette modification concerne uniquement ' +
+            data.moderation.spaces.find((s) => s.id === server)?.name +
+            '.',
+          'Confirmer',
+          () => moderate('read-only', { server, value }),
+        );
+      };
+      for (const btn of pane.querySelectorAll('[data-manage]'))
+        btn.onclick = () => {
+          actor = Number(btn.dataset.manage);
+          subsection = 'members';
+          goPage('admin');
+        };
+    }
     const filter = $('#admin-search');
     if (filter) {
       const choose = $('#admin-user');
-      filter.oninput = () => {
-        const term = filter.value.trim().toLowerCase(),
-          list = data.moderation.members.filter((p) =>
-            (p.name + ' ' + tag(p.id)).toLowerCase().includes(term),
-          );
-        choose.innerHTML =
-          '<option disabled selected value="">' +
-          (list.length ? 'Choisir le compte' : 'Aucun résultat') +
-          '</option>' +
-          memberOptions(list);
-        choose.value = '';
+      const role = $('#admin-filter');
+      filter.oninput = role.onchange = () => {
+        const term = filter.value.trim().toLowerCase();
+        const list = data.moderation.members.filter(
+          (p) =>
+            (p.name + ' ' + tag(p.id)).toLowerCase().includes(term) &&
+            (!role.value || (role.value === 'timeout' ? p.until > Date.now() : p[role.value])),
+        );
+        narrowAdminList(choose, list, memberOptions);
       };
       choose.onchange = () => {
         actor = Number(choose.value);
@@ -740,12 +977,29 @@ const KumoSettings = (() => {
         confirmAction(
           value ? 'Donner le rôle ADMIN ?' : 'Retirer le rôle ADMIN ?',
           value
-            ? p.name + ' pourra bannir des comptes et gérer les badges de tout le serveur.'
+            ? p.name + ' pourra changer les règles de l’hôte, gérer les espaces et bannir des comptes.'
             : p.name + ' perdra son accès à la modération.',
           'Confirmer',
           () => moderate('role', { member, value }),
         );
       };
+      const timeout = $('#admin-timeout');
+      if (timeout)
+        timeout.onchange = () => {
+          const minutes = Number(timeout.value);
+          const member = actor;
+          const p = data.moderation.members.find((u) => u.id === member);
+          const delay = timeout.selectedOptions[0].textContent;
+          timeout.value = '';
+          confirmAction(
+            minutes ? 'Suspendre l’écriture ?' : 'Rétablir l’écriture ?',
+            minutes
+              ? p.name + ' ne pourra plus participer aux échanges écrits pendant ' + delay + '.'
+              : p.name + ' pourra à nouveau participer aux échanges écrits.',
+            'Confirmer',
+            () => moderate('timeout', { member, minutes }),
+          );
+        };
       $('#admin-lang').onchange = (e) =>
         moderate('language', { member: actor, langue: e.target.value }).catch((error) =>
           feedback(error.message, true),
@@ -883,6 +1137,32 @@ const KumoSettings = (() => {
       if (k.startsWith('tab-')) {
         subsection = k.slice(4);
         return goPage('admin');
+      }
+      if (k === 'admin-refresh') {
+        await save();
+        redrawAdmin();
+        return feedback('Données actualisées');
+      }
+      if (k === 'revoke-invites' || k === 'remove-space') {
+        const server = selectedSpace;
+        const m = data.moderation;
+        const space = m.spaces.find((s) => s.id === server);
+        if (!space) throw Error('Cet espace a été supprimé.');
+        if (k === 'revoke-invites')
+          return confirmAction(
+            'Révoquer le code de ' + space.name + ' ?',
+            'Le code actuel ne permettra plus de rejoindre cet espace.',
+            'Révoquer',
+            () => moderate('revoke-invites', { server }),
+          );
+        const member = Number(b.dataset.user);
+        const p = m.members.find((p) => p.id === member);
+        return confirmAction(
+          'Retirer ' + p.name + ' ?',
+          'Le compte perdra l’accès à ' + space.name + '.',
+          'Retirer',
+          () => moderate('remove', { server, member }),
+        );
       }
       if (k === 'delete-badge') {
         const badge = b.closest('form').dataset.id;

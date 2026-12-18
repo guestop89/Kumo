@@ -124,7 +124,7 @@ function face(p, size = 38, presence = false) {
   return `<span class="avatar" style="--d:${size}px;--ink:${p.color}">${p.photo ? '<span class="pf-photo" style="background-image:var(--photo-' + p.id + ')"></span>' : '<b>' + esc([...p.name][0].toUpperCase()) + '</b>'}${presence ? `<span class="dot ${p.status}" title="${statuses[p.status]}"></span>` : ''}</span>`;
 }
 function username(p, crown = false) {
-  return `<span class="username" style="--color:${p.color}">${esc(p.name)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="Propriétaire">' + icon('Crown', 15) + '</span>' : ''}`;
+  return `<span class="username" style="--color:${p.color}">${esc(p.name)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="Propriétaire">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) : ''}`;
 }
 function unread(id) {
   if (id === cid || muted[profileKey(id)]) return 0;
@@ -138,8 +138,10 @@ function markRead(id) {
 }
 function rail() {
   const unseen = KumoGroups.unseen() || incoming().length || allDms().some((p) => unread(dm(who, p.id)));
+  const offset = KumoLayout.offset();
   $('#servers').innerHTML = `
-    <button class="tile home ${!sid || KumoGroups.isGroup() ? 'selected' : ''} ${unseen ? 'unseen' : ''}" data-act="inbox" title="Kumo · Amis et messages privés" aria-label="Messages privés"><img alt="" src="assets/kumo.svg"></button>
+    <button class="tile home ${(!sid || KumoGroups.isGroup()) && !KumoActivity.active ? 'selected' : ''} ${unseen ? 'unseen' : ''}" data-act="inbox" title="Kumo · Amis et messages privés" aria-label="Messages privés"><img alt="" src="assets/kumo.svg"></button>
+    <button class="tile ka-tile ${KumoActivity.active ? 'selected' : ''}" data-act="activity" title="Activité" aria-label="Activité" aria-pressed="${KumoActivity.active}">${icon('AudioLines', 22)}</button>
     <div class="rule"></div>
     <div class="tile-list scroll">
     ${data.servers
@@ -171,16 +173,17 @@ function rail() {
     </div>
     <button class="tile browse" data-act="browse" title="Explorer les serveurs" aria-label="Explorer les serveurs">${icon('Compass', 24)}</button>
     <button class="tile updates" title="Mises à jour" aria-label="Mises à jour" data-act="update">${icon('RefreshCw', 20)}</button>`;
+  KumoLayout.rail(offset);
 }
 function userRow(p, kind = 'member') {
   const direct = kind === 'dm',
     active = direct && p.id === dmUser()?.id;
   const n = direct ? unread(dm(who, p.id)) : 0;
-  const activity = p.status !== 'offline' && p.activity;
+  const activity = p.status !== 'offline' && KumoActivity.label(p);
   return `<button data-act="${kind}" data-id="${p.id}" class="user-row ${active ? 'active' : ''} ${p.status === 'offline' ? 'faded' : ''}" title="${esc(p.name)} · ${statuses[p.status]}">
     ${face(p, 36, true)}
     <span class="user-text"><span class="user-line">${username(p, !direct)}</span>
-    ${activity ? `<span class="activity ${p.icon}">${p.icon ? icon(p.icon, 14) : ''}<span>${esc(activity)}</span></span>` : ''}</span>
+    <span class="activity"><span data-now-playing="${p.id}">${esc(activity || statuses[p.status])}</span></span></span>
     ${n ? `<span class="count">${n}</span>` : ''}
     </button>`;
 }
@@ -208,11 +211,11 @@ function drawSidebar() {
     $('#channels').innerHTML = groups
       .map((label, g) => {
         const list = s.channels.filter((c) => c.group === g);
-        if (!list.length && (g === 0 || s.owner !== who)) return '';
+        if (!list.length && (g === 0 || !KumoSpacesModel.can(s, who, 'admin'))) return '';
         const closed = folded.has(s.id + g);
         return `<section class="group"><div class="category">
         <button data-act="collapse" data-id="${g}" aria-expanded="${!closed}">${icon(closed ? 'ChevronRight' : 'ChevronDown', 15)}${label}</button>
-        ${s.owner === who ? button('add-channel', 'Plus', 'Créer un salon · ' + label, g, '', 17) : ''}</div>
+        ${KumoSpacesModel.can(s, who, 'admin') ? button('add-channel', 'Plus', 'Créer un salon · ' + label, g, '', 17) : ''}</div>
         ${list
           .filter((c) => !closed || cid === c.id || Voice.room === c.id)
           .map((c) => {
@@ -229,12 +232,13 @@ function drawSidebar() {
       </section>`;
       })
       .join('');
+    KumoSpaces.sidebar(s);
   }
   const inCall = !!Voice.room;
   const vc = data.servers.flatMap((s) => s.channels).find((c) => c.id === Voice.room);
   $('#call').innerHTML = inCall
     ? `<div><strong>${icon('AudioLines', 17)} En vocal</strong><small>${esc(vc?.name)} · ${1 + Array.from(Voice.peers.values()).filter((v) => v.pc.connectionState === 'connected').length} en direct</small></div>
-    ${button('leave', 'PhoneOff', 'Quitter le vocal', '', 'danger')}`
+    ${Voice.tools()}${button('leave', 'PhoneOff', 'Quitter le vocal', '', 'danger')}`
     : Voice.joining
       ? '<small>Connexion au micro…</small>'
       : '';
@@ -254,7 +258,8 @@ function drawHeader() {
   if (home()) {
     $('#members').hidden = true;
     app.classList.remove('members-on');
-    $('#top').innerHTML = KumoFriends.header();
+    if (KumoActivity.active) return KumoActivity.draw();
+    $('#top').innerHTML = KumoFriends.header() + KumoLayout.admin();
     document.title = 'Amis · Kumo';
     drawFriends();
     return;
@@ -276,7 +281,7 @@ function drawHeader() {
       ${button('pinned', 'Pin', 'Messages épinglés', '', 'pin ' + (panel === 'pinned' ? 'on' : ''))}
       ${c ? button('members', 'UsersRound', KumoGroups.isGroup() ? 'Membres du groupe' : 'Membres du serveur', '', 'people ' + (membersOn() ? 'on' : ''), 21) : ''}
       <button class="search" data-act="search" aria-label="Rechercher" title="Rechercher (Ctrl + K)"><span>Rechercher</span>${icon('Search', 17)}</button>
-    </div>`;
+    </div>${KumoLayout.admin()}`;
   privacyBar(other);
   draft.placeholder = KumoGroups.isGroup()
     ? 'Écrire dans ' + c.name
@@ -301,7 +306,7 @@ function drawMembers() {
           : `<section><div class="category">${online ? 'En ligne' : 'Hors ligne'} <span>— ${people.length}</span></div>${people.map((p) => userRow(p)).join('')}</section>`;
       })
       .join('') +
-    (server().owner === who
+    ((KumoGroups.isGroup() ? server().owner === who : KumoSpacesModel.can(server(), who, 'invite'))
       ? '<button class="add-first" data-act="add-member">' +
         icon('UserRoundPlus', 18) +
         'Ajouter un membre</button>'
@@ -396,11 +401,13 @@ function drawMessages(scroll = false) {
     html += drawMessage(m);
   }
   if (!messages.length) {
-    html = `<div class="empty"><div class="panorama"></div>
+    html = `<div class="empty"><div class="panorama">
+        ${sid ? icon(server().emblem || (KumoGroups.isGroup() ? 'UsersRound' : 'Orbit'), 44) : icon('LockKeyhole', 40)}
+        <strong class="cut">${sid ? esc(server().name) : 'Conversation privée'}</strong></div>
       ${sid ? icon(channel().icon, 34) : face(dmUser(), 68)}
       <h2>${sid ? 'Bienvenue dans ' + esc(nameOf(channel())) + ' !' : '@' + esc(dmUser().name)}</h2>
       <p>${esc(channel()?.topic) || (KumoGroups.isGroup() ? 'Seuls les membres du groupe peuvent lire et écrire ici.' : sid ? 'Envoie le premier message de ce salon.' : 'Envoie un message pour lancer la conversation.')}</p>
-      ${sid && server().owner === who ? '<button class="secondary" data-act="add-member">' + icon('UserRoundPlus', 17) + 'Inviter des amis</button>' : ''}
+      ${sid && (KumoGroups.isGroup() ? server().owner === who : KumoSpacesModel.can(server(), who, 'invite')) ? '<button class="secondary" data-act="add-member">' + icon('UserRoundPlus', 17) + 'Inviter des amis</button>' : ''}
     </div>`;
   }
   const pos = timeline.scrollTop;
@@ -424,12 +431,14 @@ function drawComposer() {
   $('.attach').disabled = !!editId;
   draft.required = !attachment && !(editId && target?.image);
   autoSize();
+  KumoSpaces.composer();
 }
 function autoSize() {
   draft.style.height = 'auto';
   draft.style.height = Math.min(136, draft.scrollHeight) + 'px';
 }
 function render(scroll = false) {
+  KumoActivity.sync();
   KumoSettings.sync();
   drawSidebar();
   drawHeader();
@@ -444,6 +453,7 @@ function clearContext() {
   drawComposer();
 }
 function go(s, c) {
+  KumoActivity.close();
   if (!editId) drafts[profileKey(cid)] = draft.value;
   setTyping(false);
   sid = s;
@@ -461,6 +471,7 @@ function visitServer(id) {
   const s = data.servers.find((s) => s.id === id);
   if (!s?.members.includes(who)) return;
   const c = s.channels.find((c) => c.id === recent[id]) || s.channels.find((c) => c.group === 1);
+  if (!c) return notify('Aucun salon textuel accessible.');
   go(id, c.id);
   if (mobile.matches) app.classList.add('left-open');
 }
@@ -640,9 +651,11 @@ function searchResults() {
 }
 function modal(title, body, cls = '') {
   closePop();
+  const sideCard = cls === 'pf-modal' && !document.querySelector('#settings[open]');
+  if (dialog.open && dialog.matches(':modal') === sideCard) dialog.close();
   dialog.className = cls;
   dialog.innerHTML = `<div class="modal-head"><h2>${esc(title)}</h2>${button('close', 'X', 'Fermer')}</div>${body}`;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) sideCard ? dialog.show() : dialog.showModal();
   dialog.scrollTop = 0;
   dialog.querySelector('input:not([type=hidden],[type=radio]),select')?.focus();
 }
@@ -814,6 +827,15 @@ document.addEventListener('click', async (e) => {
       }
       drawHeader();
       break;
+    case 'custom-profile':
+      KumoSettings.open('personnaliser');
+      break;
+    case 'admin':
+      if (data.moderation) KumoSettings.open('admin');
+      break;
+    case 'activity':
+      KumoActivity.open();
+      break;
     case 'inbox':
       friendTab = incoming().length ? 'pending' : 'all';
       go('', 'friends');
@@ -836,8 +858,12 @@ document.addEventListener('click', async (e) => {
     case 'server-menu':
       popup(
         target,
-        (server().owner === who ? option('add-channel', 'Plus', 'Créer un salon', '1') : '') +
-          (server().owner === who ? option('add-member', 'UserRoundPlus', 'Ajouter un membre') : '') +
+        (KumoSpacesModel.can(server(), who, 'admin')
+          ? option('add-channel', 'Plus', 'Créer un salon', '1')
+          : '') +
+          (KumoSpacesModel.can(server(), who, 'invite')
+            ? option('add-member', 'UserRoundPlus', 'Ajouter un membre')
+            : '') +
           option('kg-settings', 'Settings', 'Paramètres du serveur') +
           option('mark', 'CheckCheck', 'Tout marquer comme lu') +
           option('browse', 'Compass', 'Explorer les serveurs'),
@@ -854,7 +880,7 @@ document.addEventListener('click', async (e) => {
       KumoSpaces.join();
       break;
     case 'add-channel':
-      channelForm(id);
+      KumoSpaces.editChannel(null, Number(id));
       break;
     case 'add-member':
       if (KumoGroups.isGroup()) KumoGroups.invite();
@@ -1040,14 +1066,18 @@ document.addEventListener('click', async (e) => {
     case 'more':
       popup(
         target,
-        option('reply', 'Reply', 'Répondre', id) +
-          option('pin', m.pinned ? 'PinOff' : 'Pin', m.pinned ? 'Désépingler' : 'Épingler', id) +
+        (KumoSpaces.allowed('write') ? option('reply', 'Reply', 'Répondre', id) : '') +
+          (KumoSpaces.allowed('pin')
+            ? option('pin', m.pinned ? 'PinOff' : 'Pin', m.pinned ? 'Désépingler' : 'Épingler', id)
+            : '') +
           (m.text && !m.locked ? option('copy', 'Copy', 'Copier le texte', id) : '') +
-          (m.author !== who && sid && me().admin
+          (m.author !== who && sid && (me().admin || KumoSpacesModel.can(server(), who, 'moderate'))
             ? option('delete', 'Trash2', 'Modérer ce message', id, 'danger')
             : '') +
           (m.author === who
-            ? (m.poll || m.locked ? '' : option('edit', 'Pencil', 'Modifier', id)) +
+            ? (m.poll || m.locked || !KumoSpaces.allowed('write')
+                ? ''
+                : option('edit', 'Pencil', 'Modifier', id)) +
               option('delete', 'Trash2', 'Supprimer', id, 'danger')
             : ''),
         '',
@@ -1175,6 +1205,7 @@ KumoStore.on(async (msg) => {
   if (msg.type === 'upgrade') return KumoRelease.requireUpdate(msg.release);
   if (!data) return;
   if (msg.type === 'signed-out') {
+    KumoActivity.end();
     Voice.stop();
     sessionStorage.removeItem('kumo.token');
     location.reload();
@@ -1191,6 +1222,7 @@ KumoStore.on(async (msg) => {
       if (next.revision === data.revision) {
         if (msg.presence) {
           data = next;
+          KumoActivity.sync();
           drawSidebar();
           drawHeader();
         }

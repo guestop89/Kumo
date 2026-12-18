@@ -15,7 +15,7 @@
   grid-template-rows: auto 1fr auto;
   gap: 24px;
   padding: clamp(23px, 4.2vh, 58px) clamp(30px, 4.2vw, 86px) 28px;
-  background: #0b1533 url(assets/sky.webp) 26% center/cover;
+  background: #0b1533 var(--theme-image) 26% center/cover;
 }
 #gate:before {
   content: '';
@@ -234,7 +234,7 @@
 .banner {
   height: 126px;
   padding-bottom: 17px;
-  background: #112553 url(assets/sky.webp) center 38% / cover;
+  background: #112553 var(--theme-image) center 38% / cover;
 }
 .banner:before {
   background: linear-gradient(0deg, #0c152be6, transparent 86%);
@@ -392,7 +392,7 @@
 .night-view,
 .panorama {
   height: clamp(130px, 24vh, 280px);
-  background: #253462 url(assets/sky.webp) 45% 45% / cover;
+  background: #253462 var(--theme-image) 45% 45% / cover;
   border-radius: 22px;
   margin-bottom: 50px;
   position: relative;

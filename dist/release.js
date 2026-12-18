@@ -15,6 +15,7 @@ const KumoRelease = (() => {
     if (required) return;
     required = release;
     document.body.classList.add('has-update');
+    KumoActivity.end();
     Voice.stop();
     cryptoDM.lock();
     for (const d of document.querySelectorAll('dialog[open]')) d.close();

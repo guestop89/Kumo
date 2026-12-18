@@ -1,0 +1,347 @@
+/* Activité privée et présence */
+#ka-page {
+  width: min(940px, 100%);
+  margin: auto;
+  padding: clamp(18px, 4cqw, 38px) 0;
+  --ka-paper: color-mix(in srgb, var(--side) 80%, transparent);
+}
+#ka-page button {
+  font: inherit;
+}
+#ka-page :is(.ka-heading, .ka-row, .ka-delete) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#ka-page .ka-heading {
+  margin: 28px 0 15px;
+}
+#ka-page .ka-heading:first-child {
+  margin-top: 0;
+}
+#ka-page h2 {
+  color: var(--white);
+  font: 730 clamp(1.05rem, 3cqw, 1.3rem) var(--display);
+  letter-spacing: -0.02em;
+}
+#ka-page h3 {
+  font-size: 0.98rem;
+  color: var(--white);
+}
+#ka-page .ka-range {
+  background: var(--ka-paper);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  padding: 3px;
+  display: flex;
+}
+#ka-page .ka-range button {
+  color: var(--sub);
+  padding: 7px 12px;
+  border-radius: calc(var(--corner) * 0.75);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+#ka-page .ka-range button:hover {
+  color: var(--white);
+}
+#ka-page .ka-range [aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+.ka-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.8cqw, 16px);
+}
+.ka-app {
+  --bar: var(--accent);
+}
+.ka-voice {
+  --bar: var(--mint);
+}
+.ka-stream {
+  --bar: var(--secondary-accent);
+}
+#ka-page :is(.ka-metrics button, .ka-panel, .ka-chart) {
+  border: 1px solid var(--line);
+  border-radius: calc(var(--corner) + 4px);
+  background: var(--ka-paper);
+}
+#ka-page .ka-metrics button {
+  display: grid;
+  justify-content: stretch;
+  gap: 6px;
+  padding: clamp(10px, 2.4cqw, 22px);
+}
+#ka-page .ka-metrics button:hover {
+  border-color: var(--outline);
+}
+#ka-page .ka-metrics button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--bar), transparent 40%);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--bar) 15%, transparent), transparent), var(--ka-paper);
+}
+.ka-metrics span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--soft);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.ka-metrics svg {
+  color: var(--bar);
+}
+.ka-metrics b {
+  font-size: clamp(1.3rem, 4cqw, 2rem);
+  font-weight: 730;
+  color: var(--white);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+#ka-page small,
+#ka-day,
+#ka-count,
+.ka-help,
+.ka-delete {
+  font-size: 0.83rem;
+  color: var(--sub);
+  line-height: 1.45;
+}
+.ka-chart {
+  margin-top: 14px;
+  padding: clamp(14px, 2.4cqw, 22px);
+}
+.ka-plot {
+  display: flex;
+  gap: 3px;
+  margin: 18px 0 8px;
+  align-items: stretch;
+}
+#ka-page .ka-plot button {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+}
+.ka-plot i {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  width: min(78%, 50px);
+  height: clamp(85px, 16cqw, 140px);
+  border-radius: 6px;
+  background: var(--line);
+}
+.ka-plot i::after {
+  content: '';
+  display: block;
+  background: var(--outline);
+  width: 100%;
+  height: max(2px, var(--level));
+  border-radius: 6px;
+}
+.ka-plot .ka-filled i::after {
+  background: var(--bar);
+  opacity: 0.82;
+}
+.ka-plot .ka-untracked i {
+  opacity: 0.42;
+}
+.ka-plot button:is(:hover, :focus-visible) i {
+  outline: 2px solid var(--bar);
+  outline-offset: 1px;
+}
+.ka-plot button:last-child i::after,
+.ka-plot button:is(:hover, :focus-visible) i::after {
+  opacity: 1;
+}
+#ka-page .ka-plot small {
+  height: 20px;
+  font-size: 0.8rem;
+}
+#ka-page .ka-plot button:last-child small {
+  color: var(--bar);
+  font-weight: 750;
+}
+.ka-month {
+  padding-inline: 5px;
+}
+.ka-month i {
+  width: 100%;
+  max-width: 16px;
+}
+#ka-day {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding-top: 7px;
+}
+#ka-day::first-letter {
+  text-transform: uppercase;
+}
+.ka-help {
+  margin: 12px 0 22px;
+}
+.ka-help summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.ka-help p {
+  margin-top: 8px;
+}
+.ka-panel {
+  padding: 0 clamp(12px, 2.3cqw, 22px);
+}
+.ka-panel > * {
+  padding: 15px 0;
+}
+.ka-panel > * + * {
+  border-top: 1px solid var(--line);
+}
+.ka-preview,
+.ka-toggle {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.ka-preview strong,
+.ka-toggle strong {
+  font-size: 0.93rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.ka-preview > span:last-child,
+.ka-toggle span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+#ka-current {
+  color: var(--mint);
+}
+.ka-toggle {
+  cursor: pointer;
+}
+.ka-toggle svg {
+  color: var(--accent);
+}
+.ka-toggle:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+#ka-page .ka-toggle input[type='checkbox'] {
+  appearance: none;
+  display: block;
+  position: relative;
+  flex: none;
+  width: 38px;
+  min-width: 0;
+  height: 22px;
+  border-radius: 22px;
+  border: 1px solid var(--outline);
+  background: var(--raised);
+  padding: 2px;
+  cursor: inherit;
+}
+#ka-page .ka-toggle input:checked {
+  background: var(--action);
+  border-color: var(--action);
+}
+.ka-toggle input::after {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--soft);
+}
+.ka-toggle input:checked::after {
+  transform: translateX(16px);
+  background: var(--theme-ink);
+}
+#ka-page .link {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.ka-delete button {
+  color: var(--error);
+}
+#call .ka-broadcast {
+  background: var(--selected);
+  color: var(--mint);
+}
+#ka-viewer {
+  padding: 0 12px 12px;
+  width: min(94vw, 1320px);
+  max-width: 96vw;
+  max-height: 96vh;
+  overflow: hidden;
+  background: var(--side);
+  color: var(--white);
+}
+#ka-viewer header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 0;
+}
+#ka-viewer select {
+  background: var(--raised);
+  color: var(--white);
+  border-radius: var(--corner);
+  width: min(60%, 300px);
+  padding: 7px 10px;
+  margin-right: auto;
+}
+#ka-viewer video {
+  display: block;
+  width: 100%;
+  height: min(75vh, 53vw);
+  background: black;
+  object-fit: contain;
+}
+.pf-activity[data-now-playing]:empty {
+  display: none;
+}
+@container friends (max-width:535px) {
+  .ka-metrics span {
+    font-size: 0.8rem;
+    white-space: nowrap;
+    letter-spacing: -0.03em;
+  }
+  .ka-metrics svg {
+    display: none;
+  }
+  #ka-page .ka-metrics button {
+    padding: 12px 8px;
+  }
+  #ka-page .ka-metrics small {
+    font-size: 0.72rem;
+  }
+  #ka-page .ka-metrics b {
+    font-size: clamp(1rem, 5cqw, 1.4rem);
+  }
+  #ka-page .ka-range button {
+    padding: 5px 8px;
+  }
+  .ka-plot {
+    gap: 2px;
+  }
+  .ka-toggle svg {
+    display: none;
+  }
+  .ka-preview strong,
+  .ka-toggle strong {
+    font-size: 0.9rem;
+  }
+  .ka-delete {
+    gap: 6px;
+  }
+}

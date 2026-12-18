@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.4.0';
+const currentRelease = '0.5.0';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -109,6 +109,7 @@ auth.onsubmit = async (e) => {
 };
 async function logout() {
   try {
+    KumoActivity.end();
     Voice.stop();
     setTyping(false);
     await KumoStore.logout();

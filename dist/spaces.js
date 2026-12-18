@@ -1,6 +1,6 @@
 'use strict';
 window.KumoSpaces = (() => {
-  const { templates, channels } = KumoSpacesModel;
+  const { templates, channels: starterRooms } = KumoSpacesModel;
   const errorLine = '<p id="form-error" role="alert"></p>';
   const back = `<button type="button" class="secondary sp-back" data-sp="back">${icon('ChevronRight', 16)}Retour</button>`;
   const bubble = (symbol, tone = '') => `<span class="sp-symbol ${tone}">${icon(symbol, 22)}</span>`;
@@ -84,7 +84,7 @@ window.KumoSpaces = (() => {
     }
 
     function identity() {
-      const rooms = channels(draft.template, draft.audience);
+      const rooms = starterRooms(draft.template, draft.audience);
       step(
         'Personnalise ton serveur',
         `<form autocomplete="off" id="sp-create">
@@ -228,7 +228,7 @@ window.KumoSpaces = (() => {
     step(
       'Rejoindre un serveur',
       `<form id="sp-join" autocomplete="off">
-      <p class="hint">Saisis le code que le propriétaire du serveur t’a transmis.</p>
+      <p class="hint">Saisis le code que tu as reçu.</p>
       <label class="field">Code d’invitation
         <input type="text" name="code" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX" maxlength="128" autocorrect="off" spellcheck="false" required>
       </label>
@@ -250,7 +250,7 @@ window.KumoSpaces = (() => {
 
   function invite() {
     const s = server();
-    if (!s || s.owner !== who || s.kind === 'group') return;
+    if (!KumoSpacesModel.can(s, who, 'invite')) return;
     const friends = allDms().filter((p) => !s.members.includes(p.id));
     const code = data.spaceInvites?.find((i) => i.server === s.id && i.expiresAt > Date.now());
     const locationHint =
@@ -260,7 +260,7 @@ window.KumoSpaces = (() => {
     step(
       'Inviter sur « ' + s.name + ' »',
       `<div id="sp-invite">
-      <p class="hint">Les nouveaux membres pourront lire tout l’historique des salons.</p>
+      <p class="hint">Les nouveaux membres pourront lire l’historique des salons auxquels ils ont accès.</p>
       <h3>Code d’invitation</h3>
       ${
         code
@@ -359,5 +359,486 @@ window.KumoSpaces = (() => {
       }
     }, 1000);
   }
-  return { create, invite, join, attachPhoto };
+
+  const { can, rolesOf, defaults, permissions } = KumoSpacesModel;
+  const labels = {
+    write: 'Écrire et modifier ses messages',
+    attach: 'Joindre des images',
+    react: 'Ajouter des réactions',
+    poll: 'Créer des sondages',
+    pin: 'Épingler des messages',
+    voice: 'Rejoindre le vocal',
+    invite: 'Inviter et gérer les codes',
+    moderate: 'Supprimer des messages et clore des sondages',
+    remove: 'Exclure les membres de rang inférieur',
+    admin: 'Administrer ce serveur',
+  };
+  const admin = () => can(server(), who, 'admin');
+  function allowed(right) {
+    if (!sid) return true;
+    if (!data.moderation) {
+      if (server()?.readOnly || data.rules?.posting === false) return false;
+      const rule = { attach: 'images', react: 'reactions', poll: 'polls' }[right];
+      if (rule && data.rules?.[rule] === false) return false;
+    }
+    return KumoGroups.isGroup() || can(server(), who, right, channel());
+  }
+  const chip = (role) =>
+    `<span class="sp-role" title="Rôle du serveur · ${esc(role.name)}" style="--role:${role.color}">${esc(role.name)}</span>`;
+  function badge(id) {
+    const role = rolesOf(server(), id)[0];
+    return role ? chip(role) : '';
+  }
+  const badges = (id) => rolesOf(server(), id).map(chip).join('');
+  function composer() {
+    const chat = $('#chat');
+    chat.classList.toggle('sp-readonly', !allowed('write'));
+    chat.classList.toggle('sp-no-react', !allowed('react'));
+    $('.attach').disabled = !!editId || !allowed('attach');
+    if (!allowed('poll')) $('#kg-poll').hidden = true;
+    if (!$('#sp-notice'))
+      $('#composer').insertAdjacentHTML(
+        'beforebegin',
+        `<div id="sp-notice">${icon('LockKeyhole', 16)} Ce salon est en lecture seule.</div>`,
+      );
+  }
+
+  function sidebar(s) {
+    $('#server').insertAdjacentHTML(
+      'beforeend',
+      button('kg-settings', 'Settings', 'Paramètres du serveur', '', 'sp-gear', 18),
+    );
+    for (const row of document.querySelectorAll('#channels .channel')) {
+      const room = s.channels.find((c) => c.id === row.dataset.id);
+      if (!room) continue;
+      if (room.access != null || (room.group !== 2 && room.writers != null))
+        row.insertAdjacentHTML(
+          'beforeend',
+          `<span class="sp-lock" title="${room.access != null ? 'Accès limité' : 'Écriture limitée'}">${icon('LockKeyhole', 14)}</span>`,
+        );
+      if (!admin()) continue;
+      row.title = 'Glisse pour déplacer · Clic droit pour modifier · Alt + ↑ ou ↓';
+      row.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+      row.draggable = true;
+      row.oncontextmenu = (e) => {
+        e.preventDefault();
+        if (admin()) editChannel(room.id);
+      };
+      row.onkeydown = (e) => {
+        if (e.altKey && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+          e.preventDefault();
+          nudge(room.id, e.key === 'ArrowUp' ? -1 : 1, false);
+        }
+      };
+      row.ondragstart = (e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('application/x-kumo-room', room.id);
+        row.classList.add('sp-dragging');
+      };
+      row.ondragend = () => {
+        row.classList.remove('sp-dragging');
+        clearDrop();
+      };
+      row.ondragover = (e) => {
+        const source = $('#channels .sp-dragging');
+        clearDrop();
+        if (!source || source === row || source.dataset.act !== row.dataset.act) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const r = row.getBoundingClientRect();
+        row.classList.add(e.clientY > r.top + r.height / 2 ? 'sp-after' : 'sp-before');
+      };
+      row.ondragleave = (e) => {
+        if (!row.contains(e.relatedTarget)) clearDrop();
+      };
+      row.ondrop = (e) => {
+        e.preventDefault();
+        const id = e.dataTransfer.getData('application/x-kumo-room');
+        const after = row.classList.contains('sp-after');
+        clearDrop();
+        if (!id || id !== $('#channels .sp-dragging')?.dataset.id || id === room.id) return;
+        const others = channels().filter((c) => c.group === room.group && c.id !== id);
+        const next = others[others.findIndex((c) => c.id === room.id) + Number(after)];
+        move(id, room.group, next?.id, false);
+      };
+    }
+  }
+  function clearDrop() {
+    document
+      .querySelectorAll('#channels .sp-before,#channels .sp-after')
+      .forEach((el) => el.classList.remove('sp-before', 'sp-after'));
+  }
+  function nudge(id, delta, inSettings) {
+    const group = channels().find((c) => c.id === id)?.group;
+    const peers = channels().filter((c) => c.group === group);
+    const i = peers.findIndex((c) => c.id === id);
+    if (i < 0 || !peers[i + delta]) return;
+    return move(id, group, peers[i + (delta === 1 ? 2 : -1)]?.id, inSettings);
+  }
+  async function move(id, group, before, inSettings) {
+    const space = sid;
+    if (!admin() || !(await commit({ type: 'space-move', server: space, id, group, before: before ?? null })))
+      return;
+    if (sid !== space) return;
+    folded.delete(sid + group);
+    drawSidebar();
+    if (inSettings && dialog.open) settings('rooms', id);
+    else $('#channels [data-id="' + id + '"]')?.focus();
+  }
+
+  const nav = { home: 'Général', rooms: 'Salons', roles: 'Rôles', members: 'Membres' };
+  const action = (act, label, symbol = '', key = '', cls = 'secondary') =>
+    `<button type="button" class="${cls}" data-manage="${act}" data-key="${key}">${symbol ? icon(symbol, 16) : ''}${esc(label)}</button>`;
+  const arrows = (key, kind, up, down, title) =>
+    [-1, 1]
+      .map(
+        (delta) => `
+    <button type="button" class="icon sp-arrow" data-manage="${kind}" data-key="${key}" data-delta="${delta}"
+      title="${delta < 0 ? 'Monter' : 'Descendre'}" aria-label="${delta < 0 ? 'Monter' : 'Descendre'} ${esc(title)}" ${(delta < 0 ? up : down) ? '' : 'disabled'}>${icon('ArrowDown', 16)}</button>`,
+      )
+      .join('');
+  const finish = (label = 'Enregistrer', tab = '') =>
+    errorLine +
+    `<div class="form-actions">${tab ? action('tab', 'Retour', '', tab) : '<button type="button" class="secondary" data-act="close">Annuler</button>'}<button type="submit" class="primary">${label}</button></div>`;
+  const heading = (name, action = '') => `<div class="kg-section"><span>${esc(name)}</span>${action}</div>`;
+  function mount(tab, body, save) {
+    const space = sid;
+    modal(
+      'Paramètres du serveur',
+      `
+      <nav class="sp-tabs" aria-label="Paramètres du serveur">${Object.entries(nav)
+        .map(
+          ([id, name]) =>
+            `<button type="button" data-manage="tab" data-key="${id}" aria-pressed="${tab === id}">${name}</button>`,
+        )
+        .join('')}</nav>
+      <form class="sp-body" id="sp-manage" autocomplete="off">${body}${!save ? errorLine : ''}</form>`,
+      'sp-window sp-manager',
+    );
+    const form = $('#sp-manage');
+    form.parentElement.querySelectorAll('[data-manage]').forEach(
+      (el) =>
+        (el.onclick = async () => {
+          if (sid !== space || !server()) return dialog.close();
+          const { manage, key, delta } = el.dataset;
+          switch (manage) {
+            case 'tab':
+              return settings(key);
+            case 'room':
+              return editChannel(key);
+            case 'room-new':
+              return editChannel(null, Number(key));
+            case 'room-move':
+              return nudge(key, Number(delta), true);
+            case 'role':
+              return editRole(key);
+            case 'role-delete':
+              return deleteRole(key);
+            case 'member':
+              return assign(Number(key));
+            case 'role-move':
+              if (await commit({ type: 'space-rank', server: space, id: key, delta: Number(delta) })) {
+                render(atEnd());
+                if (form.isConnected && dialog.open) settings('roles', key);
+              }
+              break;
+          }
+        }),
+    );
+    if (save)
+      submit(form, async (v) => {
+        if (sid !== space || !server()) return dialog.close();
+        const result = save(v);
+        if (!result || !(await commit({ ...result.op, server: space }))) return;
+        if (KumoGroups.reconcile()) return;
+        render(atEnd());
+        if (!form.isConnected || !dialog.open) return;
+        if (result.tab) settings(result.tab, result.focus);
+        else {
+          dialog.close();
+          if (result.go) go(space, result.go);
+          notify(result.note || 'Modifications enregistrées.');
+        }
+      });
+    return form;
+  }
+  function settings(tab = 'home', focusId) {
+    const s = server();
+    if (!s || KumoGroups.isGroup()) return;
+    const owner = s.owner === who;
+    const roles = s.roles || [];
+    const inviteBtn = can(s, who, 'invite')
+      ? button('add-member', 'UserRoundPlus', 'Inviter des membres')
+      : '';
+    if (tab === 'home') {
+      const summary = `<div class="sp-summary">
+        ${[
+          ['rooms', s.channels.length],
+          ['roles', roles.length],
+          ['members', s.members.length],
+        ]
+          .map(
+            ([key, n]) =>
+              `<button type="button" data-manage="tab" data-key="${key}"><strong>${n}</strong> ${nav[key]}</button>`,
+          )
+          .join('')}</div>`;
+      const leave =
+        s.id !== 'home-' + who
+          ? `<button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le serveur</button>`
+          : '';
+      if (!admin()) return mount(tab, heading(s.name, inviteBtn) + summary + leave);
+      const form = mount(
+        tab,
+        field('Nom du serveur', 'name', '', s.name) +
+          KumoGroups.icons(s.emblem, false, !!s.logo) +
+          summary +
+          finish() +
+          leave,
+        (v) => ({
+          op: { type: 'space-settings', name: v.get('name'), emblem: v.get('emblem'), photo: v.get('photo') },
+        }),
+      );
+      attachPhoto(form, s);
+    } else if (tab === 'rooms') {
+      mount(
+        tab,
+        (admin()
+          ? '<p class="hint">Glisse les salons dans la barre latérale ou utilise les flèches ici. Un clic droit sur un salon ouvre ses réglages.</p>'
+          : '') +
+          groups
+            .map((group, i) => {
+              const list = s.channels.filter((c) => c.group === i);
+              if (!list.length && !admin()) return '';
+              return (
+                heading(group, admin() ? action('room-new', 'Créer', 'Plus', i) : '') +
+                list
+                  .map(
+                    (c, j) => `<div class="sp-row">
+              <button type="button" data-manage="room" data-key="${c.id}" ${admin() ? '' : 'disabled'}>${icon(c.icon, 17)}<span class="cut">${esc(c.name)}</span>
+              ${c.access != null || c.writers != null ? icon('LockKeyhole', 14) : ''}${admin() ? icon('Pencil', 15) : ''}</button>
+              ${admin() ? arrows(c.id, 'room-move', j > 0, j + 1 < list.length, c.name) : ''}</div>`,
+                  )
+                  .join('')
+              );
+            })
+            .join(''),
+      );
+    } else if (tab === 'roles') {
+      const editable = (r) => r && (owner || !r.permissions.includes('admin'));
+      mount(
+        tab,
+        heading('Droits du serveur', admin() ? action('role', 'Créer un rôle', 'Plus', '', 'primary') : '') +
+          `<p class="hint">Les droits des rôles s’ajoutent aux droits communs. Le rôle le plus haut apparaît à côté du pseudo.</p>
+         <div class="sp-row"><button type="button" data-manage="role" data-key="everyone" ${admin() ? '' : 'disabled'}>${icon('UsersRound', 17)}Tous les membres${admin() ? icon('Pencil', 15) : ''}</button></div>` +
+          roles
+            .map(
+              (r, j) => `<div class="sp-row">
+          <button type="button" data-manage="role" data-key="${r.id}" ${admin() && editable(r) ? '' : 'disabled'}>${chip(r)} <small>${r.members.length} membre${r.members.length > 1 ? 's' : ''}</small>
+          ${r.permissions.includes('admin') ? icon('Shield', 15) : ''}${admin() && editable(r) ? icon('Pencil', 15) : ''}</button>
+          ${admin() && editable(r) ? arrows(r.id, 'role-move', editable(roles[j - 1]), editable(roles[j + 1]), r.name) : ''}</div>`,
+            )
+            .join('') +
+          (admin()
+            ? '<p class="hint">Attribue chaque rôle depuis l’onglet Membres. Seul le propriétaire peut nommer des administrateurs.</p>'
+            : ''),
+      );
+    } else {
+      const form = mount(
+        'members',
+        heading('Membres · ' + s.members.length, inviteBtn) +
+          (s.members.length > 5 ? field('Rechercher', 'filter', 'Pseudo', '', 24, false) : '') +
+          s.members
+            .map(person)
+            .map((p) => {
+              const editable = owner || (admin() && !can(s, p.id, 'admin'));
+              return `<div class="sp-row" data-account="${esc(p.name.toLowerCase())}">
+            <button type="button" data-manage="member" data-key="${p.id}" ${editable ? '' : 'disabled'}>
+            ${face(p, 30, true)}${username(p, true)}${editable ? icon('UserRoundCog', 17) : ''}</button>
+            ${KumoSpacesModel.canRemove(s, who, p.id) ? button('kg-remove', 'UserRoundMinus', 'Retirer ' + p.name, p.id, 'danger', 17) : ''}</div>`;
+            })
+            .join(''),
+      );
+      const filter = form.querySelector('input[name=filter]');
+      if (filter)
+        filter.oninput = () =>
+          form
+            .querySelectorAll('[data-account]')
+            .forEach(
+              (row) => (row.hidden = !row.dataset.account.includes(filter.value.trim().toLowerCase())),
+            );
+    }
+    if (focusId != null) dialog.querySelector('[data-key="' + focusId + '"]')?.focus();
+  }
+
+  const check = (name, value, label, selected) =>
+    `<label class="sp-check"><input type="checkbox" name="${name}" value="${value}" ${selected ? 'checked' : ''}>${label}</label>`;
+  function editRole(key) {
+    if (!admin()) return;
+    const s = server();
+    const everyone = key === 'everyone';
+    const role = s.roles?.find((r) => r.id === key);
+    if (key && !everyone && !role) return settings('roles');
+    const chosen = everyone ? (s.everyone ?? defaults) : role?.permissions || [];
+    const choices = everyone ? defaults : permissions.filter((p) => p !== 'admin' || s.owner === who);
+    const form = mount(
+      'roles',
+      (everyone
+        ? heading('Droits communs') +
+          `<p class="hint">Les nouveaux membres les reçoivent automatiquement. Les rôles individuels peuvent accorder des droits supplémentaires.</p>`
+        : `<div class="sp-identity">${field('Nom du rôle', 'name', 'Ex. Animation', role?.name, 28)}
+          <label class="field">Couleur<input type="color" name="color" value="${role?.color || '#85b9ff'}"></label></div>`) +
+        heading('Permissions') +
+        choices.map((p) => check('rights', p, labels[p], chosen.includes(p))).join('') +
+        '<p class="hint" id="sp-admin-hint" hidden>Ce rôle donne tous les droits sur ce serveur, y compris la lecture des salons privés. Le propriétaire garde le contrôle des rôles administrateurs.</p>' +
+        finish(everyone || role ? 'Enregistrer' : 'Créer le rôle', 'roles') +
+        (role ? action('role-delete', 'Supprimer le rôle', 'Trash2', role.id, 'option danger kg-leave') : ''),
+      (v) => ({
+        op: everyone
+          ? { type: 'space-everyone', permissions: v.getAll('rights') }
+          : {
+              type: 'space-role',
+              id: role?.id,
+              name: v.get('name'),
+              color: v.get('color'),
+              permissions: v.getAll('rights'),
+            },
+        tab: 'roles',
+        focus: key,
+      }),
+    );
+    const toggle = () => ($('#sp-admin-hint').hidden = !form.querySelector('input[value=admin]')?.checked);
+    form.onchange = toggle;
+    toggle();
+  }
+  function deleteRole(key) {
+    if (!admin()) return;
+    const role = server().roles?.find((r) => r.id === key);
+    if (!role) return settings('roles');
+    mount(
+      'roles',
+      heading('Supprimer « ' + role.name + ' » ?') +
+        '<p class="hint">Ses membres perdront les autorisations associées. Les salons réservés uniquement à ce rôle resteront accessibles aux administrateurs.</p>' +
+        finish('Supprimer', 'roles'),
+      () => ({ op: { type: 'space-delete-role', id: key }, tab: 'roles' }),
+    );
+  }
+  function assign(id) {
+    const s = server();
+    if (!admin() || !s.members.includes(id)) return;
+    const roles = s.roles || [];
+    const available = roles.filter((r) => s.owner === who || !r.permissions.includes('admin'));
+    if (!available.length)
+      return mount('members', heading('Aucun rôle à attribuer') + action('role', 'Créer un rôle', 'Plus'));
+    const form = mount(
+      'members',
+      heading('Rôles de ' + person(id).name) +
+        available.map((r) => check('roles', r.id, chip(r), r.members.includes(id))).join('') +
+        '<div class="sp-preview-rights" aria-live="polite"></div>' +
+        finish('Enregistrer', 'members'),
+      (v) => ({
+        op: { type: 'space-assign', member: id, roles: v.getAll('roles') },
+        tab: 'members',
+        focus: id,
+      }),
+    );
+    function preview() {
+      const current = new FormData(form).getAll('roles');
+      const simulated = {
+        ...s,
+        roles: roles.map((r) => ({ ...r, members: current.includes(r.id) ? [id] : [] })),
+      };
+      const readable = s.channels.filter((c) => can(simulated, id, 'read', c));
+      const extra = permissions.filter((p) => !defaults.includes(p) && can(simulated, id, p));
+      form.querySelector('.sp-preview-rights').innerHTML =
+        heading('Aperçu des accès · ' + readable.length + ' / ' + s.channels.length) +
+        `<div class="sp-rooms">${readable.map((c) => `<span>${icon(c.icon, 14)}${esc(c.name)}${c.group !== 2 && !can(simulated, id, 'write', c) ? ' · lecture' : ''}</span>`).join('')}</div>
+        <p class="hint">${can(simulated, id, 'admin') ? 'Administration complète du serveur' : extra.map((p) => labels[p]).join(' · ')}</p>`;
+    }
+    form.onchange = preview;
+    preview();
+  }
+  function accessChoice(key, title, list) {
+    const roles = server().roles || [];
+    return `<fieldset class="sp-access"><legend>${title}</legend>
+      <label class="field"><select aria-label="${title}" name="${key}Mode">
+        <option value="all" ${list == null ? 'selected' : ''}>Tous les membres autorisés</option>
+        <option value="admin" ${list?.length === 0 ? 'selected' : ''}>Administrateurs uniquement</option>
+        ${roles.length ? `<option value="list" ${list?.length ? 'selected' : ''}>Administrateurs et rôles choisis</option>` : ''}
+      </select></label>
+      <div>${roles.map((r) => check(key, r.id, chip(r), list?.includes(r.id))).join('')}</div>
+    </fieldset>`;
+  }
+  function editChannel(id, group = 1) {
+    if (!admin()) return;
+    const room = channels().find((c) => c.id === id);
+    if (id && !room) return notify('Salon introuvable.');
+    const removable =
+      room && (room.group !== 1 || channels().some((c) => c.group === 1 && c.access == null && c.id !== id));
+    const form = mount(
+      'rooms',
+      heading(room ? 'Modifier le salon' : 'Créer un salon') +
+        field('Nom du salon', 'name', 'Ex. bons-plans', room?.name) +
+        (!room
+          ? `<label class="field">Catégorie<select name="category">${groups.map((label, i) => `<option value="${i}" ${i === group ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`
+          : '') +
+        `<div id="sp-topic">${field('Description', 'topic', 'Facultative', room?.topic, 80, false)}</div>` +
+        accessChoice('access', 'Voir et rejoindre le salon', room?.access) +
+        accessChoice('writers', 'Écrire dans le salon', room?.writers) +
+        '<p class="hint">Les restrictions s’ajoutent aux droits du serveur. Un salon textuel doit rester visible par tous.</p>' +
+        finish(room ? 'Enregistrer' : 'Créer le salon', 'rooms') +
+        (removable
+          ? `<button type="button" class="option danger kg-leave" data-act="kg-delete-channel" data-id="${id}">${icon('Trash2', 17)}Supprimer le salon</button>`
+          : ''),
+      (v) => {
+        const group = room?.group ?? Number(v.get('category'));
+        const key = id || KumoStore.uuid();
+        let name = v.get('name').trim();
+        if (group !== 2) name = name.toLowerCase().replace(/^#+/, '').trim().replace(/\s+/g, '-');
+        if (!name) throw Error('Indique un nom de salon.');
+        const read = (k) => {
+          if (v.get(k + 'Mode') === 'all') return null;
+          if (v.get(k + 'Mode') === 'admin') return [];
+          const ids = v.getAll(k);
+          if (!ids.length) throw Error('Choisis au moins un rôle.');
+          return ids;
+        };
+        return {
+          op: {
+            type: id ? 'edit-channel' : 'channel',
+            id: key,
+            group,
+            name,
+            topic: group === 2 ? '' : v.get('topic'),
+            access: read('access'),
+            writers: group === 2 ? null : read('writers'),
+          },
+          go: !room && group !== 2 ? key : null,
+          note: room ? 'Salon modifié.' : 'Salon créé.',
+        };
+      },
+    );
+    const refresh = () => {
+      const voice = (room?.group ?? Number(form.elements.category.value)) === 2;
+      $('#sp-topic').hidden = voice;
+      form.elements.writersMode.closest('fieldset').hidden = voice;
+      for (const select of form.querySelectorAll('.sp-access select'))
+        select.closest('label').nextElementSibling.hidden = select.value !== 'list';
+    };
+    form.onchange = refresh;
+    refresh();
+    form.elements.namedItem('name').select();
+  }
+  return {
+    create,
+    invite,
+    join,
+    attachPhoto,
+    settings,
+    editChannel,
+    sidebar,
+    composer,
+    badge,
+    badges,
+    allowed,
+  };
 })();

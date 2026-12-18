@@ -28,7 +28,20 @@ function createService(file, provider = mailer()) {
     online.add(who);
     return { ...model.snapshot(db.state, who, online), account: accounts.privateInfo(db, who) };
   }
+  function canShareActivity(id) {
+    const who = sessions.get(id)?.who;
+    if (!model.community.active(db.state, who) || !db.credentials[who]?.email) return false;
+    const prefs = model.community.prefs(db.state, who);
+    return (
+      prefs.shareActivity === true && prefs.showOnline !== false && db.state.people[who].status !== 'offline'
+    );
+  }
+  function activity(id, text) {
+    const { who, client } = sessions.get(id);
+    push({ type: 'activity', who, from: client, text }, id, (p) => model.areFriends(db.state, who, p));
+  }
   function logout(id) {
+    if (sessions.has(id)) activity(id, '');
     if (sessions.delete(id)) push({ type: 'refresh', presence: true });
   }
   function subscribe(id, send) {
@@ -152,6 +165,13 @@ function createService(file, provider = mailer()) {
       return { account: accounts.privateInfo(db, who), key };
     }
     if (action === 'signal') {
+      if (input.type === 'activity') {
+        if (typeof input.text !== 'string' || input.text.length > 120) throw Error('Activité invalide.');
+        const text = input.text.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+        if (text && !canShareActivity(id)) throw Error('Partage d’activité désactivé.');
+        activity(id, text);
+        return null;
+      }
       const voice = input.type === 'voice';
       const room = voice ? input.room : input.cid;
       const allowed = (p) => model.mayRead(db.state, p, room, voice);
@@ -165,6 +185,7 @@ function createService(file, provider = mailer()) {
       const next = structuredClone(db);
       model.apply(next.state, who, input.op);
       persist(next);
+      if (['profile', 'preferences'].includes(input.op.type) && !canShareActivity(id)) activity(id, '');
       if (input.op.type === 'moderate' && ['kick', 'ban'].includes(input.op.action))
         invalidate(input.op.member);
       push({ type: 'refresh', presence: true }, id);
@@ -184,6 +205,7 @@ function createService(file, provider = mailer()) {
     subscribe,
     logout,
     expire,
+    canShareActivity,
     has: (id) => sessions.has(id),
     user: (id) => (db.credentials[sessions.get(id)?.who]?.email ? sessions.get(id)?.who : undefined),
   };

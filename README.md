@@ -1,10 +1,35 @@
-# Kumo 0.4.0
+# Kumo 0.5.0
 
-Kumo est une application de discussion en français pour petits groupes. Au premier lancement, le thème **Bleu nuit** s’affiche. Aucun profil fictif et aucune conversation de démonstration ne sont ajoutés.
+Kumo est une messagerie en français pour petits groupes. Chaque hôte gère ses comptes, ses salons et ses conversations. Le premier lancement utilise le thème Bleu nuit, sans profil fictif ni conversation de démonstration.
+
+[Télécharger Kumo pour Windows ou Linux](https://github.com/guestop89/Kumo/releases/latest) · [Guide du chiffrement](CHIFFREMENT.md)
+
+## Organiser un serveur
+
+Clique sur la roue dentée de la bannière pour accéder aux onglets **Général**, **Salons**, **Rôles** et **Membres**.
+
+- Le propriétaire et les administrateurs du serveur peuvent renommer un salon par clic droit, le déplacer par glisser-déposer ou avec **Alt + ↑ / ↓**. Les flèches dans **Salons** permettent aussi de le faire au toucher. Un salon vocal reste dans sa catégorie. Garde au moins un salon textuel ouvert à tous.
+- Dans **Rôles**, règle les droits communs, puis crée des rôles colorés. Les permissions des rôles se cumulent. Leur ordre détermine le badge principal et la hiérarchie des exclusions. Le propriétaire est le seul à pouvoir nommer des administrateurs du serveur.
+- Dans **Membres**, sélectionne un compte et coche ses rôles. Vérifie l’aperçu des salons accessibles avant d’enregistrer. Dans la fiche d’un salon, choisis qui peut le voir et qui peut écrire. Les administrateurs du serveur ont accès à tous ses salons.
+- Le rôle administrateur d’un serveur reste limité à ce serveur. Le badge **ADMIN** de Kumo donne accès à l’administration de l’hôte.
+
+## Navigation et profils
+
+Dans **Paramètres → Apparence**, place la barre à gauche, à droite, en haut ou en bas. La barre horizontale peut afficher les noms des serveurs sur ordinateur. La molette fait défiler les serveurs. Clique sur un avatar pour ouvrir la fiche latérale, voir les badges ou ajouter une note. Un clic à côté ou **Échap** referme la fiche.
+
+## Activité et partage
+
+Ouvre **Activité** avec l’icône des ondes près du logo. Sélectionne une durée et la période de 7 ou 30 jours. Survole une barre pour consulter le détail de la journée.
+
+- Les durées et moyennes sont locales au compte sur cet appareil. Le temps sur Kumo correspond à la fenêtre au premier plan. Le vocal compte pendant la connexion au salon, y compris en sourdine. La diffusion compte uniquement quand ton écran est partagé. Ces temps peuvent se chevaucher. La moyenne inclut les jours sans utilisation depuis le début du relevé dans la période, y compris la journée en cours. Les veilles et suspensions prolongées peuvent entraîner un sous-comptage.
+- Le suivi commence à la première connexion avec cette version. Tu peux le suspendre ou effacer les relevés. Les titres écoutés ne figurent pas dans l’historique.
+- Le partage en direct est désactivé par défaut. Active **Afficher mon activité**, puis **Musique en cours** ou **Vocal et partage d’écran**. Seuls tes amis acceptés peuvent recevoir ces informations en direct. Le statut libre du profil suit les réglages de visibilité du profil. Tu peux masquer l’activité des autres séparément.
+- La musique utilise les métadonnées des lecteurs compatibles MPRIS sous Linux (playerctl ou busctl) et des sessions multimédias Windows via Windows PowerShell. Le titre d’une vidéo peut aussi apparaître. Un lecteur qui n’expose pas ses métadonnées ne sera pas détecté.
+- En vocal, clique sur le moniteur puis choisis explicitement une fenêtre ou un écran. Tous les participants actuels et futurs du salon peuvent voir la diffusion. Le son système est exclu. Clique à nouveau pour arrêter. La réception nécessite une connexion WebRTC directe.
 
 ## Installation
 
-- **Linux x64** · Si Kumo est déjà installé sur ce PC, ouvre **Mises à jour** puis **Installer et redémarrer**. Pour une installation portable, extrais l’archive `tar.gz` dans un dossier accessible en écriture et lance `./kumo`. Le script facultatif `Installer-raccourci.sh` crée le lanceur du bureau.
+- **Linux x64** · Si une mise à jour signée est disponible sur ton canal, ouvre **Mises à jour** puis **Installer et redémarrer**. Pour une installation portable, extrais l’archive `tar.gz` dans un dossier accessible en écriture et lance `./kumo`. Le script facultatif `Installer-raccourci.sh` crée le lanceur du bureau.
 - **Windows x64** · Extrais toute l’archive ZIP dans un dossier accessible en écriture et lance `Kumo.exe`. Le fichier facultatif `Installer-raccourcis.cmd` ajoute des liens au Bureau et au menu Démarrer. Le binaire Windows n’est pas signé avec Authenticode. Les empreintes SHA-256 sont fournies avec les deux archives.
 - Le serveur et le stockage sont propres à chaque installation hôte. Pour discuter ensemble, utilise le lien HTTPS de l’ordinateur hôte. Chaque personne y crée son compte depuis son navigateur. Un code de serveur fonctionne entre comptes du même hôte.
 
@@ -27,6 +52,8 @@ Kumo est une application de discussion en français pour petits groupes. Au prem
 
 ## Administration
 
+Le bouton **Administration** en haut à droite ouvre la gestion des comptes, badges, espaces, règles et journal. Tu peux suspendre les envois d’un compte, fermer les inscriptions, passer un espace en lecture seule, révoquer ses invitations ou régler le délai entre deux messages. Les règles collectives épargnent les messages privés. Une suspension individuelle s’applique aussi aux envois privés. Les administrateurs de l’hôte sont exemptés des restrictions collectives.
+
 Le premier compte de chaque hôte est le fondateur. Il reçoit le badge **ADMIN** et peut accorder ou révoquer ce rôle sous **Paramètres → Administration → Comptes**. Les autres administrateurs peuvent gérer les badges décoratifs, changer les badges de langue, modérer les profils, retirer un membre d’un espace, déconnecter un compte et le bannir. Les comptes protégés et les droits sont vérifiés par le service. Un badge personnalisé ne donne aucun droit.
 
 Un bannissement reste actif jusqu’à sa levée manuelle. Il ferme les sessions et retire les amitiés. L’utilisateur ne peut plus accéder à ce compte. La levée du bannissement ne rétablit pas les liens supprimés. Les administrateurs voient le journal des cent dernières actions. Ils ont accès aux listes de membres des espaces, sans accès supplémentaire aux contenus des messages privés.
@@ -35,24 +62,15 @@ Un bannissement reste actif jusqu’à sa levée manuelle. Il ferme les sessions
 
 Clique sur **Apparence**, essaie un thème, règle la visibilité du décor et choisis **Appliquer**. **Annuler** restaure le choix précédent. Kumo retient les préférences par compte sur l’appareil. La page de connexion affiche le dernier thème appliqué. Le bleu nuit initial n’est remplacé qu’après un choix.
 
-| Thème | Décor |
-| --- | --- |
-| Bleu nuit | Nuages bleus et croissant de lune |
-| Graphite | Paysage de montagne en encre noire |
-| Crème | Collines de papier et pin japonais |
-| Aurore | Lumières polaires sur un lac |
-| Neko | Chat noir à la fenêtre, prune et rose poudré |
-| Pixel | Quai de gare au coucher du soleil |
-
-Les thèmes ont été conçus pour Kumo avec des fonds originaux et des logos vectoriels. Le sélecteur reprend l’idée de l’aperçu des [paramètres d’apparence de Discord](https://support.discord.com/hc/fr/articles/207260127) et des palettes de [Slack](https://slack.com/intl/fr-fr/help/articles/205166337-Changer-le-design-dans-Slack).
+Les six palettes **Bleu nuit**, **Graphite**, **Crème**, **Aurore**, **Neko** et **Pixel** utilisent des dégradés CSS. Tu peux aussi choisir une photo personnelle comme fond des discussions sur cet appareil. La photo ne quitte pas ton appareil.
 
 ## Discuter à plusieurs
 
 - **Amis → Créer un groupe** ouvre un fil commun. Sélectionne tes amis ou invite-les plus tard. Le propriétaire gère le nom, l’icône et les membres.
 - Le **+** de la barre des serveurs ouvre un assistant. Pars de zéro ou choisis un des six modèles, sélectionne le public ou passe cette étape, puis personnalise l’image et le nom de ton serveur. Dans le menu du serveur, tu peux inviter des amis, gérer les membres et créer des salons textuels ou vocaux. Le premier espace personnel est disponible dès l’inscription.
-- Le propriétaire peut générer un code dans le menu du serveur en choisissant **Ajouter un membre**. Choisis une validité de 1 h, 24 h ou 7 jours et une limite d’utilisations. Le destinataire utilise **+ → Rejoindre un serveur**. Le propriétaire peut révoquer un code et réadmettre directement une personne exclue. Les parcours s’inspirent de la [création de serveur](https://support.discord.com/hc/fr/articles/204849977-Comment-puis-je-cr%C3%A9er-un-serveur) et des [invitations](https://support.discord.com/hc/fr/articles/208866998-Invitations-101) de Discord.
+- Un membre avec le droit d’invitation peut générer un code dans le menu du serveur en choisissant **Ajouter un membre**. Choisis une validité de 1 h, 24 h ou 7 jours et une limite d’utilisations. Le destinataire utilise **+ → Rejoindre un serveur**. Le propriétaire peut révoquer un code et réadmettre directement une personne exclue. Les parcours s’inspirent de la [création de serveur](https://support.discord.com/hc/fr/articles/204849977-Comment-puis-je-cr%C3%A9er-un-serveur) et des [invitations](https://support.discord.com/hc/fr/articles/208866998-Invitations-101) de Discord.
 - L’icône de sondage du champ de message propose de deux à huit choix. **Proposer les 7 prochains jours** permet de comparer les disponibilités de chacun et d’identifier des dates communes. Les votes sont nominatifs et modifiables avant la clôture.
-- Les nouveaux membres voient l’historique des salons ou du groupe. Les groupes, serveurs, réactions et anciens messages privés restent lisibles sur l’ordinateur hôte. Le chiffrement de bout en bout concerne le contenu des nouveaux messages privés entre deux amis.
+- Les nouveaux membres voient l’historique des salons auxquels ils ont accès ou celui du groupe. Les groupes, serveurs, réactions et anciens messages privés restent lisibles sur l’ordinateur hôte. Le chiffrement de bout en bout concerne le contenu des nouveaux messages privés entre deux amis.
 
 Les parcours ont été comparés aux [discussions de groupe](https://support.discord.com/hc/fr/articles/223657667-Discussions-et-appels-de-groupe) et aux [sondages de Discord](https://support.discord.com/hc/fr/articles/22163184112407-FAQ-sur-les-Sondages).
 
@@ -81,7 +99,7 @@ Laisse Kumo ouvert sur l’ordinateur hôte. Une invitation expire après 24 h a
 
 ## Mises à jour
 
-Clique sur **Mises à jour** à l’écran de connexion ou sur l’icône circulaire en bas à gauche. À partir de la version 0.4.0, Kumo consulte son canal au démarrage, au retour au premier plan et toutes les minutes. La détection d’une version plus récente avec signature valide bloque l’interface et le partage. L’installation se lance par un clic et redémarre Kumo. Le paquet validé est conservé pour permettre l’installation hors ligne. Si le canal est inaccessible ou absent, une version encore inconnue ne peut pas être détectée. Les comptes sont stockés séparément.
+Clique sur **Mises à jour** à l’écran de connexion ou sur l’icône circulaire de la barre de navigation. À partir de la version 0.4.0, Kumo consulte son canal au démarrage, au retour au premier plan et toutes les minutes. La détection d’une version plus récente avec signature valide bloque l’interface et le partage. L’installation se lance par un clic et redémarre Kumo. Le paquet validé est conservé pour permettre l’installation hors ligne. Si le canal est inaccessible ou absent, une version encore inconnue ne peut pas être détectée. Les comptes sont stockés séparément.
 
 Le fichier signé se trouve par défaut dans `~/.local/share/kumo/releases/latest.json` sous Linux ou `%LOCALAPPDATA%\kumo\releases\latest.json` sous Windows. Le projet peut produire de nouvelles versions via `node release.cjs`. Avant une publication, augmente la version dans `package.json`, `dist/version.json` et `dist/entry.js`, puis exécute `node --test`. Le premier lancement de l’outil de publication a créé une clé Ed25519 privée dans le dossier de configuration utilisateur `kumo-release`. Elle reste sur le poste de publication. La clé publique `release.pub` est distribuée avec l’application.
 
