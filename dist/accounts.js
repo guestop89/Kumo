@@ -35,6 +35,12 @@ const KumoAccounts = (() => {
       throw Error('Saisis une adresse e-mail valide.');
     return address;
   }
+  // Un point-virgule à la place du dernier point est une faute de frappe
+  // courante sur un clavier AZERTY. Ne jamais modifier les adresses à l’inscription.
+  function loginName(value) {
+    const name = model.normalize(value);
+    return /^[^@;\s]+@[a-z0-9.-]+;[a-z]{2,63}$/i.test(name) ? name.replace(';', '.') : name;
+  }
   function owner(db, address) {
     return db.credentials.findIndex((c) => c?.email === address);
   }
@@ -111,7 +117,7 @@ const KumoAccounts = (() => {
       return id;
     }
     if (action !== 'login') throw Error('Action inconnue.');
-    const identity = model.normalize(input.name ?? input.email);
+    const identity = loginName(input.name ?? input.email);
     const id = identity.includes('@')
       ? owner(db, identity.toLowerCase())
       : db.state.people.findIndex((p) => model.key(p.name) === model.key(identity));
@@ -166,6 +172,7 @@ const KumoAccounts = (() => {
     migrate,
     changeVault,
     fresh,
+    loginName,
     email,
     owner,
     available,

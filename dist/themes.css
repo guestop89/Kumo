@@ -33,7 +33,7 @@
 }
 [data-theme='nuit'],
 [data-palette='nuit'] {
-  --theme-image: radial-gradient(ellipse at 18% 110%, #6477c9, #273e81 39%, #141e47 68%, #090f24);
+  --theme-image: url(assets/sky.webp);
   --rail: #090f1d;
   --side: #0e1729;
   --main: #121b2e;

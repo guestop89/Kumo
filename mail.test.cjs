@@ -139,3 +139,19 @@ test('SMTP simulé, aucun mot de passe exposé, écriture réservée à un trous
   await restored.configure('remove');
   assert(!fs.existsSync(file));
 });
+
+test('Connexion · corriger la ponctuation du domaine sans changer l’inscription ni le mot de passe', async () => {
+  const accounts = require('./dist/accounts.js');
+  const db = accounts.fresh();
+  const person = { name: 'Soleil', langue: 'fr', email: 'soleil@example.test', password: randomUUID() };
+  const id = await accounts.authenticate(db, 'register', person);
+  const credentials = structuredClone(db.credentials);
+  const name = '  Soleil@EXAMPLE;test  ';
+  assert.equal(await accounts.authenticate(db, 'login', { name, password: person.password }), id);
+  await assert.rejects(accounts.authenticate(db, 'login', { name, password: randomUUID() }), /incorrect/);
+  assert.equal(await accounts.authenticate(db, 'login', person), id);
+  assert.equal(accounts.loginName('soleil;test@example.test'), 'soleil;test@example.test');
+  assert.equal(accounts.loginName('Soleil'), 'Soleil');
+  assert.throws(() => accounts.email('soleil@example;test'), /e-mail/);
+  assert.deepEqual(db.credentials, credentials);
+});

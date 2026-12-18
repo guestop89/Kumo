@@ -1,6 +1,6 @@
-# Kumo 0.5.0
+# Kumo 0.5.1
 
-Kumo est une messagerie en français pour petits groupes. Chaque hôte gère ses comptes, ses salons et ses conversations. Le premier lancement utilise le thème Bleu nuit, sans profil fictif ni conversation de démonstration.
+Kumo est une messagerie en français pour petits groupes. Chaque hôte gère ses comptes, ses salons et ses conversations. Le premier lancement utilise le thème Galaxy, sans profil fictif ni conversation de démonstration.
 
 [Télécharger Kumo pour Windows ou Linux](https://github.com/guestop89/Kumo/releases/latest) · [Guide du chiffrement](CHIFFREMENT.md)
 
@@ -60,9 +60,9 @@ Un bannissement reste actif jusqu’à sa levée manuelle. Il ferme les sessions
 
 ## Choisir une apparence
 
-Clique sur **Apparence**, essaie un thème, règle la visibilité du décor et choisis **Appliquer**. **Annuler** restaure le choix précédent. Kumo retient les préférences par compte sur l’appareil. La page de connexion affiche le dernier thème appliqué. Le bleu nuit initial n’est remplacé qu’après un choix.
+Clique sur **Apparence**, essaie un thème, règle la visibilité du décor et choisis **Appliquer**. **Annuler** restaure le choix précédent. Kumo retient les préférences par compte sur l’appareil. La page de connexion affiche le dernier thème appliqué. Le thème Galaxy initial n’est remplacé qu’après un choix.
 
-Les six palettes **Bleu nuit**, **Graphite**, **Crème**, **Aurore**, **Neko** et **Pixel** utilisent des dégradés CSS. Tu peux aussi choisir une photo personnelle comme fond des discussions sur cet appareil. La photo ne quitte pas ton appareil.
+Le thème **Galaxy** reprend le ciel étoilé de l’écran de connexion original. Les cinq autres thèmes **Graphite**, **Crème**, **Aurore**, **Neko** et **Pixel** utilisent des dégradés CSS. Tu peux aussi choisir une photo personnelle comme fond des discussions sur cet appareil. La photo ne quitte pas ton appareil.
 
 ## Discuter à plusieurs
 

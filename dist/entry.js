@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.5.0';
+const currentRelease = '0.5.1';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -74,6 +74,9 @@ $('#reveal').onclick = () => {
   $('#reveal').setAttribute('aria-label', (visible ? 'Masquer' : 'Afficher') + ' le mot de passe');
   secret.focus();
 };
+handle.addEventListener('change', () => {
+  if (!registering) handle.value = KumoAccounts.loginName(handle.value);
+});
 auth.onsubmit = async (e) => {
   e.preventDefault();
   const fail = $('#auth-error');
@@ -86,6 +89,7 @@ auth.onsubmit = async (e) => {
   if ($('#submit-auth').disabled) return;
   $('#submit-auth').disabled = $('#mode').disabled = true;
   try {
+    if (!registering) handle.value = KumoAccounts.loginName(handle.value);
     const input = { name: handle.value, password: secret.value };
     if (registering) {
       input.langue = KumoCommunity.language($('#langue').value);
@@ -101,6 +105,15 @@ auth.onsubmit = async (e) => {
     auth.reset();
     enter(next);
   } catch (err) {
+    if (!registering && err.message === 'Identifiant ou mot de passe incorrect.') {
+      const hint = desktop
+        ? 'Essaie ton pseudo et vérifie que le compte a été créé sur ce PC.'
+        : KumoStore.shared
+          ? 'Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.'
+          : 'Cet aperçu utilise ses propres comptes. Pour ton compte de bureau, ouvre l’application installée.';
+      fail.textContent = err.message + ' ' + hint;
+      return;
+    }
     fail.textContent =
       err.message === 'Failed to fetch' ? 'Serveur inaccessible. Vérifie ta connexion.' : err.message;
   } finally {

@@ -2,7 +2,7 @@
 
 window.KumoThemes = (() => {
   const themes = new Map([
-    ['nuit', 'Bleu nuit'],
+    ['nuit', 'Galaxy'],
     ['graphite', 'Graphite'],
     ['creme', 'Crème'],
     ['aurore', 'Aurore'],

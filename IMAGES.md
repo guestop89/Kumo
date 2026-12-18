@@ -1,6 +1,6 @@
 # Identité visuelle
 
-Kumo 0.5.0 utilise six palettes et des fonds en dégradés CSS. Les six fonds illustrés générés des versions précédentes ont été retirés. Les logos vectoriels de Kumo et les pictogrammes de l’interface sont conservés.
+Le thème **Galaxy** retrouve le [ciel étoilé original](dist/assets/sky.webp) avec ses nuages et son croissant de lune. Cette illustration générée par IA pour une version antérieure de Kumo est réservée à ce thème. Les cinq autres palettes conservent leurs dégradés CSS. Les logos vectoriels de Kumo et les pictogrammes de l’interface sont conservés.
 
 Le choix d’une photo dans **Paramètres → Apparence → Fond des discussions** reste local à l’appareil et au compte. Pour afficher une image aux autres membres, utilise plutôt la bannière du profil ou la photo de serveur.
 

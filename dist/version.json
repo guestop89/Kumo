@@ -1,4 +1,4 @@
 {
-  "version": "0.5.0",
-  "notes": "Rôles et salons privés, navigation personnalisable, activité et musique, partage d’écran en vocal, profils latéraux et administration étendue."
+  "version": "0.5.1",
+  "notes": "Retour du fond Galaxy à la première connexion et correction du point-virgule saisi à la place du dernier point d’une adresse e-mail de connexion."
 }
