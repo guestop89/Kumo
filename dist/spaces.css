@@ -1,0 +1,365 @@
+/* Création, personnalisation et invitations de serveurs */
+#modal.sp-window {
+  width: min(474px, calc(100vw - 24px));
+  padding: clamp(18px, 4vw, 26px);
+}
+.sp-window .modal-head {
+  margin-bottom: 12px;
+}
+.sp-window .modal-head h2 {
+  font-family: var(--display);
+  font-size: 1.35rem;
+}
+.sp-body h3 {
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 20px 0 10px;
+}
+.sp-body .form-actions {
+  align-items: center;
+  justify-content: space-between;
+}
+.sp-body .sp-back {
+  padding-inline: 6px 12px;
+  gap: 4px;
+  color: var(--soft);
+}
+.sp-back svg {
+  transform: rotate(180deg);
+}
+.sp-body .sp-link {
+  color: var(--accent);
+}
+.sp-choice,
+.sp-grid button {
+  width: 100%;
+  gap: 12px;
+  padding: 13px;
+  background: color-mix(in srgb, var(--main) 74%, var(--raised));
+  border: 1px solid var(--line);
+  border-radius: calc(var(--corner) + 2px);
+  text-align: left;
+  justify-content: flex-start;
+}
+.sp-choice {
+  margin-top: 14px;
+}
+.sp-choice > svg {
+  margin-left: auto;
+  color: var(--sub);
+}
+.sp-choice strong,
+.sp-grid button {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--white);
+}
+.sp-choice strong,
+.sp-choice small {
+  display: block;
+}
+.sp-choice small,
+.sp-note,
+.sp-joining small {
+  margin-top: 3px;
+  color: var(--sub);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.sp-choice:hover,
+.sp-grid button:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--selected) 48%, var(--raised));
+}
+.sp-symbol {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  --sp-tint: var(--accent);
+  color: var(--sp-tint);
+  background: color-mix(in srgb, var(--sp-tint) 13%, var(--raised));
+  border-radius: var(--corner);
+}
+.sp-primary,
+.sp-preview {
+  background: var(--theme-gradient);
+  color: var(--theme-ink);
+}
+.sp-study,
+.sp-club {
+  --sp-tint: var(--glow);
+}
+.sp-arts,
+.sp-gaming {
+  --sp-tint: var(--secondary-accent);
+}
+.sp-circle,
+.sp-music {
+  --sp-tint: var(--mint);
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.sp-grid button {
+  padding: 10px;
+  gap: 9px;
+}
+.sp-grid .sp-symbol {
+  width: 35px;
+  height: 35px;
+}
+.sp-grid svg {
+  width: 19px;
+  height: 19px;
+}
+.sp-invitation,
+.sp-usage,
+.sp-friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sp-invitation,
+.sp-friends-head {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.sp-invitation {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.sp-invitation button {
+  padding: 8px 10px;
+  min-height: 36px;
+  gap: 3px;
+  color: var(--accent);
+  background: var(--selected);
+  font-size: 0.865rem;
+}
+.sp-photo,
+.sp-joining {
+  margin: 15px 0;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--main) 75%, var(--raised));
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+}
+.sp-photo .sp-remove {
+  margin-left: auto;
+}
+.sp-photo .sp-upload {
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 680;
+  font-size: 0.92rem;
+}
+.sp-photo .sp-upload:hover {
+  text-decoration: underline;
+}
+.sp-photo small,
+.sp-note {
+  display: block;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+.sp-preview {
+  width: 55px;
+  height: 55px;
+  font-size: 1.15rem;
+  font-weight: 750;
+  border-radius: calc(var(--corner) + 5px);
+  overflow: hidden;
+  flex: none;
+}
+.sp-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sp-preview:focus-visible {
+  outline-offset: 3px;
+}
+.sp-dim input:checked + span {
+  border-color: var(--line);
+  color: var(--soft);
+  background: var(--main);
+}
+.sp-rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sp-rooms span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--hover);
+  color: var(--soft);
+  border-radius: calc(var(--corner) * 0.75);
+  padding: 5px 8px;
+  font-size: 0.815rem;
+}
+.sp-rooms svg {
+  color: var(--sub);
+}
+.sp-joining div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.sp-selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sp-selects label.field {
+  margin: 0;
+  min-width: 0;
+}
+.sp-selects label select {
+  font-size: 0.94rem;
+}
+#sp-issue button {
+  margin-top: 12px;
+}
+.sp-note {
+  margin: 12px 0;
+  color: var(--sub);
+}
+.sp-code {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px 5px 12px;
+  background: var(--main);
+  border: 1px solid var(--outline);
+  border-radius: var(--corner);
+}
+.sp-code:focus-within {
+  border-color: var(--accent);
+}
+.sp-code input,
+#sp-join input {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.03em;
+  font-size: clamp(0.77rem, 3.55vw, 0.99rem);
+}
+.sp-code input {
+  flex: 1;
+}
+.sp-code .icon {
+  color: var(--accent);
+}
+.sp-usage {
+  margin-top: 6px;
+}
+.sp-usage button {
+  font-size: 0.85rem;
+  font-weight: 680;
+  min-height: 32px;
+}
+.sp-usage button:hover {
+  text-decoration: underline;
+}
+#sp-status {
+  color: var(--mint);
+  font-size: 0.875rem;
+}
+#sp-confirm {
+  margin-top: 10px;
+}
+#sp-confirm .form-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.sp-friends-head h3 {
+  margin: 0;
+}
+.sp-friends-head {
+  margin: 17px 0 9px;
+  padding-top: 12px;
+}
+.sp-friends {
+  max-height: min(28dvh, 200px);
+}
+.sp-friends .option {
+  padding: 7px;
+  gap: 10px;
+}
+.sp-friends .option > span:last-child {
+  color: var(--accent);
+  font-size: 0.85rem;
+  margin-left: auto;
+}
+@media (max-width: 430px) {
+  .sp-choice {
+    padding: 11px;
+    gap: 10px;
+  }
+  .sp-grid {
+    gap: 7px;
+  }
+  .sp-grid button {
+    font-size: 0.89rem;
+    gap: 7px;
+    padding: 8px;
+  }
+  .sp-grid .sp-symbol {
+    width: 31px;
+    height: 31px;
+  }
+  .sp-invitation {
+    justify-content: center;
+    gap: 10px;
+  }
+  .sp-invitation button {
+    width: 100%;
+  }
+  .sp-window .form-actions button {
+    padding-inline: 10px;
+  }
+  .sp-photo {
+    padding: 9px;
+    gap: 9px;
+  }
+  .sp-preview {
+    width: 46px;
+    height: 46px;
+  }
+  .sp-selects {
+    gap: 8px;
+  }
+  .sp-selects label select {
+    font-size: 0.86rem;
+    padding-inline: 9px 26px;
+  }
+}
+@media (max-width: 360px) {
+  .sp-grid button {
+    font-size: 0.81rem;
+    line-height: 1.2;
+  }
+  .sp-grid button span:last-child {
+    overflow-wrap: anywhere;
+  }
+  .sp-code input,
+  #sp-join input {
+    font-size: 0.735rem;
+    letter-spacing: 0;
+  }
+  .sp-window .form-actions button {
+    padding-inline: 7px;
+    font-size: 0.875rem;
+  }
+}

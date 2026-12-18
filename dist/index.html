@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1020" />
+    <meta name="description" content="Discute avec tes amis dans tes salons et conversations privées." />
+    <title>Kumo · Connexion</title>
+    <link rel="icon" href="assets/kumo.svg" type="image/svg+xml" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="icons.js"></script>
+    <script defer src="e2ee.js"></script>
+    <script defer src="community.js"></script>
+    <script defer src="spaces-model.js"></script>
+    <script defer src="model.js"></script>
+    <script defer src="accounts.js"></script>
+    <script defer src="storage.js"></script>
+    <script defer src="voice.js"></script>
+    <link rel="stylesheet" href="night.css" />
+    <link rel="stylesheet" href="groups.css" />
+    <link rel="stylesheet" href="privacy.css" />
+    <link rel="stylesheet" href="themes.css" />
+    <script defer src="themes.js"></script>
+    <script defer src="groups.js"></script>
+    <link rel="stylesheet" href="spaces.css" />
+    <link rel="stylesheet" href="friends.css" />
+    <link rel="stylesheet" href="settings.css" />
+    <script defer src="friends.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="spaces.js"></script>
+    <script defer src="settings.js"></script>
+    <script defer src="release.js"></script>
+    <script defer src="entry.js"></script>
+    <script defer src="email.js"></script>
+    <script defer src="privacy.js"></script>
+  </head>
+  <body>
+    <section id="gate" aria-label="Compte Kumo">
+      <div class="brand"><img src="assets/kumo.svg" alt="" width="43" height="43" />Kumo</div>
+      <div class="gate-center">
+        <div class="access">
+          <h1 id="welcome">Connexion</h1>
+          <p id="subtitle">Retrouve tes amis et tes salons.</p>
+          <form id="auth" autocomplete="on">
+            <label for="handle">E-mail ou pseudo</label>
+            <div class="entry">
+              <span id="user-symbol"></span
+              ><input
+                id="handle"
+                name="username"
+                type="text"
+                required
+                maxlength="254"
+                autocomplete="username"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="ton@exemple.fr ou ton pseudo"
+              />
+            </div>
+            <div id="new-email" hidden>
+              <label for="email">Adresse e-mail</label>
+              <div class="entry">
+                <span id="email-icon"></span
+                ><input
+                  id="email"
+                  name="email"
+                  type="email"
+                  maxlength="254"
+                  autocomplete="email"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  placeholder="toi@exemple.fr"
+                />
+              </div>
+            </div>
+            <div id="badge-choice" hidden>
+              <label for="langue">Badge de langue</label>
+              <div class="entry">
+                <span id="langue-symbol"></span
+                ><select name="langue" id="langue" disabled></select>
+              </div>
+            </div>
+            <div class="password-label">
+              <label for="secret">Mot de passe</label
+              ><button type="button" class="link" id="forgot">Mot de passe oublié ?</button>
+            </div>
+            <div class="entry">
+              <span id="lock-symbol"></span
+              ><input
+                id="secret"
+                name="password"
+                type="password"
+                required
+                maxlength="256"
+                placeholder="Ton mot de passe"
+                autocomplete="current-password"
+              /><button type="button" class="icon" id="reveal" aria-label="Afficher le mot de passe"></button>
+            </div>
+            <div id="confirm-wrap" hidden>
+              <label for="confirm">Confirmer le mot de passe</label>
+              <div class="entry">
+                <span id="again-symbol"></span
+                ><input
+                  id="confirm"
+                  name="confirm"
+                  type="password"
+                  maxlength="256"
+                  autocomplete="new-password"
+                  placeholder="Répète ton mot de passe"
+                />
+              </div>
+            </div>
+            <p class="error" id="auth-error" role="alert"></p>
+            <button type="submit" class="primary wide" id="submit-auth">Se connecter</button>
+          </form>
+          <div class="signup">
+            <span id="ask">Pas encore de compte ?</span> <button id="mode">Créer un compte</button>
+          </div>
+        </div>
+      </div>
+      <div class="gate-foot">
+        <span id="location"></span><button class="update" id="update-start" type="button"></button>
+      </div>
+    </section>
+    <div id="app" hidden>
+      <div id="dimmer" data-act="hide-drawers"></div>
+      <div id="navigation">
+        <nav id="servers" aria-label="Serveurs"></nav>
+        <aside id="sidebar" aria-label="Salons">
+          <div id="server"></div>
+          <div id="channels" class="scroll"></div>
+          <div id="call"></div>
+          <div id="account"></div>
+        </aside>
+      </div>
+      <main>
+        <header id="top"></header>
+        <div class="workspace">
+          <div id="friends" class="scroll" hidden></div>
+          <div id="chat">
+            <div id="timeline" class="scroll" tabindex="0" role="log" aria-label="Historique des messages">
+              <div id="messages"></div>
+            </div>
+            <div class="compose-area">
+              <div id="jump"></div>
+              <div id="dm-lock" hidden></div>
+              <form id="composer" autocomplete="off">
+                <div id="context"></div>
+                <div id="file-preview"></div>
+                <div class="composer-row">
+                  <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                  <button
+                    type="button"
+                    class="icon attach"
+                    data-act="file"
+                    title="Joindre une image"
+                    aria-label="Joindre une image"
+                  ></button>
+                  <textarea rows="1" id="draft" required maxlength="2000" aria-label="Message"></textarea>
+                  <button
+                    type="button"
+                    class="icon emojis"
+                    data-act="emoji"
+                    title="Ajouter un émoji"
+                    aria-label="Ajouter un émoji"
+                  ></button>
+                  <button type="submit" class="send" title="Envoyer (Entrée)" aria-label="Envoyer"></button>
+                </div>
+              </form>
+              <div id="typing" aria-live="polite"></div>
+            </div>
+          </div>
+          <aside id="members" class="scroll" aria-label="Membres"></aside>
+        </div>
+      </main>
+    </div>
+    <div id="popover" class="scroll" hidden></div>
+    <dialog id="settings" aria-label="Paramètres"></dialog>
+    <dialog id="modal"></dialog>
+    <dialog id="upgrade" aria-label="Mise à jour nécessaire"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <noscript>Active JavaScript pour ouvrir Kumo.</noscript>
+  </body>
+</html>

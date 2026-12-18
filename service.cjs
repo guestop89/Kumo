@@ -1,0 +1,191 @@
+'use strict';
+// Les comptes et la gestion des sessions restent dans le processus principal.
+const fs = require('node:fs');
+const model = require('./dist/model.js');
+const accounts = require('./dist/accounts.js');
+
+const { mailer, createChallenges } = require('./mail.cjs');
+function createService(file, provider = mailer()) {
+  const codes = createChallenges(provider);
+  let db = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : accounts.fresh();
+  let migrated = accounts.migrate(db);
+  const sessions = new Map();
+  let pending = Promise.resolve();
+  function persist(next) {
+    const temp = file + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify(next), { mode: 0o600 });
+    fs.renameSync(temp, file);
+    db = next;
+    migrated = false;
+  }
+  const push = (event, except, allowed = () => true) => {
+    for (const [id, s] of sessions) if (id !== except && allowed(s.who)) s.send?.(event);
+  };
+  function view(who) {
+    accounts.allowed(db, who);
+    if (!db.credentials[who].email) return { who, needsEmail: true, account: accounts.privateInfo(db, who) };
+    const online = new Set([...sessions.values()].filter((s) => s.send).map((s) => s.who));
+    online.add(who);
+    return { ...model.snapshot(db.state, who, online), account: accounts.privateInfo(db, who) };
+  }
+  function logout(id) {
+    if (sessions.delete(id)) push({ type: 'refresh', presence: true });
+  }
+  function subscribe(id, send) {
+    const session = sessions.get(id);
+    if (!session) throw Error('Connexion requise.');
+    session.send = send;
+    push({ type: 'refresh', presence: true });
+    return () => {
+      if (session.send === send) {
+        session.send = null;
+        push({ type: 'refresh', presence: true });
+      }
+    };
+  }
+  function invalidate(who, except = null) {
+    for (const [id, s] of sessions)
+      if (s.who === who && id !== except) {
+        s.send?.({ type: 'signed-out' });
+        sessions.delete(id);
+      }
+    push({ type: 'refresh', presence: true });
+  }
+  const binding = (who) => who + ':' + db.credentials[who].salt.join('.');
+  async function handle(id, action, input = {}) {
+    if (action === 'mail-status') return { enabled: codes.ready() };
+    if (action === 'registration-code') {
+      const { name, address } = accounts.registration(db, input);
+      await codes.issue('register', address, model.key(name));
+      return { sent: true };
+    }
+    if (action === 'reset-request') {
+      if (!codes.ready()) throw Error('L’envoi d’e-mails n’est pas configuré.');
+      const address = accounts.email(input.email);
+      const who = accounts.owner(db, address);
+      const canSend = !!db.credentials[who]?.verified;
+      // Réponse identique et asynchrone, que le compte existe ou non.
+      codes.issue('reset', address, canSend ? binding(who) : '', canSend).catch(() => {});
+      return { requested: true };
+    }
+    if (action === 'reset-confirm' || action === 'reset-key') {
+      const next = structuredClone(db);
+      let target;
+      if (action === 'reset-key') target = await accounts.recover(next, input);
+      else {
+        const address = accounts.email(input.email);
+        target = accounts.owner(db, address);
+        if (!db.credentials[target]?.verified)
+          throw Error('Code incorrect ou expiré. Demande un nouveau code si nécessaire.');
+        accounts.validatePassword(input.password);
+        codes.consume('reset', address, binding(target), input.code);
+        await accounts.reset(next, target, input.password);
+      }
+      persist(next);
+      invalidate(target);
+      return { changed: true };
+    }
+    if (action === 'register' || action === 'login') {
+      const next = structuredClone(db);
+      let verified = false;
+      if (action === 'register' && (codes.ready() || input.code)) {
+        const { name, address } = accounts.registration(next, input);
+        accounts.validatePassword(input.password);
+        codes.consume('register', address, model.key(name), input.code);
+        verified = true;
+      }
+      const who = await accounts.authenticate(next, action, input, verified);
+      if (action === 'register' || migrated) persist(next);
+      sessions.set(id, { who, client: crypto.randomUUID(), last: Date.now() });
+      push({ type: 'refresh', presence: true }, id);
+      return view(who);
+    }
+    if (action === 'logout') {
+      logout(id);
+      return null;
+    }
+    const session = sessions.get(id);
+    if (!session) throw Error('Connexion requise.');
+    session.last = Date.now();
+    const { who, client } = session;
+    accounts.allowed(db, who);
+    if (!db.credentials[who].email && !['email-code', 'email-change'].includes(action)) {
+      if (action === 'state' && !input.op) return view(who);
+      throw Error('Ajoute ton adresse e-mail avant de continuer.');
+    }
+    if (action === 'password-change') {
+      await accounts.checkPassword(db.credentials[who], input.current);
+      const next = structuredClone(db);
+      await accounts.reset(next, who, input.password);
+      persist(next);
+      invalidate(who, id);
+      return { account: accounts.privateInfo(db, who) };
+    }
+    if (action === 'sessions-close') {
+      invalidate(who, id);
+      return { done: true };
+    }
+    if (action === 'vault-change') {
+      const next = structuredClone(db);
+      await accounts.changeVault(next, who, input);
+      persist(next);
+      push({ type: 'refresh' }, id);
+      return { changed: true };
+    }
+    if (action === 'email-code') {
+      const address = accounts.available(db, input.email, who);
+      await accounts.checkPassword(db.credentials[who], input.password);
+      await codes.issue('email', address, binding(who));
+      return { sent: true };
+    }
+    if (action === 'email-change' || action === 'recovery-key') {
+      const next = structuredClone(db);
+      let key;
+      if (action === 'email-change') {
+        const address = accounts.available(next, input.email, who);
+        const verify = codes.ready() || !!input.code;
+        await accounts.changeEmail(next, who, input, verify);
+        if (verify) codes.consume('email', address, binding(who), input.code);
+      } else key = await accounts.makeRecovery(next, who, input);
+      persist(next);
+      push({ type: 'refresh' }, id, (p) => p === who);
+      return { account: accounts.privateInfo(db, who), key };
+    }
+    if (action === 'signal') {
+      const voice = input.type === 'voice';
+      const room = voice ? input.room : input.cid;
+      const allowed = (p) => model.mayRead(db.state, p, room, voice);
+      if ((!voice && input.type !== 'typing') || !allowed(who)) throw Error('Salon indisponible.');
+      if (!voice && model.community.prefs(db.state, who).typing === false && input.active) return null;
+      push({ ...input, from: client, user: who, who }, id, allowed);
+      return null;
+    }
+    if (action !== 'state') throw Error('Action inconnue.');
+    if (input?.op) {
+      const next = structuredClone(db);
+      model.apply(next.state, who, input.op);
+      persist(next);
+      if (input.op.type === 'moderate' && ['kick', 'ban'].includes(input.op.action))
+        invalidate(input.op.member);
+      push({ type: 'refresh', presence: true }, id);
+    }
+    return view(who);
+  }
+  function request(id, action, input) {
+    const task = pending.then(() => handle(id, action, input));
+    pending = task.catch(() => {});
+    return task.then((data) => ({ data, client: sessions.get(id)?.client }));
+  }
+  function expire() {
+    for (const [id, s] of sessions) if (!s.send && Date.now() - s.last > 12 * 3600 * 1000) logout(id);
+  }
+  return {
+    request,
+    subscribe,
+    logout,
+    expire,
+    has: (id) => sessions.has(id),
+    user: (id) => (db.credentials[sessions.get(id)?.who]?.email ? sessions.get(id)?.who : undefined),
+  };
+}
+module.exports = { createService };

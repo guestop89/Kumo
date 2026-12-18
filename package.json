@@ -1,0 +1,16 @@
+{
+  "name": "kumo",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Kumo — discussion privée et salons entre amis",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node --test",
+    "release": "node release.cjs"
+  },
+  "productName": "Kumo",
+  "main": "main.cjs"
+}

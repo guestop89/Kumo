@@ -1,0 +1,7 @@
+kumo-data.json*
+.DS_Store
+kumo-accounts.json*
+
+sender.bin*
+.env
+.env.*
