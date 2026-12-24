@@ -239,6 +239,7 @@ function drawHeader() {
     ${c?.topic ? `<span class="subtitle cut">${esc(c.topic)}</span>` : ''}</div>
     <div class="tools">
       ${other ? privacyButton() : ''}
+      ${sid && data.serverConsole?.[sid] ? button('server-console','Shield','Console du serveur') : ''}
       ${KumoGroups.isGroup() ? button('kg-settings', 'Settings', 'Paramètres du groupe') : ''}
       ${button('quiet', quiet ? 'BellOff' : 'Bell', quiet ? 'Réactiver les notifications' : 'Désactiver les notifications', '', 'bell ' + (quiet ? 'on' : ''))}
       ${button('pinned', 'Pin', 'Messages épinglés', '', 'pin ' + (panel === 'pinned' ? 'on' : ''))}
@@ -798,6 +799,9 @@ document.addEventListener('click', async (e) => {
       break;
     case 'custom-profile':
       KumoSettings.open('personnaliser');
+      break;
+    case 'server-console':
+      if (data.serverConsole?.[sid]) KumoSpaces.settings('console');
       break;
     case 'admin':
       if (data.moderation) KumoSettings.terminal();

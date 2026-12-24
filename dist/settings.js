@@ -935,12 +935,15 @@ const KumoSettings = (() => {
     if (subsection === 'policy') return tabs + adminRules(m.policy);
     if (subsection === 'spaces') return tabs + adminSpace(m);
     if (subsection === 'history') {
+      const timeline = [...m.history, ...(m.serverEvents || [])]
+        .sort((a, b) => b.time - a.time)
+        .slice(0, 100);
       return (
         tabs +
         adminSearch('admin-history', 'Action, membre ou date') +
         group(
-          '100 dernières actions',
-          m.history
+          'Kumo et serveurs · 100 dernières actions',
+          timeline
             .map((event) => {
               const author = m.members.find((p) => p.id === event.by),
                 user = m.members.find((p) => p.id === event.target);
@@ -948,7 +951,7 @@ const KumoSettings = (() => {
             })
             .join('') +
             '<p class="st-intro" id="ad-empty" ' +
-            (m.history.length ? 'hidden' : '') +
+            (timeline.length ? 'hidden' : '') +
             '>Aucune action trouvée.</p>',
         )
       );
@@ -1005,6 +1008,22 @@ const KumoSettings = (() => {
       <select id="admin-user" aria-label="Compte à gérer">${memberOptions(m.members)}</select></div>
       <div id="admin-selection"><div class="st-person"><div>${icon(p.admin ? 'Crown' : 'UserRound', 22)}<strong>${esc(p.name)}</strong>${tag(p.id)}
       ${p.createdAt ? ' · ' + new Date(p.createdAt).toLocaleDateString('fr-FR') : ''}</div><b>${p.banned ? 'Banni' : p.id === 0 ? 'Fondateur' : p.admin ? 'ADMIN' : timedOut ? 'Écriture suspendue' : 'Membre'}</b></div>` +
+      group(
+        'Serveurs et responsabilités',
+        m.spaces
+          .filter((space) => !space.group && space.members.includes(p.id))
+          .map((space) => {
+            const roles = (space.roles || []).filter((r) => r.members.includes(p.id));
+            const rank =
+              space.owner === p.id
+                ? 'Propriétaire'
+                : roles.some((r) => r.admin)
+                  ? 'Admin du serveur'
+                  : 'Membre';
+            return `<div class="st-row">${description(space.name, [rank, ...roles.map((r) => r.name)].join(' · '))}</div>`;
+          })
+          .join('') || '<p class="hint">Aucun serveur.</p>',
+      ) +
       group(
         'Rôle et badges',
         `<p class="hint">Le rôle ADMIN est réservé au fondateur.</p>

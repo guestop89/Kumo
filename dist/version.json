@@ -1,4 +1,4 @@
 {
-  "version": "0.6.1",
-  "notes": "Pré-alpha · Kumo Internet depuis la connexion et les amis. Administration réservée au fondateur. Profils et collection de badges, sept thèmes dont Galaxy et Neko, serveurs par catégories, modération vocale et boîte à sons. Découvre les cumuls et les options de partage dans Activité."
+  "version": "0.6.2",
+  "notes": "Console des serveurs · Comptes et permissions par salon, journal filtrable, gestion des exclusions et suspension de l’écriture."
 }

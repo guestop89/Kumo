@@ -377,6 +377,7 @@ window.KumoSpaces = (() => {
   function allowed(right) {
     if (!sid) return true;
     if (!data.moderation) {
+      if (server()?.localLock && !admin()) return false;
       if (server()?.readOnly || data.rules?.posting === false) return false;
       const rule = { attach: 'images', react: 'reactions', poll: 'polls' }[right];
       if (rule && data.rules?.[rule] === false) return false;
@@ -580,7 +581,9 @@ window.KumoSpaces = (() => {
     modal(
       'Paramètres du serveur',
       `
-      <nav class="sp-tabs" aria-label="Paramètres du serveur">${Object.entries(nav)
+      <nav class="sp-tabs" aria-label="Paramètres du serveur">${Object.entries(
+        admin() ? { ...nav, console: 'Console' } : nav,
+      )
         .map(
           ([id, name]) =>
             `<button type="button" data-manage="tab" data-key="${id}" aria-pressed="${tab === id}">${name}</button>`,
@@ -653,6 +656,163 @@ window.KumoSpaces = (() => {
       });
     return form;
   }
+  function showConsole(s) {
+    const report = data.serverConsole?.[s.id];
+    if (!admin() || !report) return dialog.close();
+    const idText = (id) => 'K-' + String(id).padStart(6, '0');
+    const invite = data.spaceInvites?.find((i) => i.server === s.id);
+    const cmd = (key, title, id = '') =>
+      `<button type="button" class="secondary" data-audit="${key}" data-target="${id}">${esc(title)}</button>`;
+    const viewButton = (key, title, n) =>
+      `<button type="button" class="secondary" data-audit="${key}">${title} <small>${n}</small></button>`;
+    const rows = s.members
+      .map((id) => {
+        const p = person(id);
+        const rank = s.owner === id ? 'Propriétaire' : can(s, id, 'admin') ? 'Admin du serveur' : 'Membre';
+        const rights = permissions.filter((key) => can(s, id, key)).map((key) => labels[key]);
+        const roles = rolesOf(s, id)
+          .map((r) => r.name)
+          .join(' · ');
+        const joined = p.createdAt ? new Date(p.createdAt).toLocaleDateString('fr-FR') : 'inconnue';
+        return `<details class="sc-card" data-match="${esc([p.name, idText(id), rank, roles].join(' ').toLowerCase())}">
+        <summary>${face(p, 30, true)}<span><b>${esc(p.name)}</b><small>${idText(id)} · ${rank}</small></span></summary>
+        <div class="sc-box"><small>Création du compte · ${joined}</small>
+        <div>${badges(id) || 'Aucun rôle personnalisé'}</div>
+        <strong>Droits accordés · ${rights.length}/${permissions.length}</strong>
+        <ul>${rights.map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>
+        <strong>Accès par salon</strong>
+        ${s.channels.map((c) => `<div class="sc-room"><span>${esc(c.name)}</span><b>${!can(s, id, 'read', c) ? 'Privé' : c.group === 2 ? 'Vocal' : can(s, id, 'write', c) && (!s.localLock || can(s, id, 'admin')) && !s.readOnly ? 'Écriture' : 'Lecture'}</b></div>`).join('')}
+        <div class="sc-ops">${cmd('profile', 'Profil', id)}
+        ${s.owner === who || !can(s, id, 'admin') ? cmd('roles', 'Gérer les rôles', id) : ''}
+        ${KumoSpacesModel.canRemove(s, who, id) ? button('kg-remove', 'UserRoundMinus', 'Exclure ' + p.name, id, 'danger', 18) : ''}</div></div></details>`;
+      })
+      .join('');
+    const events = report.history
+      .map(
+        (
+          e,
+        ) => `<li data-match="${esc([e.by, e.action, e.detail].join(' ').toLowerCase())}"><b>${esc(e.action)}</b> ${esc(e.detail)}
+      <small>${esc(e.by)} · ${new Date(e.at).toLocaleString('fr-FR')}</small></li>`,
+      )
+      .join('');
+    const form = mount(
+      'console',
+      `
+      <div class="sc-head"><div><small>CONSOLE DU SERVEUR</small><strong>${esc(s.name)}</strong></div>${cmd('refresh', 'Actualiser')}</div>
+      <div class="sc-ops">${cmd('lock', s.localLock ? 'Rétablir l’écriture' : 'Suspendre l’écriture')}
+      ${invite ? cmd('revoke', 'Révoquer le lien') : ''}</div>
+      <div id="sc-confirm" hidden></div>
+      <nav class="sc-ops" aria-label="Vue de la console">
+        ${viewButton('accounts', 'Comptes', s.members.length)}${viewButton('log', 'Journal', report.history.length)}${viewButton('excluded', 'Exclusions', report.exclusions.length)}
+      </nav>
+      ${field('Filtrer', 'query', 'Pseudo, ID, rôle ou action…', '', 80, false)}
+      <section data-view="accounts">${rows}</section>
+      <section data-view="log" hidden><p class="hint">Les 100 dernières actions de gestion depuis la mise à jour.</p><ol class="sc-log">${events}</ol></section>
+      <section data-view="excluded" hidden><p class="hint">Lever une exclusion autorise le retour par invitation.</p>
+      ${report.exclusions.map((p) => `<div data-match="${esc((p.name + ' ' + idText(p.id)).toLowerCase())}" class="sc-room">${esc(p.name)} · ${idText(p.id)} ${cmd('restore', 'Lever', p.id)}</div>`).join('')}</section>
+      <p class="hint" id="sc-empty" hidden></p>`,
+    );
+    dialog.classList.add('sc-window');
+    form.onsubmit = (e) => e.preventDefault();
+    let view = 'accounts';
+    const query = form.elements.namedItem('query');
+    const pane = form.querySelector('#sc-confirm');
+    const filter = () => {
+      const key = query.value.toLowerCase().trim();
+      let count = 0;
+      for (const section of form.querySelectorAll('[data-view]')) {
+        section.hidden = section.dataset.view !== view;
+        if (!section.hidden)
+          for (const row of section.querySelectorAll('[data-match]')) {
+            row.hidden = !row.dataset.match.includes(key);
+            if (!row.hidden) count++;
+          }
+      }
+      for (const b of form.querySelectorAll('nav [data-audit]'))
+        b.setAttribute('aria-pressed', String(b.dataset.audit === view));
+      const empty = form.querySelector('#sc-empty');
+      empty.hidden = !!count;
+      empty.textContent = key
+        ? 'Aucun résultat.'
+        : view === 'log'
+          ? 'Aucune action enregistrée.'
+          : 'Aucune exclusion.';
+    };
+    query.oninput = filter;
+    filter();
+    let pending;
+    const refresh = async (next) => {
+      const search = next === view ? query.value : '';
+      if (sid !== s.id || !form.isConnected) return;
+      if (!admin()) return dialog.close();
+      showConsole(server());
+      const target = dialog.querySelector('[data-audit="' + next + '"]');
+      target?.click();
+      const input = dialog.querySelector('[name=query]');
+      if (input) {
+        input.value = search;
+        input.oninput();
+      }
+    };
+    form.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-audit]');
+      if (!btn || sid !== s.id || !admin()) return;
+      const key = btn.dataset.audit,
+        id = Number(btn.dataset.target);
+      pane.hidden = true;
+      if (['accounts', 'log', 'excluded'].includes(key)) {
+        view = key;
+        query.value = '';
+        filter();
+        return;
+      }
+      if (key === 'profile') return showProfile(person(id));
+      if (key === 'roles') return assign(id);
+      if (key === 'refresh') {
+        if (await commit()) await refresh(view);
+        return;
+      }
+      if (key === 'apply' && pending) {
+        const op = pending;
+        pending = null;
+        if (await commit({ ...op, server: s.id })) {
+          render(atEnd());
+          await refresh(op.type === 'space-restore' ? 'excluded' : 'log');
+        }
+        return;
+      }
+      const actions = {
+        lock: [
+          { type: 'space-lock', value: !s.localLock },
+          s.localLock
+            ? 'Rétablir l’écriture pour les membres ?'
+            : 'Suspendre l’écriture des membres dans tous les salons ? Les admins gardent la parole.',
+        ],
+        revoke: [{ type: 'space-revoke', code: invite?.code }, 'Désactiver le lien d’invitation actuel ?'],
+        restore: [
+          { type: 'space-restore', member: id },
+          'Autoriser le retour de ' +
+            (report.exclusions.find((p) => p.id === id)?.name || 'ce membre') +
+            ' par invitation ?',
+        ],
+      };
+      if (!Object.hasOwn(actions, key)) return;
+      pending = actions[key][0];
+      pane.innerHTML =
+        '<p>' +
+        esc(actions[key][1]) +
+        '</p><div class="sc-ops">' +
+        cmd('cancel', 'Annuler') +
+        cmd('apply', 'Confirmer') +
+        '</div>';
+      pane.hidden = false;
+      pane.querySelector('button').focus();
+    });
+    const check = setInterval(() => {
+      if (!form.isConnected || !dialog.open) return clearInterval(check);
+      if (sid !== s.id || !admin()) dialog.close();
+    }, 500);
+  }
   function settings(tab = 'home', focusId) {
     const s = server();
     if (!s || KumoGroups.isGroup()) return;
@@ -661,6 +821,7 @@ window.KumoSpaces = (() => {
     const inviteBtn = can(s, who, 'invite')
       ? button('add-member', 'UserRoundPlus', 'Inviter des membres')
       : '';
+    if (tab === 'console') return showConsole(s);
     if (tab === 'home') {
       const summary = `<div class="sp-summary">
         ${[

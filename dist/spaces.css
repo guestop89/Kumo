@@ -698,3 +698,142 @@
     gap: 5px;
   }
 }
+
+.sp-manager .sp-tabs {
+  flex-wrap: wrap;
+}
+#modal.sc-window {
+  width: min(660px, calc(100vw - 24px));
+}
+.sc-window [hidden] {
+  display: none !important;
+}
+.sc-head,
+.sc-ops,
+.sc-room,
+.sc-card summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sc-head,
+.sc-room {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.sc-head strong,
+.sc-window small {
+  display: block;
+}
+.sc-head strong {
+  font: 700 1.35rem var(--display);
+  overflow-wrap: anywhere;
+}
+.sc-window small {
+  font-size: 0.85rem;
+  color: var(--soft);
+  margin: 4px 0;
+}
+.sc-head small,
+.sc-room b {
+  color: var(--accent);
+}
+.sc-ops {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.sc-ops button,
+.sc-head button {
+  font-size: 0.89rem;
+  padding: 9px 12px;
+}
+.sc-ops button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+.sc-window nav.sc-ops button {
+  flex: 1;
+}
+.sc-card,
+#sc-confirm {
+  background: var(--main);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.sc-card summary,
+#sc-confirm {
+  padding: 12px;
+}
+.sc-card summary {
+  cursor: pointer;
+}
+.sc-card summary:after {
+  content: '+';
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 1.3rem;
+}
+.sc-card[open] summary:after {
+  content: '−';
+}
+.sc-card[open] summary,
+.sc-card summary:hover {
+  background: var(--hover);
+}
+.sc-box {
+  padding: 8px 14px;
+}
+.sc-box strong {
+  display: block;
+  margin: 14px 0 6px;
+}
+.sc-box ul {
+  padding-left: 20px;
+  line-height: 1.55;
+  color: var(--soft);
+}
+.sc-room {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sc-log {
+  list-style: none;
+  padding: 0;
+}
+.sc-log li {
+  padding: 10px 14px;
+  margin: 6px 0;
+  border-left: 3px solid var(--accent);
+  background: var(--main);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sc-card[open] .sc-box {
+    animation: sc-in 0.16s ease-out;
+  }
+}
+@keyframes sc-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (max-width: 500px) {
+  .sc-window nav.sc-ops {
+    gap: 4px;
+  }
+  .sc-window nav.sc-ops button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 3px;
+    font-size: 0.84rem;
+  }
+  .sc-window nav.sc-ops button small {
+    margin: 0;
+  }
+}

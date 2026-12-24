@@ -379,3 +379,37 @@ test('Vocal : seuls les administrateurs locaux modèrent, les restrictions sont 
   send(1, 'leave-space', { nextOwner: 2 });
   assert.equal(s.voiceLimits[2], undefined);
 });
+
+test('Console réservée au serveur, révocation immédiate, écriture et réadmission', () => {
+  const { state, send, read, create, server, issue } = fixture();
+  const s = create();
+  const code = issue();
+  send(2, 'space-join', { code });
+  send(3, 'space-join', { code });
+  send(1, 'space-role', { name: 'Équipe', color: '#1144bb', permissions: ['admin'] });
+  send(1, 'space-assign', { member: 2, roles: [s.roles[0].id] });
+  assert(read(2).serverConsole[server]);
+  assert(!read(2).moderation);
+  assert(!read(3).serverConsole[server]);
+  assert(!read(2).serverConsole['home-1']);
+  assert.throws(() => send(3, 'space-lock', { value: true }));
+  send(2, 'space-lock', { value: true });
+  const channel = s.channels.find((c) => c.group === 1).id;
+  assert.throws(() => send(3, 'post', { text: 'secret', channel }), /suspendue/);
+  send(2, 'space-lock', { value: false });
+  send(3, 'post', { text: 'secret', channel });
+  send(2, 'remove-member', { member: 3 });
+  assert.equal(read(2).serverConsole[server].exclusions[0].id, 3);
+  assert.throws(() => send(3, 'space-join', { code }));
+  send(2, 'space-restore', { member: 3 });
+  send(3, 'space-join', { code });
+  const log = read(2).serverConsole[server].history;
+  assert.equal(log[0].actor, 3);
+  assert(!JSON.stringify(log).includes('secret') && !JSON.stringify(log).includes(code));
+  assert(read(0).moderation.serverEvents.length);
+  for (let i = 0; i < 103; i++) send(1, 'space-lock', { value: i % 2 === 0 });
+  assert.equal(read(2).serverConsole[server].history.length, 100);
+  send(1, 'space-assign', { member: 2, roles: [] });
+  assert(!read(2).serverConsole[server]);
+  assert.throws(() => send(2, 'space-lock', { value: false }));
+});

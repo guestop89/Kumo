@@ -268,12 +268,27 @@ const KumoCommunity = (() => {
           owner: space.owner,
           members: space.members.slice(),
           group: space.kind === 'group',
+          roles: (space.roles || []).map((role) => ({
+            name: role.name,
+            members: role.members.slice(),
+            admin: role.permissions.includes('admin'),
+          })),
           color: space.color || '#85b9ff',
           channels: space.channels.length,
           readOnly: !!space.readOnly,
           slow: space.slow || 0,
           invite: invites.has(space.id),
         })),
+        serverEvents: s.servers
+          .flatMap((space) =>
+            (s.spaceHistory?.[space.id] || []).map((event) => ({
+              by: event.actor,
+              time: event.at,
+              description: [space.name, event.action, event.detail].filter(Boolean).join(' · '),
+            })),
+          )
+          .sort((a, b) => b.time - a.time)
+          .slice(0, 100),
         history: s.moderationLog || [],
       };
     }

@@ -1,4 +1,4 @@
-# Kumo 0.6.1 · Pré-alpha
+# Kumo 0.6.2 · Pré-alpha
 
 Kumo est une messagerie en français pour petits groupes. Chaque hôte gère ses comptes, ses salons et ses conversations. Le premier lancement utilise le thème Galaxy, sans profil fictif ni conversation de démonstration.
 
@@ -65,6 +65,8 @@ Ouvre **Activité** avec l’icône des ondes près du logo. Choisis 7 jours, 30
 - Dans **Amis**, recherche un pseudo, affiche les personnes en ligne, les demandes reçues ou envoyées et les comptes bloqués. Utilise l’étoile pour placer une conversation en favori. Le blocage met fin à l’amitié et empêche les demandes dans les deux sens. Les salons partagés restent communs.
 
 ## Administration
+
+Dans un serveur, ouvre le **bouclier** en haut de la discussion ou **Paramètres du serveur → Console**. Les administrateurs du serveur y trouvent les comptes par pseudo ou identifiant, les rôles et les accès par salon. Ils peuvent suspendre les échanges écrits des membres, révoquer une invitation ou lever une exclusion. Le propriétaire conserve le contrôle des rôles administrateurs. Les 100 dernières actions de gestion par serveur sont consultables à partir de cette version. Les messages, adresses e-mail, notes privées et codes d’invitation restent hors du journal.
 
 Le bouton vert **`>_`** ouvre la console de modération. Elle propose uniquement des commandes Kumo. On peut notamment administrer les comptes et leurs droits individuels, les badges, les espaces et les règles, ou consulter le journal. Tu peux suspendre les envois d’un compte, fermer les inscriptions, passer un espace en lecture seule, révoquer ses invitations ou régler le délai entre deux messages. Une règle séparée contrôle l’envoi de messages privés. Le mode lent des salons ne s’y applique pas. Une suspension individuelle s’applique aussi aux envois privés. Les administrateurs de l’hôte sont exemptés des restrictions collectives.
 

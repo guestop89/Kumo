@@ -90,6 +90,91 @@ const KumoModel = (() => {
         state.people.some((p) => p.id !== who && dm(who, p.id) === id && areFriends(state, who, p.id)))
     );
   }
+  // Seules des métadonnées validées sont journalisées. Aucun contenu de message ou code d’invitation.
+  const events = {
+    server: 'Serveur créé',
+    'space-create': 'Serveur créé',
+    'space-settings': 'Identité modifiée',
+    'space-join': 'Arrivée par invitation',
+    'space-invite': 'Invitation créée',
+    'space-revoke': 'Invitation révoquée',
+    'space-role': 'Rôle enregistré',
+    'space-delete-role': 'Rôle supprimé',
+    'space-rank': 'Hiérarchie modifiée',
+    'space-assign': 'Rôles attribués',
+    'space-everyone': 'Permissions communes modifiées',
+    'space-move': 'Salon déplacé',
+    'space-category': 'Catégorie enregistrée',
+    'space-delete-category': 'Catégorie supprimée',
+    'space-rank-category': 'Catégorie déplacée',
+    'space-voice': 'Restrictions vocales',
+    member: 'Membres ajoutés',
+    'leave-space': 'Départ',
+    'remove-member': 'Membre exclu',
+    channel: 'Salon créé',
+    'edit-channel': 'Salon modifié',
+    'remove-channel': 'Salon supprimé',
+    delete: 'Message supprimé',
+    pin: 'Épinglage modifié',
+    'close-poll': 'Sondage clos',
+    'space-lock': 'Écriture suspendue',
+    'space-restore': 'Exclusion levée',
+  };
+  function audit(state, who, op, server, roomServer, previous) {
+    if (!Object.hasOwn(events, op.type)) return;
+    let s = server;
+    if (['delete', 'pin', 'close-poll'].includes(op.type)) s = roomServer;
+    if (['server', 'space-create'].includes(op.type)) s = state.servers.find((x) => x.id === op.id);
+    if (op.type === 'space-join') s = state.servers.find((x) => x.id === state.spaceLastJoin?.[who]);
+    if (!s || s.kind === 'group') return;
+    if (!state.servers.includes(s)) {
+      if (state.spaceHistory) delete state.spaceHistory[s.id];
+      return;
+    }
+    const label = (id) => (state.people[id]?.name || 'Membre') + ' · K-' + String(id).padStart(6, '0');
+    let detail = '';
+    if (['space-assign', 'remove-member', 'space-restore', 'space-voice'].includes(op.type))
+      detail = label(op.member);
+    if (op.type === 'space-assign')
+      detail +=
+        ' · ' +
+        (spaces
+          .rolesOf(s, op.member)
+          .map((r) => r.name)
+          .join(', ') || 'Aucun rôle');
+    if (op.type === 'space-voice')
+      detail += (op.limit === 'mute' ? ' · Micro ' : ' · Écoute ') + (op.enabled ? 'bloqué' : 'autorisé');
+    if (op.type === 'member') detail = (op.members ?? [op.member]).map(label).slice(0, 6).join(', ');
+    if (
+      [
+        'channel',
+        'edit-channel',
+        'space-role',
+        'space-category',
+        'space-settings',
+        'server',
+        'space-create',
+      ].includes(op.type)
+    )
+      detail = typeof op.name === 'string' ? op.name.trim().slice(0, 64) : '';
+    if (
+      [
+        'remove-channel',
+        'space-move',
+        'space-delete-role',
+        'space-rank',
+        'space-delete-category',
+        'space-rank-category',
+      ].includes(op.type)
+    )
+      detail = previous;
+    const history = (state.spaceHistory ||= {});
+    const action = op.type === 'space-lock' && !op.value ? 'Écriture rétablie' : events[op.type];
+    history[s.id] = [
+      { by: label(who), actor: who, at: Date.now(), action, detail: detail.slice(0, 180) },
+      ...(history[s.id] || []),
+    ].slice(0, 100);
+  }
   function snapshot(state, who, online) {
     if (!community.active(state, who)) throw Error('Connexion requise.');
     const relationships = state.relationships.filter((r) => r.to === who || r.from === who);
@@ -128,6 +213,19 @@ const KumoModel = (() => {
       revision: state.revision,
       ...boxes.directory(state, who),
       ...spaces.directory(state, who),
+      serverConsole: Object.fromEntries(
+        servers
+          .filter((s) => spaces.can(s, who, 'admin'))
+          .map((s) => [
+            s.id,
+            {
+              history: state.spaceHistory?.[s.id] || [],
+              exclusions: (state.spaceExclusions?.[s.id] || [])
+                .filter((id) => !s.members.includes(id))
+                .map((id) => ({ id, name: state.people[id]?.name || 'Ancien membre' })),
+            },
+          ]),
+      ),
       sounds: sounds.directory(state, who, servers, typeof module === 'undefined'),
       ...community.directory(state, who),
       relationships,
@@ -179,7 +277,34 @@ const KumoModel = (() => {
     if (['edit', 'delete', 'react', 'pin'].includes(op.type)) {
       requireThat(message && accessible(message.channel), 'Ce message est indisponible.');
     }
+    const previous =
+      (server &&
+        (
+          server.channels.find((c) => c.id === op.id) ||
+          server.roles?.find((r) => r.id === op.id) ||
+          server.categories?.find((c) => c.id === op.id)
+        )?.name) ||
+      '';
+    if (
+      roomServer?.localLock &&
+      !spaces.can(roomServer, who, 'admin') &&
+      !community.admin(state, who) &&
+      ['post', 'edit', 'react', 'vote', 'pin', 'poll', 'close-poll'].includes(op.type)
+    )
+      throw Error('Écriture suspendue par les administrateurs de ce serveur.');
     switch (op.type) {
+      case 'space-lock':
+        requireThat(spaces.can(server, who, 'admin') && typeof op.value === 'boolean');
+        server.localLock = op.value;
+        break;
+      case 'space-restore': {
+        requireThat(spaces.can(server, who, 'admin') && !server.members.includes(op.member));
+        const list = state.spaceExclusions?.[server.id];
+        requireThat(list?.includes(op.member), 'Cette exclusion n’est plus active.');
+        state.spaceExclusions[server.id] = list.filter((id) => id !== op.member);
+        break;
+      }
+
       case 'block':
       case 'favorite':
       case 'note':
@@ -390,6 +515,10 @@ const KumoModel = (() => {
           'Seul le propriétaire peut réadmettre une personne exclue.',
         );
         server.members = [...new Set([...server.members, ...ids])];
+        if (owns && state.spaceExclusions?.[server.id])
+          state.spaceExclusions[server.id] = state.spaceExclusions[server.id].filter(
+            (id) => !ids.includes(id),
+          );
         break;
       }
       case 'space-settings':
@@ -559,6 +688,7 @@ const KumoModel = (() => {
       default:
         throw Error('Action inconnue.');
     }
+    audit(state, who, op, server, roomServer, previous);
     community.recordPost(state, who, op);
     state.revision++;
     return state;
