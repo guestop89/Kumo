@@ -77,14 +77,16 @@ test('Images et paramètres de serveur. Les choix sont validés avant modificati
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==';
   const s = create({ photo });
   assert.equal(s.photo, photo);
-  const changes = { emblem: 'Cloud', name: 'Le patio', photo: '' };
+  const changes = { design: 'ribbon', description: 'Musique', name: 'Le patio', photo: '' };
   assert.throws(() => send(2, 'space-settings', changes));
   assert.throws(() => send(1, 'space-settings', { ...changes, photo: 'https://example.test/' }));
   assert.equal(s.name, 'Le jardin');
   assert.equal(s.photo, photo);
   send(1, 'space-settings', changes);
   assert.equal(s.photo, '');
-  assert.equal(s.emblem, 'Cloud');
+  assert.equal(s.design, 'ribbon');
+  assert.equal(s.description, 'Musique');
+  assert.throws(() => send(1, 'space-settings', { ...changes, design: 'bad' }));
 });
 
 test('Invitation. Seul le propriétaire voit et révoque le code, la révocation préserve les accès déjà accordés', () => {
@@ -195,13 +197,14 @@ test('Rôles cumulés et droits de serveur isolés des droits de la plateforme',
   const helper = role('Accueil', ['invite']);
   const chat = role('Équipe', ['write', 'react']);
   assert.throws(() => send(2, 'space-assign', { member: 2, roles: [leader] }));
-  assert.throws(() => send(0, 'space-settings', { name: 'Global', emblem: 'Cloud' }));
+  assert.throws(() => send(0, 'space-settings', { name: 'Global' }));
   assert.throws(() => send(1, 'space-everyone', { permissions: ['admin'] }));
   assert.throws(() => send(1, 'space-role', { name: 'Intendance', permissions: [], color: '#123456' }));
   assert.throws(() => send(1, 'space-role', { name: 'Test', permissions: ['foo'], color: '#123456' }));
   assert.throws(() => send(1, 'space-role', { name: 'Test', permissions: [], color: ';background:url()' }));
   assign(2, leader);
-  send(2, 'space-settings', { name: 'Club', emblem: 'Cloud' });
+  assert.throws(() => send(2, 'space-settings', { name: 'Club', photo: '' }), /propriétaire/);
+  send(2, 'space-settings', { name: 'Club' });
   assert.equal(s.name, 'Club');
   assert.equal(read(2).moderation, undefined);
   assert.throws(() => send(2, 'moderate', { action: 'kick', member: 3 }));
@@ -215,7 +218,7 @@ test('Rôles cumulés et droits de serveur isolés des droits de la plateforme',
   send(2, 'edit-channel', { id: s.channels[0].id, name: 'modifié' });
   assert.equal(s.channels[0].name, 'modifié');
   assign(2);
-  assert.throws(() => send(2, 'space-settings', { name: 'Autre', emblem: 'Cloud' }));
+  assert.throws(() => send(2, 'space-settings', { name: 'Autre' }));
   assert.equal(read(2).spaceInvites.length, 0);
   send(3, 'leave-space');
   send(3, 'space-join', { code });

@@ -1,8 +1,8 @@
 # Chiffrement dans Kumo
 
-Les **nouveaux messages privés entre deux amis** sont chiffrés sur l’appareil qui les envoie. Le destinataire les déchiffre dans son application. Le texte, les images jointes et leur nom sont protégés, y compris après modification. Si le chiffrement est indisponible, l’envoi de MP est bloqué.
+À l’ouverture d’une discussion privée, choisis si tu veux chiffrer les nouveaux messages. Pour discuter en clair, les deux personnes doivent accepter. Le serveur peut alors lire les messages et pièces jointes. Chacun peut réactiver le chiffrement. Une fois le mode chiffré choisi, les deux correspondants doivent préparer leurs clés avant d’échanger.
 
-Les groupes, les serveurs et les anciens MP en clair restent lisibles sur l’ordinateur hôte. Une modification ultérieure d’un ancien MP convertit son contenu au format chiffré, sans effacer d’éventuelles copies ou sauvegardes antérieures.
+Le mode chiffré protège sur l’appareil le texte, les images jointes et leur nom. Un changement de mode ne réécrit pas l’historique. Les messages chiffrés restent chiffrés et les anciens messages en clair restent lisibles sur le serveur, comme les messages des groupes et salons.
 
 ## Activer et vérifier les MP
 
@@ -15,7 +15,7 @@ Le premier contact repose sur la confiance initiale. La vérification manuelle e
 
 ## Mot de passe et phrase secrète
 
-- Une récupération du **mot de passe du compte** par e-mail ou clé de secours conserve le coffre et les messages. Pour les lire, il faut toujours la phrase secrète.
+- Une récupération du **mot de passe du compte** par e-mail (ou clé de secours en mode local) conserve le coffre et les messages. Pour les lire, il faut toujours la phrase secrète.
 - **Changer de phrase secrète** nécessite la phrase actuelle et le mot de passe du compte. Kumo protège la même clé privée avec la nouvelle phrase. Les empreintes restent identiques. Les autres sessions se verrouillent à leur prochain rafraîchissement.
 - Si la phrase est perdue, **Remplacer mes clés** supprime le coffre après confirmation du mot de passe. La nouvelle clé ne déchiffrera plus les anciens MP. Les amis qui ont conservé leur propre clé peuvent encore lire leur copie. Une réinitialisation ne révoque pas les copies déjà téléchargées.
 

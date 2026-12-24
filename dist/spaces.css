@@ -190,11 +190,6 @@
 .sp-preview:focus-visible {
   outline-offset: 3px;
 }
-.sp-dim input:checked + span {
-  border-color: var(--line);
-  color: var(--soft);
-  background: var(--main);
-}
 .sp-rooms {
   display: flex;
   flex-wrap: wrap;
@@ -836,4 +831,87 @@
   .sc-window nav.sc-ops button small {
     margin: 0;
   }
+}
+
+.sp-design {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 16px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sp-design legend {
+  margin-bottom: 9px;
+  font-size: 0.91rem;
+  font-weight: 650;
+  color: var(--soft);
+}
+.sp-design label {
+  position: relative;
+  cursor: pointer;
+}
+.sp-design input[type='radio'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.sp-design label span {
+  border-radius: var(--corner);
+  padding: 22px 0 10px;
+  text-align: center;
+  display: block;
+  font-size: 0.86rem;
+}
+.sp-design input:checked + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sp-design input:focus-visible + span {
+  outline: 3px solid var(--white);
+  outline-offset: 3px;
+}
+#server .banner small {
+  display: block;
+  font-size: 0.78rem;
+  opacity: 0.87;
+  letter-spacing: 0;
+  margin-top: 5px;
+  font-weight: 500;
+}
+#server .banner > span {
+  min-width: 0;
+  text-align: start;
+}
+#server .sp-gear {
+  width: 32px;
+  height: 32px;
+}
+#server .sp-gear:hover svg {
+  transform: rotate(25deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #server .sp-gear svg {
+    transition: transform 0.18s ease;
+  }
+}
+#server .banner[data-design],
+.sp-design .sp-cover {
+  --ink: color-mix(in srgb, var(--sp-server, var(--accent)) 35%, #101521);
+  background: var(--ink);
+  text-shadow: 0 1px 5px #1119;
+  color: #fff;
+}
+#server .banner[data-design].sp-halo,
+.sp-design .sp-halo {
+  background:
+    radial-gradient(ellipse at 68% -45%, var(--sp-server, var(--accent)), transparent 75%), var(--ink);
+}
+#server .banner[data-design].sp-ribbon,
+.sp-design .sp-ribbon {
+  background:
+    repeating-linear-gradient(130deg, transparent 0 23px, #ffffff14 23px 34px),
+    linear-gradient(180deg, var(--sp-server, var(--accent)) -78%, var(--ink) 80%);
 }

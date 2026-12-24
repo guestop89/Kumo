@@ -1539,3 +1539,277 @@ dialog.pf-gallery {
     max-width: 43%;
   }
 }
+
+/* Fiches Alpha : l’accent appartient au profil, le texte conserve le contraste du thème. */
+#modal.pf-modal {
+  width: min(458px, 94vw);
+  max-height: 91dvh;
+  scrollbar-width: thin;
+}
+.pf-id {
+  background:
+    linear-gradient(
+      152deg,
+      color-mix(in srgb, var(--first) 15%, transparent),
+      transparent 58%,
+      color-mix(in srgb, var(--second) 10%, transparent)
+    ),
+    var(--raised);
+}
+.pf-wall {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 87% 14%, #fff2 0%, transparent 58%),
+    linear-gradient(118deg, var(--tint), var(--second));
+}
+.pf-modal .pf-wall,
+#pf-preview .pf-wall {
+  height: auto;
+  aspect-ratio: 3.35;
+}
+.pf-wall img {
+  position: absolute;
+  inset: 0;
+}
+.pf-id[data-shape='soft'] .pf-line .avatar {
+  border-radius: 30%;
+}
+.pf-id[data-shape='square'] .pf-line .avatar {
+  border-radius: 12%;
+}
+.pf-modal .pf-content {
+  padding: 0 20px 16px;
+}
+.pf-modal .pf-line {
+  margin-top: -38px;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pf-modal .pf-line .pf-acts {
+  padding-top: 47px;
+  gap: 4px;
+}
+.pf-id .pf-content h2 {
+  margin-top: 10px;
+  font-size: 1.35rem;
+  line-height: 1.22;
+  user-select: text;
+}
+.pf-pronouns {
+  margin-left: 0.55rem;
+  font: 520 0.86rem var(--type);
+  color: var(--soft);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.pf-hearts {
+  margin-inline-start: 0.22em;
+  color: #ef6492;
+  letter-spacing: 0.07em;
+  font-size: 0.64em;
+  vertical-align: super;
+}
+.pf-modal .pf-columns {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 15px;
+  gap: 12px;
+}
+.pf-modal .pf-bio {
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+.pf-modal .pf-local-roles:not(:empty),
+.pf-modal .pf-presence:not(:empty) + h3 {
+  margin-top: 10px;
+}
+.pf-modal .pf-collection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: none;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+  align-items: center;
+  gap: 8px;
+}
+.pf-modal .pf-collection h3 {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.pf-modal .pf-since {
+  color: color-mix(in srgb, var(--second) 45%, var(--white));
+  font-size: 0.85rem;
+}
+.pf-modal .pf-badges {
+  grid-column: 1/-1;
+}
+.pf-modal .pf-all {
+  margin: 0;
+  font-size: 0.84rem;
+  gap: 3px;
+}
+.pf-modal .pf-badges .pf-badge {
+  padding: 5px 7px;
+  font-size: 0.76rem;
+}
+.pf-modal .pf-note {
+  padding: 14px 20px;
+}
+.pf-modal .pf-note textarea {
+  min-height: 44px;
+  margin-bottom: 0;
+  font-size: 0.89rem;
+}
+.pf-modal .pf-actions button:disabled {
+  display: none;
+}
+.pf-modal .pf-actions:has(button:enabled) {
+  margin-top: 9px;
+}
+.pf-timer {
+  display: flex;
+  justify-content: center;
+  background: color-mix(in srgb, #ffbe52 10%, transparent);
+  padding: 10px;
+  margin-bottom: 16px;
+  border-radius: var(--corner);
+  color: var(--white);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+#settings .pf-crop {
+  margin-top: 12px;
+  padding: 8px 12px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  font-size: 0.83rem;
+}
+.pf-crop legend {
+  color: var(--soft);
+}
+.pf-crop label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 90px minmax(0, 1fr);
+  padding-block: 4px;
+}
+.pf-crop input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.pf-status-menu {
+  z-index: 3;
+  position: relative;
+}
+.pf-status-menu summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 45%;
+}
+.pf-status-menu summary::-webkit-details-marker {
+  display: none;
+}
+.pf-status-menu summary:is(:hover, :focus-visible) .avatar {
+  box-shadow:
+    0 0 0 4px var(--raised),
+    0 0 0 6px var(--accent);
+}
+.pf-status-menu > div {
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -4px;
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 14px 34px #0006;
+  width: min(222px, 80vw);
+}
+.pf-status-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 9px;
+  border-radius: 8px;
+  font-weight: 580;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.pf-status-menu button svg {
+  margin-inline-start: auto;
+}
+.pf-status-menu button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: var(--hover);
+}
+.pf-status-menu button .dot {
+  position: relative;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  box-shadow: none;
+  border: 0;
+}
+.dot.work {
+  display: grid;
+  place-items: center;
+  background: #64d5b6;
+}
+.dot.work::after {
+  content: '';
+  width: 100%;
+  height: 100%;
+  background: var(--side);
+  clip-path: polygon(
+    55% 12%,
+    70% 9%,
+    55% 25%,
+    57% 39%,
+    70% 44%,
+    90% 26%,
+    87% 45%,
+    75% 57%,
+    59% 58%,
+    32% 86%,
+    20% 85%,
+    15% 76%,
+    16% 68%,
+    44% 42%,
+    42% 26%
+  );
+}
+.dot.busy::after {
+  inset: 18% 42%;
+}
+.dot.offline:after {
+  display: none;
+}
+#settings .ad-users {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#settings #admin-user {
+  grid-column: 1/-1;
+  height: auto;
+  min-height: 78px;
+  max-height: 210px;
+  padding: 4px;
+}
+#settings #admin-user option {
+  padding: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#settings #admin-user option:is(:checked, :hover) {
+  box-shadow: inset 0 0 0 999px var(--selected);
+  color: var(--white);
+}
+#settings .pf-support {
+  color: var(--white);
+  background: linear-gradient(115deg, color-mix(in srgb, #ef6492 17%, transparent), var(--hover));
+}
+#settings .pf-support span {
+  color: #ef6492;
+  font-size: 1.25rem;
+}

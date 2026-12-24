@@ -101,21 +101,7 @@ const KumoSpacesModel = (() => {
     const template = op.template ?? 'blank';
     const audience = op.audience ?? 'later';
     const rooms = channels(template, audience, op.id);
-    const emblem = op.emblem ?? templates.find((t) => t.id === template).icon;
-    valid(
-      [
-        '',
-        'UsersRound',
-        'Gamepad2',
-        'Music',
-        'BookOpen',
-        'Palette',
-        'MoonStar',
-        'Cloud',
-        'Sparkles',
-      ].includes(emblem),
-      'Choisis une icône proposée par Kumo.',
-    );
+    valid(!op.emblem, 'Choisis une image ou garde les initiales.');
     state.servers.push({
       id: op.id,
       name,
@@ -123,7 +109,6 @@ const KumoSpacesModel = (() => {
       members: [who],
       template,
       audience,
-      emblem,
       photo: photo(op.photo ?? ''),
       channels: rooms,
     });

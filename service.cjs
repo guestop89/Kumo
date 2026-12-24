@@ -10,13 +10,17 @@ const { mailer, createChallenges } = require('./mail.cjs');
 // Un ancien drapeau ADMIN ou une inscription en première position ne suffit jamais.
 function verifyFounder(file, db) {
   try {
-    const p = db.state.people[0], email = db.credentials[0]?.email;
+    const p = db.state.people[0],
+      email = db.credentials[0]?.email;
     const since = p?.createdAt || p?.trackedAt;
     if (!email || !since || p.id !== 0) return false;
     const identity = Buffer.from(JSON.stringify(['kumo-local-owner-v1', email, since]));
-    return require('node:crypto').verify(null, identity,
+    return require('node:crypto').verify(
+      null,
+      identity,
       fs.readFileSync(require('node:path').join(__dirname, 'release.pub')),
-      fs.readFileSync(file + '.owner'));
+      fs.readFileSync(file + '.owner'),
+    );
   } catch {
     return false;
   }
@@ -25,9 +29,20 @@ function createService(file, provider = mailer(), verifyOwner = verifyFounder) {
   const codes = createChallenges(provider);
   let db = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : accounts.fresh();
   let migrated = accounts.migrate(db);
+  delete db.state.founderId;
   db.state.founderVerified = verifyOwner(file, db) === true;
   for (const p of db.state.people) {
     p.admin = p.id === 0 && db.state.founderVerified;
+    if (
+      p.admin &&
+      p.name === 'AzuRT' &&
+      !db.state.people.some((other) => model.key(other.name) === 'azurt_')
+    ) {
+      p.name = 'AzuRT_';
+      const home = db.state.servers.find((s) => s.id === 'home-0');
+      if (home && !home.customName) home.name = 'Chez ' + p.name;
+      migrated = true;
+    }
     if (!p.admin) delete p.adminAt;
   }
   const sessions = new Map();
@@ -61,7 +76,9 @@ function createService(file, provider = mailer(), verifyOwner = verifyFounder) {
   }
   function activity(id, text, details = {}) {
     const { who, client } = sessions.get(id);
-    push({ type: 'activity', who, from: client, text, ...details }, id, (p) => model.areFriends(db.state, who, p));
+    push({ type: 'activity', who, from: client, text, ...details }, id, (p) =>
+      model.areFriends(db.state, who, p),
+    );
   }
   function logout(id) {
     if (sessions.has(id)) activity(id, '');
@@ -209,8 +226,14 @@ function createService(file, provider = mailer(), verifyOwner = verifyFounder) {
         const limits = model.spaces.voiceLimits(space, who);
         const deaf = !!limits.deaf || !!input.deaf;
         const event = {
-          type: 'voice', kind, room, from: client, user: who, streaming: !!input.streaming,
-          muted: !!limits.mute || deaf || !!input.muted, deaf,
+          type: 'voice',
+          kind,
+          room,
+          from: client,
+          user: who,
+          streaming: !!input.streaming,
+          muted: !!limits.mute || deaf || !!input.muted,
+          deaf,
         };
         if (kind === 'ping') {
           session.voiceRoom = room;
@@ -224,7 +247,8 @@ function createService(file, provider = mailer(), verifyOwner = verifyFounder) {
           const clip = model.sounds.lookup(db.state, who, space.id, input.id);
           // Limiter sur le compte (toutes sessions) et le salon, y compris les sons personnels.
           for (const [k, until] of soundCooldown) if (until <= now) soundCooldown.delete(k);
-          if (soundCooldown.has(who) || soundCooldown.has(room)) throw Error('Attends la fin du son et réessaie.');
+          if (soundCooldown.has(who) || soundCooldown.has(room))
+            throw Error('Attends la fin du son et réessaie.');
           soundCooldown.set(who, now + Math.max(3000, 1000 * clip.duration + 300));
           soundCooldown.set(room, now + 1000 * clip.duration + 300);
           event.clip = clip;
@@ -239,8 +263,13 @@ function createService(file, provider = mailer(), verifyOwner = verifyFounder) {
         for (const [key, peer] of sessions) {
           if (key === id || !peer.send || !live(peer) || (event.to && event.to !== peer.client)) continue;
           if (!allowed(peer.who)) continue;
-          if (kind === 'sound' && (peer.voiceDeaf || model.spaces.voiceLimits(space, peer.who).deaf ||
-            model.community.blocked(db.state, who, peer.who))) continue;
+          if (
+            kind === 'sound' &&
+            (peer.voiceDeaf ||
+              model.spaces.voiceLimits(space, peer.who).deaf ||
+              model.community.blocked(db.state, who, peer.who))
+          )
+            continue;
           peer.send(event);
         }
         return event.clip || null;

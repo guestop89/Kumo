@@ -44,12 +44,19 @@ test('Groupe privé. Seuls les amis acceptés peuvent être invités et les memb
   assert.throws(() => send(2, 'member', { member: 3 }));
   send(0, 'member', { members: [1, 3] });
   assert.equal(snapshot(state, 3).messages.length, 1);
-  const settings = { name: 'Projets', emblem: 'Palette' };
+  const settings = {
+    name: 'Projets',
+    photo:
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==',
+  };
   assert.throws(() => send(1, 'space-settings', settings));
   assert.throws(() => send(0, 'space-settings', { ...settings, emblem: '__proto__' }));
   send(0, 'space-settings', settings);
   assert.equal(s.channels[0].name, settings.name);
-  assert.equal(s.channels[0].icon, settings.emblem);
+  assert.equal(s.photo, settings.photo);
+  assert.throws(() => send(1, 'space-settings', { name: s.name, photo: '' }));
+  send(0, 'space-settings', { name: s.name, photo: '' });
+  assert.equal(s.photo, '');
 });
 
 test('Départ et retrait. Les messages, réactions et ancien auteur restent lisibles sans présence ni activité', () => {

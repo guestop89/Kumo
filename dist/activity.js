@@ -20,7 +20,7 @@ const KumoActivity = (() => {
     sample,
     previous,
     timer,
-    period = 7,
+    period = 30,
     metric = 'app',
     opened = false;
   let custom = [],
@@ -35,7 +35,7 @@ const KumoActivity = (() => {
     savingShare = false,
     storageFailed = false;
   const flags = () => ({
-    app: !document.hidden && document.hasFocus(),
+    app: true,
     voice: !!Voice.room,
     stream: !!Voice.streaming,
     game: !!game,
@@ -359,12 +359,25 @@ const KumoActivity = (() => {
           ${keys.map((k) => `<button class="ka-${k}" data-ka-key="${k}"><span>${icon(symbols[k], 18)}${labels[k]}</span><b></b><small></small></button>`).join('')}
         </div>
         <section class="ka-chart"><div class="ka-row"><h3></h3><span id="ka-count"></span></div>
-          <div class="ka-plot" role="group" aria-label="Durée par jour"></div>
+          <div class="ka-timeline">
+            <svg class="ka-wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="ka-shade" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".38"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
+              <path class="ka-area" fill="url(#ka-shade)"/>
+              <path class="ka-line" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2.5" fill="none"/>
+            </svg>
+            <div class="ka-plot" role="group" aria-label="Durée par jour"></div>
+          </div>
           <div id="ka-day" aria-live="off"></div>
+          <div id="ka-breakdown" aria-label="Activités du jour"></div>
+          <div class="ka-trends">
+            <div><small>Jours actifs</small><strong id="ka-active"></strong></div>
+            <div><small>Pic sur la période</small><strong id="ka-peak"></strong></div>
+            <div><small>Série en cours</small><strong id="ka-streak"></strong></div>
+          </div>
         </section>
         <section id="ka-records" aria-label="Totaux sur ce compte"></section>
         <details class="ka-help"><summary>Comment ces durées sont-elles calculées ?</summary>
-          <p>Le temps sur Kumo correspond à la fenêtre au premier plan. Le vocal compte dès la connexion au micro, même en sourdine ou en arrière-plan. Le stream compte le temps où tu diffuses ton écran. Les durées de jeu et d’écoute sont estimées toutes les huit secondes quand leur partage est activé. Un jeu ouvert en arrière-plan peut être compté. Ces durées peuvent se chevaucher.</p>
+          <p>Le compteur Kumo tourne tant que ton compte reste connecté sur cet appareil, même en arrière-plan. Les fenêtres simultanées sont comptées une seule fois. La courbe, le pic et les séries couvrent la période affichée, limitée aux 30 derniers jours même dans Total. Le vocal compte dès la connexion au micro, même en sourdine ou en arrière-plan. Le stream compte le temps où tu diffuses ton écran. Les durées de jeu et d’écoute sont estimées toutes les huit secondes quand leur partage est activé. Un jeu ouvert en arrière-plan peut être compté. Ces durées peuvent se chevaucher.</p>
           <p>Les moyennes incluent les jours sans activité depuis le début du relevé et la journée en cours. Les interruptions prolongées du navigateur et les mises en veille peuvent réduire les durées mesurées.</p>
         </details>
         <section id="ka-friends" hidden>
@@ -378,7 +391,7 @@ const KumoActivity = (() => {
           ${toggle('live', 'Vocal et partage d’écran', connected ? 'Indique à tes amis que tu es en vocal ou en stream, sans préciser le salon.' : 'Le partage en direct nécessite une connexion au serveur Kumo.', 'Headphones')}
           ${toggle('music', 'Musique en cours', desktopMedia ? 'Partage le titre, l’album et l’artiste du lecteur système avec tes amis. Les vidéos peuvent aussi apparaître.' : 'La lecture du titre nécessite Kumo pour Windows ou Linux.', 'Music2')}
           ${toggle('cover', 'Partager les pochettes', 'Ajoute une miniature à ton profil. Sur Linux, la miniature Spotify est récupérée sur i.scdn.co. Sur Windows, elle provient du lecteur.', 'Image')}
-          ${toggle('game', 'Jeux en cours', desktopMedia ? 'Cherche les jeux reconnus parmi les processus de ta session. Seul le nom du jeu est communiqué aux amis.' : 'Détection disponible dans Kumo pour Windows ou Linux.', 'Gamepad2')}
+          ${toggle('game', 'Jeux en cours', desktopMedia ? 'Détecte les jeux reconnus dans ta session et ta bibliothèque Steam locale. Seul le titre est partagé avec tes amis.' : 'Détection disponible dans Kumo pour Windows ou Linux.', 'Gamepad2')}
           ${desktopMedia ? '<div class="ka-delete"><small>Un jeu manque à la liste ?</small><button class="link" data-ka-games>Mes jeux personnalisés</button></div>' : ''}
           ${toggle('show', 'Voir l’activité des autres', 'Affiche leurs statuts personnalisés, écoutes et appels.', 'UsersRound')}
         </section>
@@ -392,8 +405,15 @@ const KumoActivity = (() => {
     paint();
   }
   let inspect = '';
-  const dayName = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
-  const longDay = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  let locale, dayName, longDay, monthDay;
+  function refreshDates() {
+    const current = document.documentElement?.lang || 'fr';
+    if (locale === current) return;
+    locale = current;
+    dayName = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+    longDay = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+    monthDay = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
+  }
   let friendView = '';
   function friendsNow() {
     if (!opened) return;
@@ -416,6 +436,7 @@ const KumoActivity = (() => {
   function paint() {
     const page = opened && home() && $('#ka-page');
     if (!page || !key) return;
+    refreshDates();
     friendsNow();
     const { totals, days, count } = summary(book, Date.now(), period);
     const records = $('#ka-records');
@@ -423,7 +444,7 @@ const KumoActivity = (() => {
     if (!period && records.dataset.rev !== String(data.revision)) {
       records.dataset.rev = String(data.revision);
       const mine = data.messages.filter((m) => m.author === who);
-      const fmt = new Intl.NumberFormat('fr-FR');
+      const fmt = new Intl.NumberFormat(locale);
       const stats = [
         ['Send', 'Messages', mine.length],
         ['Image', 'Images', mine.filter((m) => m.image).length],
@@ -461,7 +482,12 @@ const KumoActivity = (() => {
     $('#ka-count').textContent = prefs.track
       ? count + (count > 1 ? ' jours suivis' : ' jour suivi')
       : 'Mesure en pause';
-    if (plot.children.length !== days.length || plot.lastElementChild.dataset.kaDay !== days.at(-1).day) {
+    if (
+      plot.lang !== locale ||
+      plot.children.length !== days.length ||
+      plot.lastElementChild.dataset.kaDay !== days.at(-1).day
+    ) {
+      plot.lang = locale;
       plot.classList.toggle('ka-month', days.length === 30);
       plot.innerHTML = days
         .map(
@@ -470,18 +496,41 @@ const KumoActivity = (() => {
         )
         .join('');
     }
-    const max = Math.max(1000, ...days.map((d) => d[metric]));
+    const { points, line, area } = KumoActivityCore.wave(days, metric);
+    const curve = page.querySelector('.ka-line');
+    if (curve.getAttribute('d') !== line) {
+      curve.setAttribute('d', line);
+      page.querySelector('.ka-area').setAttribute('d', area);
+    }
+    const { active, peak, streak } = KumoActivityCore.insights(days, metric);
+    const daysLabel = (n) => n + (n > 1 ? ' jours' : ' jour');
+    $('#ka-active').textContent = active + ' / ' + days.filter((d) => d.tracked).length;
+    $('#ka-streak').textContent = daysLabel(streak);
+    $('#ka-peak').textContent = peak ? format(peak[metric]) + ' · ' + monthDay.format(peak.date) : '—';
     const detail = (d) =>
       longDay.format(d.date) + ' · ' + (d.tracked ? format(d[metric], true) : 'Avant le début du relevé');
     days.forEach((d, i) => {
       const b = plot.children[i];
       b.title = detail(d);
       b.setAttribute('aria-label', detail(d));
-      b.style.setProperty('--level', (d[metric] / max) * 100 + '%');
+      b.style.setProperty('--level', points[i][1] + '%');
+      b.classList.toggle('ka-inspect', d.day === (inspect || days.at(-1).day));
       b.classList.toggle('ka-filled', !!d[metric]);
       b.classList.toggle('ka-untracked', !d.tracked);
     });
-    $('#ka-day').textContent = detail(days.find((d) => d.day === inspect) || days.at(-1));
+    const day = days.find((d) => d.day === inspect) || days.at(-1);
+    $('#ka-day').textContent = detail(day);
+    const breakdown = $('#ka-breakdown');
+    const entries = day.tracked
+      ? keys
+          .filter((k) => k !== metric && day[k] >= 1000)
+          .map((k) => `<span class="ka-${k}">${icon(symbols[k], 14)}${labels[k]} · ${format(day[k])}</span>`)
+          .join('')
+      : '';
+    if (breakdown.kaSignature !== entries) {
+      breakdown.kaSignature = entries;
+      breakdown.innerHTML = entries;
+    }
     for (const box of page.querySelectorAll('[data-ka-toggle]')) {
       const id = box.dataset.kaToggle;
       box.checked = id === 'share' ? data.settings.shareActivity === true : !!prefs[id];
@@ -504,7 +553,7 @@ const KumoActivity = (() => {
     $('#ka-clear-tip').textContent = storageFailed
       ? 'Stockage indisponible. Relevé temporaire.'
       : 'Cumuls sur cet appareil depuis le ' +
-        new Date(book.since + 'T12:00:00').toLocaleDateString('fr-FR') +
+        new Date(book.since + 'T12:00:00').toLocaleDateString(locale) +
         '.';
   }
   for (const type of ['pointerover', 'focusin', 'pointerout', 'focusout'])
@@ -518,7 +567,10 @@ const KumoActivity = (() => {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#ka-page button');
     if (!b || !opened) return;
-    if (b.dataset.kaPeriod) period = Number(b.dataset.kaPeriod);
+    if (b.dataset.kaPeriod) {
+      inspect = '';
+      period = Number(b.dataset.kaPeriod);
+    }
     if (b.dataset.kaKey) metric = b.dataset.kaKey;
     if (b.hasAttribute('data-ka-games')) return editGames();
     if (b.hasAttribute('data-ka-privacy')) return KumoSettings.open('privacy');

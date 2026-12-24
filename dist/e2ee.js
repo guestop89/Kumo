@@ -272,6 +272,17 @@ const KumoDM = (() => {
     let channels = new Map(),
       personal = '';
     const pins = new Map();
+    const confirmed = new Set();
+    function confirmPlain(channel, requestId) {
+      const peer = channels.get(channel);
+      ensure(
+        requestId &&
+          peer &&
+          (peer.plainId === requestId || (peer.requestId === requestId && peer.requestedBy === view.who)),
+        'La conversation a changé. Vérifie le mode choisi.',
+      );
+      confirmed.add(requestId);
+    }
     function pinned(key) {
       if (pins.has(key)) return pins.get(key);
       try {
@@ -289,6 +300,7 @@ const KumoDM = (() => {
       pins.set(key, pub);
     }
     function lock() {
+      confirmed.clear();
       generation++;
       if (view) view.messages = view.messages.map((m) => (m.box ? hidden(m) : m));
       session = null;
@@ -322,7 +334,7 @@ const KumoDM = (() => {
       };
       return data.vault ? null : vault;
     }
-    function status(channel) {
+    function status(channel, keysOnly = false) {
       const entry = channels.get(channel);
       const setup = !view?.vault,
         locked = !session || session.who !== view?.who || session.pub !== view?.vault?.pub;
@@ -336,7 +348,19 @@ const KumoDM = (() => {
       else if (waiting) reason = 'Ton ami doit aussi activer les messages privés.';
       else if (channel && !entry?.fingerprint) reason = 'Clé de contact indisponible.';
       else if (changed) reason = 'La clé de ton ami a changé. Vérifiez la nouvelle empreinte ensemble.';
+      const plain = !!entry?.plainId && entry.privacy === 'plain';
+      const ask = entry?.privacy === 'ask';
+      if (!keysOnly) {
+        if (ask) reason = 'Chiffrement de bout en bout ?';
+        if (plain)
+          reason = confirmed.has(entry.plainId) ? '' : 'Confirme le mode sans chiffrement sur cet appareil.';
+      }
       return {
+        plain,
+        ask,
+        requestId: entry?.requestId,
+        requestedBy: entry?.requestedBy,
+        plainId: entry?.plainId,
         ready: !reason,
         reason,
         changed,
@@ -374,8 +398,18 @@ const KumoDM = (() => {
         active = publishing ? null : session;
       const peers = new Map(),
         cache = new Map();
-      for (const id of friends(data.relationships, data.who)) {
-        peers.set(channelOf(data.who, id), { id, pub: data.publicKeys?.[id] });
+      for (const r of data.relationships) {
+        if (!r.accepted || (r.from !== data.who && r.to !== data.who)) continue;
+        const id = r.from === data.who ? r.to : r.from;
+        const { privacy, requestId, requestedBy, plainId } = r;
+        peers.set(channelOf(data.who, id), {
+          id,
+          pub: data.publicKeys?.[id],
+          privacy,
+          requestId,
+          requestedBy,
+          plainId,
+        });
       }
       const messages = [];
       for (const m of data.messages) {
@@ -428,8 +462,14 @@ const KumoDM = (() => {
       ensure(!editing || m, 'Message indisponible.');
       const channel = editing ? m.channel : op.channel;
       if (!isDM(channel)) return op;
-      const info = status(channel);
+      const info = status(channel, !!m?.box);
       ensure(info.ready, info.reason);
+      if (info.plain && !m?.box) {
+        ensure(op.plainId && op.plainId === info.plainId, 'Confirme à nouveau le mode sans chiffrement.');
+        ensure(!op.poll && !op.box);
+        return op;
+      }
+      ensure(!op.plainId, 'Le mode a changé. Vérifie le chiffrement.');
       const active = session,
         peer = channels.get(channel);
       if (editing) {
@@ -456,7 +496,7 @@ const KumoDM = (() => {
       );
       return editing ? { type: 'edit', id: m.id, box } : { type: 'post', channel, reply, box };
     }
-    return { open, unlock, lock, seal, status, trust, rewrap };
+    return { open, unlock, lock, seal, status, trust, rewrap, confirmPlain };
   }
   return { directory, publish, replace, drop, checkBox, create };
 })();

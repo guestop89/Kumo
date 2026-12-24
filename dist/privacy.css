@@ -65,3 +65,14 @@
     display: none;
   }
 }
+#dm-lock.dm-plain {
+  padding: 7px 12px;
+  border-color: color-mix(in srgb, #f8b86f 36%, var(--outline));
+  font-size: 0.83rem;
+}
+#dm-lock.dm-plain > svg {
+  color: #da994d;
+}
+#dm-lock.dm-plain .primary {
+  padding: 5px 10px;
+}

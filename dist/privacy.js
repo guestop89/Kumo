@@ -3,39 +3,114 @@ function privacyButton() {
   const s = cryptoDM.status(cid);
   return button(
     'dm-info',
-    s.ready ? 'ShieldCheck' : 'LockKeyhole',
-    s.ready ? 'Chiffrement de bout en bout' : s.reason,
+    s.plain || s.ask ? 'MessagesSquare' : s.ready ? 'ShieldCheck' : 'LockKeyhole',
+    s.plain ? 'Mode sans chiffrement · Modifier' : s.ready ? 'Chiffrement de bout en bout' : s.reason,
     '',
-    s.ready ? 'dm-protected' : '',
+    s.ready && !s.plain ? 'dm-protected' : '',
   );
 }
 function privacyBar(other) {
   const bar = $('#dm-lock'),
     form = $('#composer');
   const s = other && cryptoDM.status(cid);
-  const blocked = !!s && !s.ready;
-  bar.hidden = !blocked;
-  form.hidden = blocked;
-  if (!blocked) {
-    bar.replaceChildren();
-    return;
-  }
-  const label = s.insecure
-    ? 'Détails'
-    : s.setup
-      ? 'Activer'
-      : s.locked
-        ? 'Déverrouiller'
-        : s.changed
-          ? 'Comparer'
-          : 'Détails';
+  form.hidden = !!s && !s.ready;
+  bar.hidden = !s || (s.ready && !s.plain && !s.requestId);
+  bar.classList.toggle('dm-plain', !!s?.plain);
+  if (bar.hidden) return bar.replaceChildren();
+  const waiting = s.requestId && s.requestedBy === who;
+  const title = s.requestId
+    ? waiting
+      ? 'Mode sans chiffrement proposé. En attente de ton ami.'
+      : 'Ton ami propose de discuter sans chiffrement.'
+    : s.plain && s.ready
+      ? 'Sans chiffrement de bout en bout · Le serveur peut lire ce fil.'
+      : s.reason;
+  const label =
+    s.requestId || s.ask
+      ? 'Choisir'
+      : s.plain
+        ? 'Modifier'
+        : s.setup
+          ? 'Configurer'
+          : s.locked
+            ? 'Déverrouiller'
+            : 'Détails';
   bar.innerHTML =
-    icon('LockKeyhole', 20) +
+    icon(s.plain ? 'AlertCircle' : 'LockKeyhole', 20) +
     '<div>' +
-    esc(s.reason) +
+    esc(title) +
     '</div><button class="primary compact" data-act="dm-info">' +
     label +
     '</button>';
+}
+
+// La décision porte sur les prochains envois. L’histoire du fil reste inchangée.
+function conversationChoice(channel) {
+  const { hint, item, page, box } = accountUi;
+  const s = cryptoDM.status(channel);
+  const ownRequest = s.requestId && s.requestedBy === who;
+  const pending = s.requestId && !ownRequest;
+  const encrypted = !s.ask && !s.plain;
+  const choose = async (choice) => {
+    if (channel !== cid) throw Error('Rouvre cette conversation.');
+    if (choice === 'confirm') {
+      cryptoDM.confirmPlain(channel, s.plainId);
+    } else {
+      if (!(await commit({ type: 'dm-choice', channel, choice, requestId: s.requestId }))) return;
+      // Depuis un fil chiffré, confirmer une seconde fois après la réponse
+      // pour ne jamais envoyer en clair un brouillon rédigé pendant l’attente.
+      if (choice === 'request' && s.ask) cryptoDM.confirmPlain(channel, cryptoDM.status(channel).requestId);
+      if (choice === 'agree') cryptoDM.confirmPlain(channel, s.requestId);
+    }
+    dialog.close();
+    if (channel !== cid) return;
+    render();
+    if (choice === 'encrypted' && !cryptoDM.status(channel).ready) return privateSettings(channel, true);
+    if (cryptoDM.status(channel).ready) draft.focus();
+  };
+  return page(
+    'Chiffrement de bout en bout ?',
+    box(
+      encrypted ? 'ShieldCheck' : 'MessagesSquare',
+      encrypted ? 'Mode chiffré' : s.plain ? 'Mode sans chiffrement' : 'À toi de choisir',
+      'Chacun peut activer le chiffrement à tout moment. Les anciens messages gardent leur protection.',
+      encrypted,
+    ) +
+      hint(
+        'Avec le chiffrement, chacun utilise sa propre phrase secrète. Sans lui, Kumo peut lire les textes et images. Ce mode exige votre accord à tous les deux.',
+      ) +
+      (s.requestId
+        ? hint(
+            ownRequest
+              ? 'Proposition envoyée. Ton ami doit aussi donner son accord.'
+              : 'Ton ami propose de continuer sans chiffrement.',
+          )
+        : '') +
+      '<div class="mail-menu">' +
+      (encrypted && !s.requestId
+        ? item('keys', 'ShieldCheck', s.locked ? 'Configurer mes clés' : 'Vérifier mes clés')
+        : item('yes', 'ShieldCheck', encrypted ? 'Rester en mode chiffré' : 'Oui, chiffrer les messages')) +
+      (ownRequest
+        ? item('cancel', 'X', 'Annuler la proposition')
+        : pending
+          ? item('agree', 'MessagesSquare', 'Accepter le mode sans chiffrement')
+          : !s.plain
+            ? item('request', 'MessagesSquare', 'Non, proposer le mode sans chiffrement')
+            : !s.ready
+              ? item('confirm', 'MessagesSquare', 'Continuer sans chiffrement sur cet appareil')
+              : '') +
+      (s.plain && data.vault ? item('vault', 'LockKeyhole', 'Accéder aux anciens messages chiffrés') : '') +
+      '</div>',
+    {
+      yes: () => choose('encrypted'),
+      request: () => choose('request'),
+      cancel: () => choose('cancel'),
+      agree: () => choose('agree'),
+      confirm: () => choose('confirm'),
+      keys: () => privateSettings(channel, true),
+      vault: () => privateSettings(),
+    },
+  );
 }
 function lockPrivate() {
   cryptoDM.lock();
@@ -50,7 +125,8 @@ function lockPrivate() {
   dialog.close();
   render();
 }
-function privateSettings(channel) {
+function privateSettings(channel, keysOnly = false) {
+  if (channel && !keysOnly) return conversationChoice(channel);
   const { input, link, hint, item, box, page } = accountUi;
   const s = cryptoDM.status(channel);
   const phrase = (label, name = 'phrase', create = false) =>
@@ -65,7 +141,7 @@ function privateSettings(channel) {
     );
   const confirm = () => phrase('Confirmation', 'confirm', true);
   const scope = hint(
-    'Seuls les textes et images des nouveaux messages privés sont chiffrés de bout en bout. Le serveur voit les participants, les horaires et les réactions. Les groupes et salons restent lisibles par le serveur.',
+    'En mode chiffré, seuls les textes et images des nouveaux messages privés sont chiffrés de bout en bout. Le serveur voit les participants, les horaires et les réactions. Les groupes et salons restent lisibles par le serveur.',
   );
   const password = () =>
     input('Mot de passe du compte', 'password', 'password', '', 'autocomplete="current-password"');
@@ -116,7 +192,7 @@ function privateSettings(channel) {
         }
         dialog.close();
         render(true);
-        notify(vault ? 'Chiffrement des messages privés activé.' : 'Messages privés déverrouillés.');
+        notify(vault ? 'Clés de chiffrement créées.' : 'Messages privés déverrouillés.');
         if (channel === cid && cryptoDM.status(channel).ready) draft.focus();
       },
       s.setup ? 'Activer' : 'Déverrouiller',

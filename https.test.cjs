@@ -139,6 +139,7 @@ test('MP chiffrés sur le serveur HTTPS, clés et texte absents en clair de la b
   await a.state();
   const op = { type: 'post', channel: 'dm-0-1', text: 'bonjour depuis HTTPS' };
   assert.equal((await api('state', { op }, a.token)).status, 400);
+  await a.state({ type: 'dm-choice', channel: op.channel, choice: 'encrypted' });
   const [message] = (await a.state(op)).messages;
   assert.equal((await b.state()).messages[0].text, op.text);
   await a.state({ type: 'edit', id: message.id, text: 'correction confidentielle' });

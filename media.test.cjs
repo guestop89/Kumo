@@ -141,3 +141,24 @@ test('Jeux personnalisés · une association locale ne modifie pas le catalogue 
   assert.equal(await currentGame('win32', call, [{ executable: 'folder/demo.exe', title: 'Démo' }]), '');
   assert.equal(await currentGame('win32', call), '');
 });
+test('Jeux · un jeu Steam hors catalogue n’expose que le titre de son manifeste actif', async () => {
+  const { currentGame } = require('./media.cjs');
+  const probe = async (exe, args) => {
+    if (exe.endsWith('tasklist.exe')) return '"untitled.exe","42"';
+    if (args.at(-1) === 'RunningAppID') return 'RunningAppID REG_DWORD 0x7b';
+    if (args.at(-1) === 'SteamPath') return 'SteamPath REG_SZ C:/Games/Steam';
+    throw Error('Appel inattendu');
+  };
+  const lookup = async (file) => {
+    if (file.endsWith('libraryfolders.vdf')) return '"path"  "D:/Jeux"';
+    if (file.startsWith('D:') && file.endsWith('appmanifest_123.acf'))
+      return '"appid" "123"\n"name" "Étoiles"\n"installdir" "secret"';
+    return '';
+  };
+  assert.equal(await currentGame('win32', probe, [], lookup), 'Étoiles');
+  assert.equal(await currentGame('win32', probe, [], async () => '"appid" "999"\n"name" "Autre jeu"'), '');
+  assert.equal(
+    await currentGame('win32', probe, [], async () => '"appid" "123"\n"name" "C:/users/privé"'),
+    '',
+  );
+});

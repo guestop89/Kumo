@@ -247,3 +247,17 @@ test('Présence · aucune URL d’image distante, aucun champ inattendu, taille 
   assert.equal(caption({ game: true }, {}, null, 'Factorio'), 'Joue à Factorio');
   assert.equal(caption({ game: false }, {}, null, 'Factorio'), '');
 });
+test('Activité · la courbe exclut les jours sans historique et respecte le pic et les interruptions', () => {
+  const { insights, wave } = require('./dist/activity-core.js');
+  const days = [0, 34000, 0, 1000, 2200].map((app, i) => ({ app, tracked: i > 0 }));
+  const peak = insights(days, 'app');
+  assert.equal(peak.peak.app, 34000);
+  assert.equal(peak.active, 3);
+  assert.equal(peak.streak, 2);
+  const curve = wave(days, 'app');
+  assert.deepEqual(curve.points[1], [300, 8]);
+  assert.match(curve.line, /^M300 8/);
+  assert.match(curve.area, /Z$/);
+  assert.ok(curve.points.every(([, y]) => y >= 8 && y <= 96));
+  assert.equal(wave(days.slice(0, 1), 'app').line, '');
+});

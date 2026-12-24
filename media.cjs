@@ -190,6 +190,45 @@ async function nowPlaying(platform = process.platform, call = run, nativeImage =
 // Liste fermée : aucun titre de fenêtre, chemin, argument ou processus inconnu ne sort de ce module.
 const games = new Map(
   Object.entries({
+    'palworld-win64-shipping': 'Palworld',
+    'marvel-win64-shipping': 'Marvel Rivals',
+    marvelrivals: 'Marvel Rivals',
+    'deadbydaylight-win64-shipping': 'Dead by Daylight',
+    subnautica: 'Subnautica',
+    titanfall2: 'Titanfall 2',
+    forzahorizon5: 'Forza Horizon 5',
+    sims4: 'Les Sims 4',
+    ts4_x64: 'Les Sims 4',
+    skyrimse: 'Skyrim Special Edition',
+    witcher3: 'The Witcher 3',
+    witcher3_dx12: 'The Witcher 3',
+    sekiro: 'Sekiro',
+    darksoulsiii: 'Dark Souls III',
+    re8: 'Resident Evil Village',
+    hl2: 'Half-Life 2',
+    portal2: 'Portal 2',
+    left4dead2: 'Left 4 Dead 2',
+    projectzomboid64: 'Project Zomboid',
+    bf2042: 'Battlefield 2042',
+    bf1: 'Battlefield 1',
+    eldenringnightreign: 'Elden Ring Nightreign',
+    'diablo iv': 'Diablo IV',
+    pathofexile_x64: 'Path of Exile',
+    pathofexile_x64steam: 'Path of Exile',
+    'starcraft ii': 'StarCraft II',
+    starcraft2: 'StarCraft II',
+    deltarune: 'DELTARUNE',
+    undertale: 'UNDERTALE',
+    zenlesszonezero: 'Zenless Zone Zero',
+    'wuthering waves': 'Wuthering Waves',
+    monsterhunterwilds: 'Monster Hunter Wilds',
+    monsterhunterworld: 'Monster Hunter World',
+    noita: 'Noita',
+    btd6: 'Bloons TD 6',
+    bloonstd6: 'Bloons TD 6',
+    war3: 'Warcraft III',
+    oriwotw: 'Ori and the Will of the Wisps',
+    slaythespire: 'Slay the Spire',
     cs2: 'Counter-Strike 2',
     csgo: 'Counter-Strike',
     dota2: 'Dota 2',
@@ -264,7 +303,90 @@ function gameMap(custom) {
     }
   return list;
 }
-async function currentGame(platform = process.platform, call = run, custom = []) {
+// Les manifestes Steam restent sur l'appareil. La détection ne lit ni titre de fenêtre,
+// ni arguments de lancement, ni identifiant de compte.
+const fs = require('node:fs/promises');
+async function localText(file, max = 1024 * 1024) {
+  try {
+    const stat = await fs.lstat(file);
+    if (!stat.isFile() || stat.size > max) return '';
+    return await fs.readFile(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+function steamTitle(manifest, id, folder) {
+  const field = (name) => new RegExp('^\\s*"' + name + '"\\s+"([^"\\r\\n]+)"', 'mi').exec(manifest)?.[1];
+  if (field('appid') !== id || (folder && field('installdir') !== folder)) return '';
+  const name = tidy(field('name'));
+  return /[\\/]|^Steam (?:Linux Runtime|Client|Play|Cloud)|^Proton\b|^Steamworks Common/i.test(name)
+    ? ''
+    : name.slice(0, 60);
+}
+async function windowsSteam(call, read) {
+  const exe = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+  const get = async (name) => call(exe, ['query', 'HKCU\\Software\\Valve\\Steam', '/v', name]);
+  const hex = /RunningAppID\s+REG_DWORD\s+(0x[\da-f]+)/i.exec(await get('RunningAppID'))?.[1];
+  const id = Number(hex);
+  if (!id) return '';
+  const root = /SteamPath\s+REG_SZ\s+([^\r\n]+)/i.exec(await get('SteamPath'))?.[1]?.trim();
+  if (!root || !/^[A-Za-z]:[\\/]/.test(root)) return '';
+  const apps = (dir) => path.win32.join(dir, 'steamapps');
+  const vdf = await read(path.win32.join(apps(root), 'libraryfolders.vdf'));
+  const libraries = new Set([root]);
+  for (const [, dir] of vdf.matchAll(/"path"\s+"([A-Za-z]:[\\/][^"\r\n]+)"/gi)) {
+    if (libraries.size >= 16) break;
+    libraries.add(dir.replaceAll('\\\\', '\\'));
+  }
+  for (const dir of libraries) {
+    const text = await read(path.win32.join(apps(dir), 'appmanifest_' + id + '.acf'));
+    const title = steamTitle(text, String(id));
+    if (title) return title;
+  }
+  return '';
+}
+const libraryCache = new Map();
+async function linuxSteam(processes, read) {
+  // ps est limité à la session de l'utilisateur. Les liens ne sont pas suivis.
+  const seen = new Set();
+  for (let i = 0; i < Math.min(1024, processes.length); i += 32) {
+    const paths = await Promise.all(
+      processes.slice(i, i + 32).map(async ({ pid, name }) => {
+        const target = /\.exe$/i.test(name) ? 'cwd' : 'exe';
+        try {
+          return await fs.readlink('/proc/' + pid + '/' + target);
+        } catch {
+          return '';
+        }
+      }),
+    );
+    for (const file of paths) {
+      const match = /^(\/.*?\/steamapps)\/common\/([^/]+)(?:\/|$)/.exec(file);
+      if (!match || seen.has(match[0])) continue;
+      seen.add(match[0]);
+      const [, base, folder] = match;
+      const cached = libraryCache.get(base);
+      if (!cached || cached.expiry < Date.now()) {
+        const names = new Map();
+        const files = (await fs.readdir(base)).filter((f) => /^appmanifest_\d+\.acf$/.test(f)).slice(0, 2000);
+        for (let j = 0; j < files.length; j += 12)
+          await Promise.all(
+            files.slice(j, j + 12).map(async (f) => {
+              const text = await read(path.join(base, f));
+              const dir = /^\s*"installdir"\s+"([^"\r\n]+)"/im.exec(text)?.[1];
+              if (dir) names.set(dir, steamTitle(text, f.slice(12, -4), dir));
+            }),
+          );
+        if (libraryCache.size >= 16) libraryCache.delete(libraryCache.keys().next().value);
+        libraryCache.set(base, { expiry: Date.now() + 180000, names });
+      }
+      const title = libraryCache.get(base).names.get(folder);
+      if (title) return title;
+    }
+  }
+  return '';
+}
+async function currentGame(platform = process.platform, call = run, custom = [], read = localText) {
   const known = gameMap(custom);
   try {
     const rows =
@@ -273,6 +395,8 @@ async function currentGame(platform = process.platform, call = run, custom = [])
             '-U',
             String(process.getuid()),
             '--no-headers',
+            '-o',
+            'pid=',
             '-o',
             'comm=',
             '--sort=-start_time',
@@ -286,11 +410,16 @@ async function currentGame(platform = process.platform, call = run, custom = [])
               'USERNAME eq ' + require('node:os').userInfo().username,
             ])
           : '';
+    const processes = [];
     for (const row of rows.split(/\r?\n/)) {
-      const raw = platform === 'win32' ? /^"([^"]+)"/.exec(row)?.[1] : row.trim();
+      const match = platform === 'linux' && /^\s*(\d+)\s+(.+)$/.exec(row);
+      if (match) processes.push({ pid: match[1], name: match[2] });
+      const raw = platform === 'win32' ? /^"([^"]+)"/.exec(row)?.[1] : match ? match[2].trim() : row.trim();
       const title = known.get(raw?.toLowerCase().replace(/\.exe$/, ''));
       if (title) return title;
     }
+    if (platform === 'win32') return await windowsSteam(call, read);
+    if (platform === 'linux') return await linuxSteam(processes, read);
   } catch {}
   return '';
 }

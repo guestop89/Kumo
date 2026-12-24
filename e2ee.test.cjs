@@ -206,3 +206,58 @@ test('HTTP non sécurisé, lecture des anciens MP et migration lors de l’édit
   assert(read.encrypted && read.text === 'migré');
   assert.deepEqual(read.image, photo);
 });
+
+test('Le mode lisible par le serveur exige deux accords et une confirmation locale', async () => {
+  const model = require('./dist/model.js');
+  const s = model.initialState();
+  for (const n of ['Azur', 'Corail', 'Forêt']) model.addUser(s, n);
+  const act = (who, op) => model.apply(s, who, op);
+  const channel = model.dm(0, 1);
+  act(0, { type: 'request', name: 'Corail' });
+  act(1, { type: 'accept', member: 0 });
+  const a = DM.create(),
+    b = DM.create();
+  const view = (i) => structuredClone(model.snapshot(s, i));
+  const open = () => Promise.all([a.open(view(0)), b.open(view(1))]);
+  const choose = (who, choice, requestId) => act(who, { type: 'dm-choice', channel, choice, requestId });
+  const plain = { type: 'post', channel, text: 'test' };
+  await open();
+  assert.ok(a.status(channel).ask);
+  await assert.rejects(a.seal(plain));
+  assert.throws(() => act(0, plain));
+  assert.throws(() => choose(2, 'request'));
+  choose(0, 'request');
+  const requestId = s.relationships[0].requestId;
+  await open();
+  a.confirmPlain(channel, requestId);
+  assert.throws(() => choose(0, 'agree', requestId));
+  assert.throws(() => choose(1, 'agree', 'obsolète'));
+  assert.throws(() => act(0, { ...plain, plainId: requestId }));
+  choose(1, 'agree', requestId);
+  await open();
+  const post = { ...plain, plainId: requestId };
+  await assert.rejects(b.seal(post));
+  b.confirmPlain(channel, requestId);
+  act(0, await a.seal(post));
+  act(1, await b.seal(post));
+  assert.equal(s.messages.length, 2);
+  choose(1, 'encrypted');
+  assert.throws(() => act(0, post));
+  await open();
+  await assert.rejects(a.seal(post));
+  assert.equal(s.messages[0].text, 'test');
+  act(0, { type: 'publish-keys', vault: await a.unlock(view(0), phraseA) });
+  act(1, { type: 'publish-keys', vault: await b.unlock(view(1), phraseB) });
+  await open();
+  act(0, await a.seal({ ...plain, text: 'privé' }));
+  const secret = s.messages.at(-1),
+    original = structuredClone(secret);
+  assert.ok(secret.box && !secret.text);
+  choose(0, 'request');
+  const fresh = s.relationships[0].requestId;
+  choose(1, 'agree', fresh);
+  assert.throws(() => act(0, { type: 'edit', id: secret.id, text: 'visible', plainId: fresh }));
+  assert.deepEqual(secret, original);
+  assert.throws(() => act(0, post));
+  assert.equal((await b.open(view(1))).messages.at(-1).text, 'privé');
+});

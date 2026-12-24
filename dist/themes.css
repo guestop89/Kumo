@@ -76,7 +76,7 @@
 [data-palette='liquid'] {
   color-scheme: light;
   --type: Quicksand, sans-serif;
-  --theme-image: url(assets/themes/liquid-sky.svg);
+  --theme-image: url(assets/themes/liquid-wall.webp);
   --rail: #c2e9fa;
   --side: #d7f4ff;
   --main: #edfaff;
@@ -104,21 +104,21 @@
 [data-palette='dark-matter'] {
   --type: Manrope, sans-serif;
   --display: 'Grenze Gotisch', Georgia, serif;
-  --theme-image: url(assets/themes/horizon.svg);
-  --rail: #040305;
-  --side: #0b090f;
-  --main: #060509;
-  --raised: #19161e;
+  --theme-image: url(assets/themes/dark-matter-wall.webp);
+  --rail: #030107;
+  --side: #0d0819;
+  --main: #07040e;
+  --raised: #1c1331;
   --outline: #4b4155;
   --white: #fffafd;
   --text: #f3ecf4;
   --soft: #d3cad9;
   --sub: #b7adbf;
   --accent: #e4cafc;
-  --action: #fce6d6;
-  --selected: #36273f;
+  --action: #d3b3ff;
+  --selected: #372057;
   --mint: #b2dfd3;
-  --secondary-accent: #c5abeb;
+  --secondary-accent: #ac76fe;
   --theme-ink: #1f1826;
   --shade: #000;
   --corner: 6px;
@@ -129,7 +129,7 @@
 [data-palette='light'] {
   color-scheme: light;
   --type: Inter, system-ui, sans-serif;
-  --theme-image: url(assets/themes/paper.svg);
+  --theme-image: url(assets/themes/light-wall.webp);
   --rail: #e3e7ed;
   --side: #f2f4f7;
   --main: #fafbfc;
@@ -176,7 +176,7 @@
 [data-theme='neko'],
 [data-palette='neko'] {
   --type: Nunito, sans-serif;
-  --theme-image: url(assets/themes/cats.svg);
+  --theme-image: url(assets/themes/neko-wall.webp);
   --rail: #19141f;
   --side: #241e2e;
   --main: #2b2334;
@@ -842,7 +842,10 @@ label select {
   inset: 0;
   pointer-events: none;
   z-index: -1;
-  background: var(--theme-image) 27% center/cover;
+  background:
+    linear-gradient(#7634f3, #a777ff),
+    var(--theme-image) center/cover;
+  background-blend-mode: color;
   animation: orbit-drift 16s ease-in-out infinite alternate;
 }
 [data-theme='dark-matter'] #gate::after {
@@ -857,7 +860,7 @@ label select {
   background: var(--main);
 }
 [data-theme='dark-matter'] #app :is(#chat, #friends)::before {
-  opacity: calc(var(--decor) * 0.32);
+  opacity: calc(var(--decor) * 0.55);
 }
 [data-theme='dark-matter'] #app.custom-wallpaper :is(#chat, #friends)::before {
   display: none;
@@ -865,12 +868,16 @@ label select {
 @keyframes orbit-drift {
   from {
     background-size: cover;
-    background-position: 23% 49%;
+    background-position:
+      center,
+      45% 49%;
   }
   to {
     background-size: cover;
-    background-position: 43% 51%;
-    filter: brightness(1.22) hue-rotate(15deg);
+    background-position:
+      center,
+      55% 51%;
+    filter: brightness(1.14) hue-rotate(-8deg);
   }
 }
 [data-theme='dark-matter'] .access {
@@ -1044,7 +1051,10 @@ label select {
   height: 64px;
 }
 [data-palette='dark-matter'] .theme-art {
-  background-position: 24% center;
+  background:
+    linear-gradient(#753ef2, #ac76fe),
+    var(--theme-image) center/cover;
+  background-blend-mode: color;
 }
 .theme-label {
   display: grid;
@@ -1455,7 +1465,8 @@ label select {
   animation: orbit-drift 16s ease-in-out infinite alternate;
 }
 [data-theme='dark-matter'] .panorama {
-  background-image: linear-gradient(#06050950, #06050977), var(--theme-image);
+  background-image: linear-gradient(#6834de, #be89ff), var(--theme-image);
+  background-blend-mode: color;
 }
 [data-theme='dark-matter'] .empty .panorama {
   text-shadow: 0 1px 5px #000;
@@ -1486,4 +1497,135 @@ body.opt-contrast #app :is(#friends, #chat)::before {
   .theme-art {
     height: 84px;
   }
+}
+
+/* Les couleurs du décor ne sont jamais appliquées au texte. */
+[data-theme='dark-matter'] :is(.banner, .night-view, .st-scene) {
+  background-image: linear-gradient(#7634f3, #b080ff), var(--theme-image);
+  background-blend-mode: color;
+}
+[data-theme='dark-matter'] .channel.active {
+  background: linear-gradient(90deg, var(--selected), #211439);
+  box-shadow: inset 3px 0 #b18bff;
+}
+[data-theme='dark-matter'] #top {
+  background: linear-gradient(90deg, var(--side), #170b28);
+}
+[data-theme='dark-matter'] #gate:before {
+  background: radial-gradient(ellipse at center, transparent, #07021065 62%, #14072e 100%);
+}
+[data-theme='neko'] #gate {
+  background-position: 29% 56%;
+  background-color: #9c668d;
+  background-blend-mode: soft-light;
+}
+[data-theme='neko'] #gate::before {
+  background: linear-gradient(155deg, #180e22a8, #31152822 47%, #170d26dc);
+}
+[data-theme='neko'] :is(.night-view, .panorama, .banner),
+[data-palette='neko'] .theme-art {
+  background-color: #c587ac;
+  background-blend-mode: luminosity;
+}
+[data-theme='neko'] #app:not(.custom-wallpaper) :is(#friends, #chat):not(:has(.night-view, .panorama)) {
+  background:
+    linear-gradient(var(--matte), var(--matte)),
+    var(--theme-image) 32% 56% / cover,
+    #9c668d;
+  background-blend-mode: normal, luminosity;
+}
+[data-theme='neko'] .channel.active {
+  border-radius: 22px 22px 22px 5px;
+}
+[data-theme='light'] #gate::before {
+  background: linear-gradient(#f7faffbc, #e1e9fa33, #edf2ffbd);
+}
+[data-theme='light'] #app :is(#top, #sidebar) {
+  border-color: #c7d4e5;
+}
+[data-theme='liquid'] :is(.night-view, .panorama) {
+  box-shadow:
+    inset 0 0 0 2px #ffffff9e,
+    inset 0 -18px 34px #00a2b642;
+}
+[data-theme='liquid'] #gate::before {
+  background: linear-gradient(#ccf4ff99, #56cef328, #00597684);
+}
+.theme-credits,
+.theme-position {
+  font-size: 0.83rem;
+  color: var(--soft);
+  line-height: 1.55;
+  padding: 12px;
+  background: var(--hover);
+  border-radius: var(--corner);
+  overflow-wrap: anywhere;
+}
+.theme-credits {
+  margin-top: 16px;
+}
+.theme-credits summary,
+.theme-position summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.theme-credits p {
+  margin-top: 6px;
+  user-select: text;
+}
+.theme-position label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+.theme-position output {
+  font-variant-numeric: tabular-nums;
+  min-width: 5ch;
+  text-align: right;
+}
+#appearance .theme-position input[type='range'] {
+  width: 50%;
+  min-width: 40px;
+}
+[data-theme='perso'] #app:not(.custom-wallpaper) :is(#chat, #friends):not(:has(.night-view, .panorama)),
+[data-theme='perso'] #gate,
+[data-theme='perso'] .theme-photo {
+  isolation: isolate;
+  background: var(--main);
+}
+[data-theme='perso'] #app:not(.custom-wallpaper) :is(#chat, #friends):not(:has(.night-view, .panorama)),
+[data-theme='perso'] .theme-photo {
+  position: relative;
+}
+[data-theme='perso'] .theme-photo {
+  overflow: hidden;
+}
+[data-theme='perso']
+  #app:not(.custom-wallpaper)
+  :is(#chat, #friends):not(:has(.night-view, .panorama))::before,
+[data-theme='perso'] #gate::after,
+[data-theme='perso'] .theme-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--theme-image) var(--own-position) / var(--own-size) var(--own-repeat);
+  transform: scale(var(--own-zoom));
+  transform-origin: var(--own-position);
+  filter: var(--own-filter);
+  clip-path: inset(0);
+}
+[data-theme='perso'] #gate::after {
+  position: fixed;
+  z-index: -2;
+}
+[data-theme='perso']
+  #app:not(.custom-wallpaper)
+  :is(#chat, #friends):not(:has(.night-view, .panorama))::before {
+  opacity: calc(0.42 * var(--decor));
+  transform: none;
+  background-size: var(--own-chat-size, var(--own-size));
 }

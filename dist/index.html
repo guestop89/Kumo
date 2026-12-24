@@ -50,16 +50,31 @@
     <script defer src="entry.js"></script>
     <script defer src="email.js"></script>
     <script defer src="privacy.js"></script>
+    <link rel="stylesheet" href="alpha.css" />
+    <script defer src="i18n.js"></script>
+    <script defer src="alpha.js"></script>
   </head>
   <body>
     <div id="kumo-start" aria-hidden="true"><img src="assets/kumo.svg" width="84" height="84" alt="" /></div>
     <section id="gate" aria-label="Compte Kumo">
       <div class="brand">
         <img src="assets/kumo.svg" alt="" width="43" height="43" />Kumo
-        <small class="preview-tag">0.6 · Pré-alpha</small>
+        <small class="preview-tag">0.7 · Alpha</small>
       </div>
       <div class="gate-center">
         <div class="access">
+          <section id="alpha-pause" hidden>
+            <div class="alpha-light">Maintenance</div>
+            <h2><u>On travaille dessus, appli non disponible pour le moment :)</u></h2>
+            <a
+              class="primary wide"
+              target="_blank"
+              rel="noopener noreferrer"
+              href="https://kumo-entre-amis.topsiren2.chatgpt.site/"
+              >Site officiel</a
+            >
+            <button type="button" class="link" id="alpha-private">Accès privé</button>
+          </section>
           <h1 id="welcome">Connexion</h1>
           <p id="subtitle">Retrouve tes amis et tes salons.</p>
           <form id="auth" autocomplete="on">
@@ -132,7 +147,7 @@
               </div>
             </div>
             <details id="owner-choice" hidden>
-              <summary>Code fondateur facultatif</summary>
+              <summary>Code privé</summary>
               <div class="entry">
                 <input
                   type="password"

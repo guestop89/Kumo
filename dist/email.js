@@ -128,6 +128,7 @@ const emailFlow = (() => {
       dialog.close();
       auth.reset();
       enter(next);
+      KumoAlpha.start(next);
     });
   }
   function recovered(identity) {
@@ -163,6 +164,7 @@ const emailFlow = (() => {
     );
   }
   async function forgot() {
+    if (KumoStore.online) return KumoAlpha.forgot();
     if (!(await call('mail-status')).enabled) return backup(false);
     page(
       'Mot de passe oublié',
@@ -207,6 +209,7 @@ const emailFlow = (() => {
             const next = await KumoStore.login('state');
             dialog.close();
             enter(next);
+            KumoAlpha.start(next);
             return;
           }
           data.account = res.account;
@@ -320,9 +323,11 @@ const emailFlow = (() => {
         verified,
       ) +
         hint(
-          enabled
-            ? 'Les codes par e-mail sont disponibles pour les adresses vérifiées.'
-            : 'Envoi d’e-mails désactivé. Crée une clé de secours pour pouvoir récupérer ton compte.',
+          KumoStore.online
+            ? 'Le lien de récupération est envoyé à cette adresse si le service d’envoi est actif.'
+            : enabled
+              ? 'Les codes par e-mail sont disponibles pour les adresses vérifiées.'
+              : 'Envoi d’e-mails désactivé. Crée une clé de secours pour pouvoir récupérer ton compte.',
         ) +
         '<div class="mail-menu">' +
         (verified && !enabled
@@ -336,7 +341,9 @@ const emailFlow = (() => {
                   ? 'Vérifier ou modifier l’adresse'
                   : 'Modifier l’adresse',
             )) +
-        item('key', 'KeyRound', (hasRecovery ? 'Renouveler' : 'Créer') + ' une clé de secours') +
+        (KumoStore.online
+          ? ''
+          : item('key', 'KeyRound', (hasRecovery ? 'Renouveler' : 'Créer') + ' une clé de secours')) +
         (owner
           ? item('smtp', 'Settings', enabled ? 'Gérer le serveur d’envoi' : 'Configurer l’envoi d’e-mails')
           : '') +

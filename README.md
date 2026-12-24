@@ -1,28 +1,28 @@
-# Kumo 0.6.4 · Pré-alpha
+# Kumo 0.7 · Alpha
 
-Kumo est une messagerie en français pour Windows, Linux et le Web. Retrouve tes amis, tes groupes et tes salons depuis l’application, même si vous êtes sur des réseaux différents.
+Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes amis, organise tes salons et partage une activité ou un appel.
 
-[**Télécharger la dernière version**](https://github.com/guestop89/Kumo/releases/latest) · [**Ouvrir Kumo sur le Web**](https://kumo-entre-amis.topsiren2.chatgpt.site/) · [Chiffrement des messages privés](CHIFFREMENT.md)
+> **Maintenance en cours**
+> <u>On travaille dessus, appli non disponible pour le moment :)</u>
+> L’installation est ouverte. Les connexions publiques et les inscriptions sont suspendues.
 
-## Premiers pas
+[Site officiel](https://kumo-entre-amis.topsiren2.chatgpt.site/) · [Téléchargements et empreintes SHA-256](https://github.com/guestop89/Kumo/releases/latest) · [Chiffrement](CHIFFREMENT.md)
 
-1. Sélectionne **Créer un compte**. Indique ton pseudo, ton e-mail, ta langue et ton mot de passe. Conserve ta clé de secours en lieu sûr. **Mot de passe oublié** utilise cette clé à usage unique. Le service ne vérifie pas les adresses et n’envoie pas d’e-mail. Pour te reconnecter, utilise ton e-mail ou ton pseudo et ton mot de passe.
-2. Dans **Amis**, indique le pseudo de ton ami ou partage **Copier mon lien d’ami**. La personne qui reçoit une demande la retrouve dans **Demandes**.
-3. Pour discuter à plusieurs, crée un groupe ou invite tes amis dans un salon. Pour les messages privés, chacun active ses clés avec une phrase secrète de 12 caractères minimum. Conserve-la précieusement.
-4. Clique sur ton avatar pour ouvrir ta fiche ou sur l’engrenage pour les réglages.
+## Installer Kumo
 
-Le service en ligne fonctionne indépendamment du PC de la personne qui a créé le salon. Les appels directs dépendent du réseau des participants. Aucun relais TURN n’est fourni.
+Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-## Installation
+- **Windows x64** · Lance `Kumo-0.7.0-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.7.0-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.7.0-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
-- **Windows x64** · Extrais toute l’archive ZIP dans un dossier accessible en écriture. Lance `Kumo.exe`. Le script facultatif `Installer-raccourcis.cmd` ajoute les raccourcis. Le fichier exécutable ne porte pas de signature Authenticode.
-- **Linux x64** · Extrais l’archive `tar.gz` puis lance `./kumo`. Le script facultatif `Installer-raccourci.sh` crée le lanceur du bureau.
+## À la réouverture
 
-Ferme l’ancienne version avant de démarrer la nouvelle et conserve une sauvegarde de ton profil. Le fichier SHA256 accompagne les deux archives.
+1. Crée ton compte avec un pseudo, un e-mail et un mot de passe. Conserve tes identifiants. Le service d’envoi des liens de récupération est en attente de configuration.
+2. Choisis la langue de l’interface et, si tu le souhaites, tes pronoms. Modifie-les dans les paramètres. Certaines commandes et explications restent en français.
+3. Depuis **Amis**, indique le pseudo de ton ami ou partage ton lien. Les invitations sont dans **Demandes**.
+4. Dans un message privé, décide avec ton ami si vous activez le chiffrement. Le mode en clair exige un double accord. Les échanges en clair restent lisibles sur le serveur.
 
-## Mode local
-
-**Utiliser le mode local** sur la page de connexion ouvre les comptes conservés sur cet ordinateur. Les comptes, mots de passe et conversations des anciennes installations restent sur le PC. Ils ne sont jamais transférés automatiquement au service en ligne. Pour rejoindre tes contacts en ligne, clique sur **Se connecter en ligne** dans Amis.
+L’hébergement fonctionne indépendamment du PC du créateur du salon. Les comptes locaux des anciennes installations restent sur leur appareil. Les appels directs dépendent du réseau des participants. Aucun relais TURN n’est fourni.
 
 ## Conversations
 
@@ -33,23 +33,23 @@ Ferme l’ancienne version avant de démarrer la nouvelle et conserve une sauveg
 
 ## Navigation et profils
 
-Dans **Paramètres → Apparence**, place la barre à gauche, à droite, en haut ou en bas. La barre horizontale peut afficher les noms des serveurs sur ordinateur. La molette fait défiler les serveurs. Clique sur un avatar pour ouvrir le grand profil. La bio entière, les activités partagées et les notes sont accessibles dans la fiche. Un clic sur un badge ouvre la collection, avec ses conditions, ses dates connues et la progression. Les sept nouveaux objectifs commencent à la mise à jour. Appuie sur **Échap** pour revenir.
+Dans **Paramètres → Apparence**, place la barre à gauche, à droite, en haut ou en bas. La barre horizontale peut afficher les noms des serveurs sur ordinateur. La molette fait défiler les serveurs. Clique sur un avatar pour ouvrir le grand profil. La bio entière, les activités partagées et les notes sont accessibles dans la fiche. Un clic sur un badge ouvre la collection, avec ses conditions, ses dates connues et la progression. Le badge OG sera accessible pendant les quatorze premiers jours suivant la réouverture. Appuie sur **Échap** pour revenir.
 
 ## Activité et partage
 
 Ouvre **Activité** avec l’icône des ondes près du logo. Choisis 7 jours, 30 jours ou **Total**. Les totaux incluent les durées disponibles lors de la mise à jour, puis les nouveaux cumuls. Seuls les 30 derniers jours gardent leur détail. Le décompte des messages, images et réactions repose sur les conversations encore accessibles. Survole une barre pour consulter le détail de la journée.
 
-- Les durées et moyennes sont locales au compte sur cet appareil. Le temps sur Kumo correspond à la fenêtre au premier plan. Le vocal compte pendant la connexion au salon, y compris en sourdine. La diffusion compte uniquement quand ton écran est partagé. Ces temps peuvent se chevaucher. La moyenne inclut les jours sans utilisation depuis le début du relevé dans la période, y compris la journée en cours. Les veilles et suspensions prolongées peuvent entraîner un sous-comptage.
-- Les périodes déjà effacées avant la 0.6 ne peuvent pas être reconstituées. Tu peux le suspendre ou effacer les relevés. Les titres écoutés ne figurent pas dans l’historique.
+- Les durées et moyennes sont locales au compte sur cet appareil. Le temps sur Kumo inclut les périodes où la fenêtre reste ouverte en arrière-plan. Le vocal compte pendant la connexion au salon, y compris en sourdine. La diffusion compte uniquement quand ton écran est partagé. Ces temps peuvent se chevaucher. La moyenne inclut les jours sans utilisation depuis le début du relevé dans la période, y compris la journée en cours. Les veilles et suspensions prolongées peuvent entraîner un sous-comptage.
+- Les périodes déjà effacées ne peuvent pas être reconstituées. Tu peux suspendre le suivi ou effacer les relevés. Les titres écoutés ne figurent pas dans l’historique.
 - Le partage en direct est désactivé par défaut. Active **Afficher mon activité**, puis **Musique en cours**, **Jeux en cours** ou **Vocal et partage d’écran**. Seuls tes amis acceptés peuvent recevoir ces informations en direct. Le statut libre du profil suit les réglages de visibilité du profil. Tu peux masquer l’activité des autres séparément.
 - La musique utilise les métadonnées des lecteurs compatibles MPRIS sous Linux (playerctl ou busctl) et des sessions multimédias Windows via Windows PowerShell. Le titre d’une vidéo peut aussi apparaître. Un lecteur qui n’expose pas ses métadonnées ne sera pas détecté.
 - Les pochettes ont leur propre interrupteur. Sous Windows, Kumo lit la miniature fournie par le lecteur. Sous Linux, il peut télécharger une pochette Spotify à partir de son identifiant sur `i.scdn.co`, qui reçoit alors ton adresse IP. En l’absence de pochette compatible, un disque remplace l’image. Les miniatures sont envoyées aux amis pendant l’écoute et ne sont pas enregistrées dans la base.
-- Sur ordinateur, les jeux sont reconnus par le nom du processus parmi les programmes du compte système. Si un titre manque, utilise **Mes jeux personnalisés** pour définir jusqu’à douze correspondances locales. Évite les processus génériques comme `java`, partagés entre plusieurs applications. Seul le titre choisi est partagé avec tes amis. Jeu et écoute sont mesurés quand le partage correspondant est actif, avec un échantillonnage toutes les huit secondes. Un jeu en arrière-plan peut être comptabilisé.
+- Sur ordinateur, Kumo détecte les applications connues et utilise aussi les manifestes Steam disponibles. Si un titre manque, utilise **Mes jeux personnalisés** pour définir jusqu’à douze correspondances locales. Évite les processus génériques comme `java`, partagés entre plusieurs applications. Seul le titre choisi est partagé avec tes amis. Jeu et écoute sont mesurés quand le partage correspondant est actif, avec un échantillonnage toutes les huit secondes. Un jeu en arrière-plan peut être comptabilisé.
 - En vocal, clique sur le moniteur puis choisis explicitement une fenêtre ou un écran. Tous les participants actuels et futurs du salon peuvent voir la diffusion. Le son système est exclu. Clique à nouveau pour arrêter. La réception nécessite une connexion WebRTC directe.
 
 ## Profil et réglages
 
-- **Paramètres → Profil** permet de choisir une photo, une bannière, une couleur, un nom, une bio, une activité, un statut et un badge de langue. Les images sont recadrées et redimensionnées sur ton appareil. L’identifiant K reste fixe quand tu changes de nom. Le choix de langue est un badge public. L’interface reste en français.
+- **Paramètres → Profil** permet de choisir une photo, une bannière, une couleur, un nom, une bio, une activité, un statut et un badge de langue. Les images sont recadrées et redimensionnées sur ton appareil. L’identifiant K reste fixe quand tu changes de nom. Le choix de langue est un badge public. Le choix de langue de l’interface est indépendant du badge.
 - Survole le badge d’ancienneté ou sélectionne-le au clavier pour connaître le nombre d’années révolues et la date d’inscription. Pour les comptes antérieurs à la 0.4.0, la date d’origine n’était pas enregistrée. Kumo indique une ancienneté minimale à partir du premier message conservé ou du début du suivi.
 - Clique sur un profil pour enregistrer une note personnelle. Seul ton compte reçoit cette note via l’application. Les notes ne sont pas chiffrées de bout en bout et restent lisibles dans les fichiers de l’hôte.
 - **Ctrl + ,** ouvre les paramètres. Tu peux modifier la confidentialité, l’apparence, la taille du texte, le contraste, les animations, les notifications, l’envoi au clavier, le volume et le traitement du micro. Les options de la page Voix et son précisent quand elles prennent effet.

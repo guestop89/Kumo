@@ -102,18 +102,15 @@ test('Les favoris suivent les amitiés et le blocage coupe les demandes dans les
   apply(s, 1, { type: 'preferences', values: { friendRequests: false } });
   assert.throws(() => apply(s, 0, { type: 'request', name: 'Yuki' }));
 });
-test('Aucune délégation ADMIN, même par le fondateur, et badges décoratifs sans pouvoir', () => {
+test('Aucune délégation ADMIN. Les anciennes commandes de badge ne sont plus acceptées', () => {
   const s = init();
   const moderate = (who, action, values) => apply(s, who, { type: 'moderate', action, ...values });
   for (const who of [0,1]) assert.throws(() => moderate(who,'role',{ member:1, value:true }));
   assert.throws(() => moderate(0,'badge-create',{ name:'ADMIN', color:'#ffffff' }));
-  moderate(0,'badge-create',{name:'Testeur',color:'#5577ee'});
-  moderate(0,'assign',{member:2,value:true,badge:s.badges[0].id});
-  assert.equal(s.people[2].badges.length,1);
+  assert.throws(() => moderate(0,'badge-create',{name:'Testeur',color:'#5577ee'}));
+  assert.throws(() => moderate(0,'assign',{member:2,value:true,badge:'og'}));
   assert(!snapshot(s,2).moderation);
-  moderate(0,'badge-delete',{badge:s.badges[0].id});
-  assert.equal(s.people[2].badges.length,0);
-  assert.equal(snapshot(s,0).moderation.history.length,3);
+  assert.equal(snapshot(s,0).moderation.history.length,0);
 });
 test('Une installation neuve ou ancienne ne confère aucun privilège au premier inscrit', async (t) => {
   const file = path.join(temp(t),'db'), a = account('Lune');
@@ -297,77 +294,60 @@ test('Ancienneté précise aux fins de mois, années bissextiles et anciens comp
   assert(!unknown[0].at && !unknown[1].at);
 });
 
-test('Les badges proviennent des opérations réussies, sans compter les messages privés ni publier les compteurs', () => {
-  const s = init();
-  const post = { type: 'post', channel: 'home-1-main', text: 'Bonjour' };
-  const mockPhoto = 'data:image/png;base64,QQ==';
-  const user = s.people[1];
-  const begin = Date.now();
-  assert.throws(() => apply(s, 1, { ...post, text: '' }));
-  achievements.record(user, { type: 'post', channel: 'dm-0-1' });
-  assert.equal(user.posts, undefined);
-  apply(s, 1, {
-    type: 'profile',
-    name: user.name,
-    avatar: user.avatar,
-    status: 'online',
-    langue: 'ja',
-    bio: 'Bonjour',
-    photo: mockPhoto,
-    banner: mockPhoto,
-    earned: { hundred: 42 },
-    posts: 99,
-    langueAt: 123,
-  });
-  assert(user.earned.portrait >= begin && !user.earned.hundred);
-  assert(user.langueAt >= begin);
-  const langueAt = user.langueAt;
-  apply(s, 1, { type: 'profile', name: user.name, avatar: user.avatar, status: 'online', langue: 'ja' });
-  assert.equal(user.langueAt, langueAt);
-  apply(s, 1, { type: 'space-create', id: randomUUID(), name: 'Salon fictif' });
-  apply(s, 1, { type: 'group', id: randomUUID(), name: 'Groupe fictif' });
-  apply(s, 1, { type: 'channel', group: 2, id: randomUUID(), server: 'home-1', name: 'Vocal' });
-  apply(s, 1, { type: 'poll', channel: post.channel, text: 'Thé ?', options: ['Oui', 'Non'] });
-  for (let n = 0; n < 10; n++) apply(s, 1, post);
-  const ten = user.earned.ten;
-  assert(ten && !user.earned.hundred);
-  const list = (p) => achievements.catalog(p, [], community.languages);
-  assert.equal(list(user).find((b) => b.id === 'hundred').progress, 0.1);
-  for (let n = 10; n < 103; n++) apply(s, 1, post);
-  assert.equal(ten, user.earned.ten);
-  assert.equal(user.posts, 100);
-  assert.equal(list(user).filter((b) => b.owned).length, 9);
-  apply(s, 0, { type: 'request', name: user.name });
-  apply(s, 1, { type: 'accept', member: 0 });
-  const guest = snapshot(s, 0).people.find((u) => u.id === 1);
-  assert.equal(guest.posts, undefined);
-  assert.equal(guest.earned.hundred, user.earned.hundred);
-  assert.equal(snapshot(s, 1).people.find((u) => u.id === 1).posts, 100);
+test('La campagne OG expire exactement après quatorze jours et le badge reste acquis', () => {
+  const s = init(), start = Date.now();
+  assert.equal(achievements.windowOG(null,start).active,false);
+  assert.equal(achievements.windowOG(start,start-1).active,false);
+  assert.match(achievements.windowOG(start,start).text,/14 j 00:00:00/);
+  const end = start + 14 * 86400000;
+  assert.equal(achievements.windowOG(start,end-1).active,true);
+  assert.equal(achievements.windowOG(start,end).active,false);
+  s.ogStart = start;
+  Object.assign(s.people[1], { ogAt:start, betaTester:true, earned:{portrait:start}, badges:['ancien'] });
+  const result = snapshot(s,1);
+  assert.equal(result.ogStart,start);
+  const user = result.people.find(p=>p.id === 1);
+  const catalog = achievements.catalog(user,[{name:'Ancien'}],community.languages,end + 1000);
+  assert.deepEqual(catalog.map(b=>b.id),['age','language','admin','beta','og']);
+  assert(catalog.find(b=>b.id==='og').owned && catalog.find(b=>b.id==='beta').owned);
+  assert(!user.earned && !user.badges);
 });
 
-test('Badges personnalisés et rôle Kumo conservent leur date jusqu’au retrait', () => {
+test('Les couleurs, le recadrage et les pronoms sont validés. Les distinctions restent protégées', () => {
   const s = init();
-  const mod = (action, opts = {}) => apply(s, 0, { type: 'moderate', action, member: 1, ...opts });
-  const fields = { color: '#334577', description: 'Animation de la communauté' };
-  assert.throws(() => mod('badge-create', { ...fields, name: 'Architecte' }));
-  assert.throws(() => mod('badge-create', { ...fields, name: 'Mod', description: 'A'.repeat(161) }));
-  mod('badge-create', { ...fields, name: 'Accueil' });
-  const badge = s.badges[0].id,
-    p = s.people[1];
-  mod('assign', { badge, value: true });
-  const at = p.earned[badge];
-  assert(at);
-  mod('badge-edit', { badge, name: 'Bienvenue', color: fields.color });
-  mod('assign', { badge, value: true });
-  assert.equal(p.earned[badge], at);
-  assert.equal(s.badges[0].description, fields.description);
-  mod('assign', { badge, value: false });
-  assert(!p.earned[badge]);
-  mod('assign', { badge, value: true });
-  mod('badge-delete', { badge });
-  assert(!p.earned[badge]);
-  assert.throws(() => mod('role', { value: true }));
-  assert(!p.adminAt);
+  const profile = {type:'profile',name:'Yuki',avatar:2, status:'online',langue:'en',pronouns:' elle ',shape:'soft',bannerX:12,bannerY:83,bannerZoom:180,accent:'#123abc'};
+  apply(s,1,{...profile,betaTester:true,ogAt:42,hearts:3,langueAt:123});
+  const p = snapshot(s,1).people.find(p=>p.id===1);
+  assert.equal(p.pronouns,'elle');
+  assert.equal(p.bannerZoom,180);
+  assert.equal(p.accent,'#123abc');
+  assert.equal(p.shape,'soft');
+  assert(p.langueAt > 123);
+  assert(!p.betaTester && !p.ogAt && !p.hearts);
+  for(const change of [{pronouns:'x'.repeat(33)}, {bannerZoom:99}, {shape:'other'}, {bannerY:101}, {accent:'bad'}, {status:'work'}])
+    assert.throws(()=>apply(s,1,{...profile,...change}));
+  apply(s,0,{type:'moderate',action:'clear-profile',member:1});
+  assert.equal(s.people[1].pronouns,'');
+});
+
+test('Le fondateur vérifié est indépendant du premier index. La console voit tous les vrais comptes', () => {
+  const s = init();
+  s.founderId = 2;
+  s.people[0].admin=true;
+  assert(!snapshot(s,0).moderation);
+  assert.throws(()=>apply(s,0,{type:'moderate',action:'kick',member:1}));
+  apply(s,2,{type:'profile',name:'Nami',status:'work',avatar:1});
+  const view=snapshot(s,2);
+  assert.equal(view.people.find(p=>p.id===2).status,'work');
+  assert.deepEqual(view.moderation.members.map(p=>p.id),[0,1,2]);
+  assert(!view.people.some(p=>p.id===1));
+  assert.equal(community.command(view.moderation,'/compte K-000000',2).member,0);
+  apply(s,2,{type:'moderate',action:'kick',member:0});
+  s.people[0].name='';
+  assert.deepEqual(snapshot(s,2).moderation.members.map(p=>p.id),[1,2]);
+  assert.throws(()=>apply(s,2,{type:'moderate',action:'kick',member:0}));
+  s.founderVerified=false;
+  assert.equal(snapshot(s,2).people.find(p=>p.id===2).status,'online');
 });
 
 test('Restrictions individuelles et globales, présence, profil et mode lent local', () => {

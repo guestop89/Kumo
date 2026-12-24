@@ -28,10 +28,11 @@ async function cloudRequest(page, action, input) {
   if (
     ![
       'mail-status',
-      'reset-key',
+      'reset-request',
+      'reset-confirm',
       'password-change',
       'email-change',
-      'recovery-key',
+      'donate',
       'login',
       'register',
       'state',
@@ -45,7 +46,10 @@ async function cloudRequest(page, action, input) {
     return { error: 'Action indisponible sur ce compte.' };
   const auth = siteSession();
   const profile = profiles.get(id);
-  if (!profile && !['mail-status', 'reset-key', 'login', 'register', 'logout'].includes(action))
+  if (
+    !profile &&
+    !['mail-status', 'reset-request', 'reset-confirm', 'login', 'register', 'logout'].includes(action)
+  )
     return { expired: true, error: 'Session terminée.' };
   try {
     const response = await auth.fetch(origin + '/api/' + action, {
@@ -278,6 +282,7 @@ function newWindow(local = false) {
     show: false,
     backgroundColor: '#0b1533',
     webPreferences: {
+      backgroundThrottling: false,
       session: local ? session.defaultSession : session.fromPartition('persist:kumo-online'),
       additionalArguments: [local ? '--kumo-local' : '--kumo-online'],
       preload: path.join(__dirname, 'preload.cjs'),

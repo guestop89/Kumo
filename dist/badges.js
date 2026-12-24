@@ -1,61 +1,6 @@
 'use strict';
 // Catalogue commun au service et au navigateur. Les dates proviennent exclusivement de l’hôte.
 const KumoBadges = (() => {
-  const milestones = [
-    [
-      'portrait',
-      'Portrait',
-      'Palette',
-      '#e38acd',
-      'Enregistrer un profil avec une bio, une photo et une bannière.',
-    ],
-    ['architect', 'Architecte', 'House', '#70caed', 'Créer un serveur en plus de son espace personnel.'],
-    ['circle', 'Cercle', 'UsersRound', '#8b94fd', 'Créer un groupe de discussion.'],
-    ['channel', 'Sur les ondes', 'RadioTower', '#f89783', 'Créer un salon vocal.'],
-    [
-      'poll',
-      'Micro ouvert',
-      'Megaphone',
-      '#75d9ae',
-      'Publier un premier sondage dans un salon ou un groupe.',
-    ],
-    [
-      'ten',
-      'Conversation',
-      'MessagesSquare',
-      '#ac97fa',
-      'Publier 10 messages dans les salons ou les groupes.',
-      10,
-    ],
-    ['hundred', 'Plume', 'Pencil', '#fac466', 'Publier 100 messages dans les salons ou les groupes.', 100],
-  ];
-  function record(person, op, now = Date.now()) {
-    const award = (key) => ((person.earned ||= {})[key] ??= now);
-    switch (op.type) {
-      case 'profile':
-        if (person.bio && person.photo && person.banner) award('portrait');
-        break;
-      case 'server':
-      case 'space-create':
-        award('architect');
-        break;
-      case 'group':
-        award('circle');
-        break;
-      case 'channel':
-        if (op.group === 2) award('channel');
-        break;
-      case 'poll':
-        award('poll');
-        break;
-      case 'post':
-        if (op.channel.startsWith('dm-')) break;
-        person.posts = Math.min(100, (person.posts || 0) + 1);
-        for (const [key, , , , , threshold] of milestones) if (person.posts === threshold) award(key);
-        break;
-    }
-  }
-
   // Mois révolus, avec anniversaire au dernier jour d’un mois plus court (29 février, 31 janvier).
   const day = 86400000;
   function ageInfo(p, now = Date.now()) {
@@ -96,7 +41,29 @@ const KumoBadges = (() => {
       tooltip: duration + (p.createdAt ? ' · Inscription le ' : ' · Ancien compte suivi depuis le ') + exact,
     };
   }
-  function catalog(p, custom, languages, now = Date.now()) {
+  const ogDuration = 14 * day;
+  function windowOG(start, now = Date.now()) {
+    if (!Number.isFinite(start) || start <= 0 || now < start)
+      return { active: false, text: 'Ouverture prochaine · 14 jours pour obtenir OG' };
+    const end = start + ogDuration;
+    const remaining = Math.max(0, Math.ceil((end - now) / 1000));
+    const pad = (n) => String(Math.floor(n)).padStart(2, '0');
+    return {
+      end,
+      active: now < end,
+      text: remaining
+        ? 'OG · ' +
+          Math.floor(remaining / 86400) +
+          ' j ' +
+          pad((remaining / 3600) % 24) +
+          ':' +
+          pad((remaining / 60) % 60) +
+          ':' +
+          pad(remaining % 60)
+        : 'OG · période terminée',
+    };
+  }
+  function catalog(p, _unused, languages, now = Date.now()) {
     const age = ageInfo(p, now);
     const calendar = age.next
       ? ' · Prochain palier le ' + new Date(age.next).toLocaleDateString('fr-FR', { dateStyle: 'long' })
@@ -139,36 +106,29 @@ const KumoBadges = (() => {
         icon: 'ShieldCheck',
         color: '#58d9ab',
         owned: p.admin,
-        at: p.id === 0 ? p.createdAt : p.adminAt,
-        text: 'Administration globale de Kumo. Seul le fondateur peut accorder ce rôle.',
+        at: p.adminAt || p.createdAt,
+        text: 'Accès à la gestion de Kumo, réservé au fondateur.',
       },
-      ...milestones.map(([id, name, icon, color, text, goal]) => {
-        const at = p.earned?.[id];
-        const count = at ? goal : p.posts;
-        const show = goal && count != null;
-        return {
-          id,
-          name,
-          icon,
-          color,
-          text,
-          owned: !!at,
-          at,
-          progress: show ? Math.min(count / goal, 1) : null,
-          detail: show ? Math.min(count, goal) + ' / ' + goal + ' messages' : '',
-        };
-      }),
-      ...custom.map(({ id, name, color, description }) => ({
-        id,
-        name,
-        color,
+      {
+        id: 'beta',
+        name: 'Bêta-testeur',
         icon: 'Sparkles',
-        owned: p.badges.includes(id),
-        at: p.earned?.[id],
-        text: description || 'Distinction personnalisée attribuée par l’équipe d’administration de cet hôte.',
-      })),
+        color: '#fc98cc',
+        owned: !!p.betaTester,
+        at: p.betaTester ? p.createdAt : null,
+        text: 'Pour les membres qui avaient déjà un compte avant la version 0.7 Alpha.',
+      },
+      {
+        id: 'og',
+        name: 'OG',
+        icon: 'Crown',
+        color: '#ffc16b',
+        owned: !!p.ogAt,
+        at: p.ogAt,
+        text: 'Pour les premiers membres de Kumo, pendant les 14 jours qui suivent la réouverture. Ce badge reste ensuite sur le profil.',
+      },
     ];
   }
-  return { record, ageInfo, catalog, milestones };
+  return { ageInfo, catalog, windowOG, ogDuration };
 })();
 if (typeof module !== 'undefined') module.exports = KumoBadges;

@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.6.4';
+const currentRelease = '0.7.0';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -31,7 +31,7 @@ $('#update-start').innerHTML = icon('RefreshCw', 15) + 'Mises à jour';
 $('#update-start').onclick = checkUpdate;
 $('#mode').onclick = () => {
   registering = !registering;
-  $('#owner-choice').hidden = !registering || !KumoStore.online;
+
   const mail = $('#email');
   if (registering && handle.value.includes('@')) {
     mail.value = handle.value;
@@ -42,9 +42,9 @@ $('#mode').onclick = () => {
   handle.placeholder = registering ? 'Ton pseudo' : 'ton@exemple.fr ou ton pseudo';
   $('#user-symbol').innerHTML = icon(registering ? 'AtSign' : 'Mail', 19);
   $('#new-email').hidden = !registering;
-  $('#badge-choice').hidden = !registering;
-  $('#langue').disabled = !registering;
-  $('#langue').required = registering;
+  $('#badge-choice').hidden = true;
+  $('#langue').disabled = true;
+  $('#langue').required = false;
   mail.disabled = !registering;
   mail.required = registering;
   $('#forgot').hidden = registering;
@@ -92,9 +92,9 @@ auth.onsubmit = async (e) => {
   try {
     if (!registering) handle.value = KumoAccounts.loginName(handle.value);
     const input = { name: handle.value, password: secret.value };
+    if (KumoStore.online) input.activation = $('#cloud-owner').value.trim();
     if (registering) {
-      if (KumoStore.online) input.activation = $('#cloud-owner').value.trim();
-      input.langue = KumoCommunity.language($('#langue').value);
+      input.langue = KumoI18n.code;
       input.email = KumoAccounts.email($('#email').value);
       KumoModel.validName(KumoModel.normalize(input.name));
       KumoAccounts.validatePassword(input.password);
@@ -105,28 +105,8 @@ auth.onsubmit = async (e) => {
     }
     const next = await KumoStore.login(registering ? 'register' : 'login', input);
     auth.reset();
-    const key = next.recoveryKey;
-    delete next.recoveryKey;
     enter(next);
-    if (key) {
-      modal(
-        'Ta clé de secours',
-        '<p class="hint">Enregistre cette clé dans ton gestionnaire de mots de passe. Elle ne sera affichée qu’une fois et permet de récupérer ton compte sans e-mail. Ne la partage jamais.</p>' +
-          '<code class="key">' +
-          esc(key) +
-          '</code><button class="secondary wide" id="save-key">Copier la clé</button>' +
-          '<button class="primary wide" data-act="close">J’ai enregistré ma clé</button>',
-      );
-      $('#save-key').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(key);
-          $('#save-key').textContent = 'Clé copiée';
-        } catch {
-          window.getSelection().selectAllChildren(dialog.querySelector('code'));
-        }
-      };
-      dialog.addEventListener('close', openInvite, { once: true });
-    } else if (KumoStore.online) openInvite();
+    KumoAlpha.start(next);
   } catch (err) {
     if (!registering && err.message === 'Identifiant ou mot de passe incorrect.') {
       const hint =
@@ -258,7 +238,7 @@ if (KumoStore.online) {
 document.addEventListener('click', async (e) => {
   if (desktop && e.target.closest('[data-switch-mode]')) return desktop.switchMode();
   if (!KumoStore.online || !e.target.closest('[data-copy-friend]')) return;
-  const url = 'https://kumo-entre-amis.topsiren2.chatgpt.site/?ami=' + encodeURIComponent(me().name);
+  const url = 'https://kumo-entre-amis.topsiren2.chatgpt.site/app?ami=' + encodeURIComponent(me().name);
   try {
     await navigator.clipboard.writeText(url);
     notify('Lien copié · partage-le avec tes amis');
@@ -271,6 +251,6 @@ function openInvite() {
   const name = sessionStorage.getItem('cloud.friend');
   if (!name) return;
   sessionStorage.removeItem('cloud.friend');
-  if (!desktop) history.replaceState(null, '', '/');
+  if (!desktop) history.replaceState(null, '', '/app');
   if (me().name !== name) addFriend(name);
 }

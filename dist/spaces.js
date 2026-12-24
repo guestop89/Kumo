@@ -36,7 +36,6 @@ window.KumoSpaces = (() => {
       template: '',
       audience: 'later',
       photo: '',
-      emblem: '',
     };
     function selectTemplate() {
       step(
@@ -59,7 +58,6 @@ window.KumoSpaces = (() => {
       );
       for (const t of templates)
         bind(t.id, () => {
-          if (draft.template !== t.id) draft.emblem = t.icon;
           draft.template = t.id;
           audience();
         });
@@ -89,7 +87,7 @@ window.KumoSpaces = (() => {
         'Personnalise ton serveur',
         `<form autocomplete="off" id="sp-create">
         ${field('Nom du serveur', 'name', 'Ex. Les noctambules', draft.name, 32)}
-        ${KumoGroups.icons(draft.emblem)}
+        <div data-sp-image></div>
         <h3>${rooms.length} salons de départ</h3>
         <div class="sp-rooms">${rooms.map((c) => `<span>${icon(c.icon, 14)}${esc(c.name)}</span>`).join('')}</div>
         ${errorLine}<div class="form-actions">${back}<button type="submit" class="primary">Créer le serveur</button></div>
@@ -101,7 +99,6 @@ window.KumoSpaces = (() => {
       const save = (values) => {
         draft.name = values.get('name');
         draft.photo = values.get('photo');
-        draft.emblem = values.get('emblem');
       };
       bind('back', () => {
         save(new FormData(form));
@@ -150,12 +147,12 @@ window.KumoSpaces = (() => {
   }
 
   function attachPhoto(form, initial) {
-    const palette = form.querySelector('.kg-icons');
-    palette.insertAdjacentHTML(
-      'beforebegin',
+    const slot = form.querySelector('[data-sp-image]');
+    slot.insertAdjacentHTML(
+      'beforeend',
       `<div class="sp-photo">
       <input type="hidden" name="photo">
-      <input type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Image du serveur">
+      <input type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Image de l’espace">
       <button type="button" class="sp-preview" title="Choisir une image" aria-label="Choisir une image"></button>
       <div>
         <button type="button" class="sp-upload">${icon('Image', 16)}<span></span></button>
@@ -174,24 +171,9 @@ window.KumoSpaces = (() => {
     const name = form.elements.namedItem('name');
     value.value = initial.photo || '';
     function paint() {
-      const emblem = palette.querySelector('input:checked')?.value;
-      const initials = name.value
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((s) => [...s][0])
-        .join('')
-        .toUpperCase();
-      preview.innerHTML = value.value
-        ? `<img src="${esc(value.value)}" alt="">`
-        : emblem
-          ? icon(emblem, 29)
-          : initial.logo
-            ? icon('Orbit', 29)
-            : esc(initials || 'Aa');
+      preview.innerHTML = KumoGroups.symbol({ photo: value.value, name: name.value });
       upload.querySelector('span').textContent = value.value ? 'Changer l’image' : 'Importer une image';
       remove.hidden = !value.value;
-      palette.classList.toggle('sp-dim', !!value.value);
     }
     function clear() {
       value.value = '';
@@ -199,10 +181,6 @@ window.KumoSpaces = (() => {
       paint();
     }
     name.addEventListener('input', paint);
-    palette.addEventListener('click', (e) => {
-      if (e.target.matches('input[type=radio]')) clear();
-    });
-    palette.addEventListener('change', clear);
     remove.onclick = clear;
     upload.onclick = preview.onclick = () => input.click();
     input.onchange = async () => {
@@ -210,7 +188,7 @@ window.KumoSpaces = (() => {
       if (!file) return;
       const error = form.querySelector('#form-error');
       error.textContent = '';
-      submit.disabled = upload.disabled = preview.disabled = palette.disabled = remove.disabled = true;
+      submit.disabled = upload.disabled = preview.disabled = remove.disabled = true;
       try {
         value.value = await thumbnail(file);
         paint();
@@ -218,7 +196,7 @@ window.KumoSpaces = (() => {
         error.textContent = err.message;
       } finally {
         input.value = '';
-        submit.disabled = upload.disabled = preview.disabled = palette.disabled = remove.disabled = false;
+        submit.disabled = upload.disabled = preview.disabled = remove.disabled = false;
       }
     };
     paint();
@@ -839,14 +817,45 @@ window.KumoSpaces = (() => {
           ? `<button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le serveur</button>`
           : '';
       const board = action('soundboard', 'Soundboard', 'Music', '', 'secondary wide');
-      if (!admin()) return mount(tab, heading(s.name, inviteBtn) + summary + board + leave);
+      if (!admin())
+        return mount(
+          tab,
+          heading(s.name, inviteBtn) +
+            (s.description ? '<p class="hint">' + esc(s.description) + '</p>' : '') +
+            summary +
+            board +
+            leave,
+        );
       const form = mount(
         tab,
         '<div class="sp-identity">' +
           field('Nom du serveur', 'name', '', s.name) +
           tint(s.color) +
           '</div>' +
-          KumoGroups.icons(s.emblem, false, !!s.logo) +
+          (owner
+            ? '<div data-sp-image></div>'
+            : '<p class="hint">Seul le propriétaire peut changer l’image.</p>') +
+          field('Description', 'description', 'Ce qui vous réunit…', s.description || '', 120, false) +
+          '<fieldset class="sp-design"><legend>Décor de la bannière</legend>' +
+          [
+            ['halo', 'Halo'],
+            ['ribbon', 'Rubans'],
+            ['quiet', 'Uni'],
+          ]
+            .map(
+              ([key, title]) =>
+                '<label><input type="radio" name="design" value="' +
+                key +
+                '" ' +
+                ((s.design || 'halo') === key ? 'checked' : '') +
+                '><span class="sp-cover sp-' +
+                key +
+                '">' +
+                title +
+                '</span></label>',
+            )
+            .join('') +
+          '</fieldset>' +
           summary +
           board +
           finish() +
@@ -856,12 +865,16 @@ window.KumoSpaces = (() => {
             type: 'space-settings',
             color: v.get('color'),
             name: v.get('name'),
-            emblem: v.get('emblem'),
-            photo: v.get('photo'),
+            description: v.get('description'),
+            design: v.get('design'),
+            ...(owner ? { photo: v.get('photo') } : {}),
           },
         }),
       );
-      attachPhoto(form, s);
+      if (owner) attachPhoto(form, s);
+      const palette = form.elements.color;
+      palette.oninput = () => form.style.setProperty('--sp-server', palette.value);
+      palette.oninput();
     } else if (tab === 'rooms') {
       const list = categories(s);
       mount(

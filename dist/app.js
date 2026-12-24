@@ -124,7 +124,7 @@ function face(p, size = 38, presence = false) {
   return `<span class="avatar" style="--d:${size}px;--ink:${p.color}">${p.photo ? '<span class="pf-photo" style="background-image:var(--photo-' + p.id + ')"></span>' : '<b>' + esc([...p.name][0].toUpperCase()) + '</b>'}${presence ? `<span class="dot ${p.status}" title="${statuses[p.status]}"></span>` : ''}</span>`;
 }
 function username(p, crown = false) {
-  return `<span class="username" style="--color:${p.color}">${esc(p.name)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="Propriétaire">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) : ''}`;
+  return `<span class="username" style="--color:${p.color}">${esc(p.name)}${KumoSettings.hearts(p)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="Propriétaire">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) : ''}`;
 }
 function unread(id) {
   if (id === cid || muted[profileKey(id)]) return 0;
@@ -149,24 +149,7 @@ function rail() {
       .map(
         (s) => `
       <button class="tile ${s.id === sid ? 'selected' : ''} ${s.channels.some((c) => unread(c.id)) ? 'unseen' : ''}" data-act="server" data-id="${s.id}" title="${esc(s.name)}" aria-label="${esc(s.name)}" aria-pressed="${s.id === sid}">
-      ${
-        s.photo
-          ? '<img class="space-photo" src="' + esc(s.photo) + '" alt="">'
-          : s.emblem
-            ? icon(s.emblem, 25)
-            : s.logo
-              ? `<img alt="" src="assets/${s.logo}.svg">`
-              : '<span>' +
-                esc(
-                  s.name
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((w) => [...w][0])
-                    .join('')
-                    .toUpperCase(),
-                ) +
-                '</span>'
-      }</button>`,
+      ${KumoGroups.symbol(s)}</button>`,
       )
       .join('')}
       <button class="tile create" data-act="add-server" title="Créer un serveur" aria-label="Créer un serveur">${icon('Plus', 26)}</button>
@@ -194,7 +177,7 @@ function drawSidebar() {
     KumoFriends.sidebar();
   } else {
     $('#server').innerHTML =
-      `<button class="banner ${s.logo || 'personal'}" data-act="server-menu" aria-label="Menu de ${esc(s.name)}"><span>${esc(s.name)}</span>${icon('ChevronDown', 20)}</button>`;
+      `<button class="banner sp-cover sp-${s.design || 'halo'}" ${s.design ? 'data-design' : ''} title="${esc(s.description || s.name)}" data-act="server-menu" aria-label="Menu de ${esc(s.name)}"><span>${esc(s.name)}${s.description ? '<small class="cut">' + esc(s.description) + '</small>' : ''}</span>${icon('ChevronDown', 20)}</button>`;
     KumoSpaces.sidebar(s);
   }
   const inCall = !!Voice.room;
@@ -234,12 +217,12 @@ function drawHeader() {
   $('#top').innerHTML = `
     ${button('left', 'Menu', 'Afficher les salons', '', 'open-nav', 23)}
     <div class="topic">
-    ${c ? icon(c.icon, 24) : '<button type="button" class="peer-link" data-act="member" title="Voir le profil" data-id="' + other.id + '">' + face(other, 29, true) + '</button>'}
+    ${c ? (KumoGroups.isGroup() ? '<span class="kg-symbol">' + KumoGroups.symbol(server()) + '</span>' : icon(c.icon, 24)) : '<button type="button" class="peer-link" data-act="member" title="Voir le profil" data-id="' + other.id + '">' + face(other, 29, true) + '</button>'}
     <h1 class="cut">${esc(c?.name || other?.name)}</h1>
     ${c?.topic ? `<span class="subtitle cut">${esc(c.topic)}</span>` : ''}</div>
     <div class="tools">
       ${other ? privacyButton() : ''}
-      ${sid && data.serverConsole?.[sid] ? button('server-console','Shield','Console du serveur') : ''}
+      ${sid && data.serverConsole?.[sid] ? button('server-console', 'Shield', 'Console du serveur') : ''}
       ${KumoGroups.isGroup() ? button('kg-settings', 'Settings', 'Paramètres du groupe') : ''}
       ${button('quiet', quiet ? 'BellOff' : 'Bell', quiet ? 'Réactiver les notifications' : 'Désactiver les notifications', '', 'bell ' + (quiet ? 'on' : ''))}
       ${button('pinned', 'Pin', 'Messages épinglés', '', 'pin ' + (panel === 'pinned' ? 'on' : ''))}
@@ -306,7 +289,7 @@ function drawMessage(m) {
       <div class="byline">
         <button data-act="member" data-id="${author.id}">${username(author, true)}</button>
         <time title="${dateLabel(m.time)} à ${clock(m.time)}" datetime="${new Date(m.time).toISOString()}">${clock(m.time)}</time>
-        ${m.legacy ? '<small class="legacy">Ancien MP non chiffré</small>' : ''}
+        ${m.legacy ? '<small class="legacy">Non chiffré</small>' : ''}
         ${m.edited ? '<small>(modifié)</small>' : ''}
       </div>
       ${m.poll ? KumoGroups.poll(m) : m.text ? '<div class="body">' + richText(m.text) + '</div>' : ''}
@@ -366,7 +349,7 @@ function drawMessages(scroll = false) {
   }
   if (!messages.length) {
     html = `<div class="empty"><div class="panorama">
-        ${sid ? icon(server().emblem || (KumoGroups.isGroup() ? 'UsersRound' : 'Orbit'), 44) : icon('LockKeyhole', 40)}
+        ${sid ? '<span class="kg-symbol">' + KumoGroups.symbol(server()) + '</span>' : icon('LockKeyhole', 40)}
         <strong class="cut">${sid ? esc(server().name) : 'Conversation privée'}</strong></div>
       ${sid ? icon(channel().icon, 34) : face(dmUser(), 68)}
       <h2>${sid ? 'Bienvenue dans ' + esc(nameOf(channel())) + ' !' : '@' + esc(dmUser().name)}</h2>
@@ -433,6 +416,7 @@ function go(s, c) {
   closePop();
   render(true);
   if (entering && !KumoGroups.isGroup()) KumoThemes.enterServer();
+  if (!sid && !home() && cryptoDM.status(cid).ask && !dialog.open) conversationChoice(cid);
 }
 function visitServer(id) {
   const s = data.servers.find((s) => s.id === id);
@@ -477,6 +461,11 @@ async function send(e) {
   const op = editing
     ? { type: 'edit', id: editId, text }
     : { type: 'post', text, image: attachment, channel: cid, reply: replyId };
+  if (!sid && !editing?.box) {
+    const mode = cryptoDM.status(cid);
+    if (!mode.ready) return privateSettings(cid);
+    if (mode.plain) op.plainId = mode.plainId;
+  }
   sending = true;
   const sent = await commit(op);
   sending = false;
@@ -579,15 +568,60 @@ function popup(target, html, cls = '', end = false) {
 function option(act, glyph, label, id = '', cls = '') {
   return `<button class="option ${cls}" data-act="${act}" data-id="${id}">${icon(glyph, 18)}${esc(label)}</button>`;
 }
-const emojis = Array.from(
-  '😀😄😂🤣🥹😊😍🥰😎🤩🥳🫠😅😭😱🥲😴🤔🫡😈👀👍👎👏🙌🙏🤝🤌💪🫶🔥✨🌟💯🎉💜🧡💙💚💕💫🌈🌙🌸🌱🐸🐱🐶🍜🍕☕🍪🎨🎮🎧🚀',
-);
+const emojiSections = [
+  [
+    'Visages',
+    '😀😄😂🤣🥹😊😍🥰😎🤩🥳🫠😅😭😱🥲😴🤔🫡😈🥵🤗😬🙃😌😏🤤😇😮🥺😪😡😜🤓😶😔🤯😳🥶🥴😒🙄🤨😵🤕🤭😆😋🥱🥸😑😕😓😢😤😷',
+  ],
+  ['Gestes', '👍👎👏🙌🙏🤝🤌💪🫶🙋🤷🤦🤞👌🤏🤟🤘👋🖖👉👈👇👆✋👊✊👐🤲🫵🤙🤛🤜🫰👀👂👣🤳🧠💅'],
+  ['Cœurs', '💜🧡💙💚💕💫💛🖤🤍🤎💗💓💞💖💘💝💔💌💟💋💍🌹🫂💐💎💒😍🥰😘😻🎁💏😍🎀'],
+  [
+    'Nature',
+    '🌈🌙🌸🌱🐸🐱🐶🐭🐹🐰🦊🐻🐼🐵🐨🐯🦁🐮🐷🐧🐤🐾🐢🐳🐋🦋🐬🐙🦈🦄🐟🐉🦖🦉🐝🪴🌻🌷🍀🌿🍁🌲🌵🌊🌍🌞🌨🌟🌠🌧🌪🌌🌳🍄',
+  ],
+  [
+    'Cuisine',
+    '🍜🍕☕🍪🍎🍑🍐🍊🍋🍇🍓🍒🫐🍉🍈🍍🥑🥞🍟🍔🌭🥨🥗🥪🍱🍣🍙🍤🍩🍫🍰🎂🍯🍿🍵🧋🥤🍺🥂🥛🍬🍭🍦🍡🍧🍮🍚🍗🍝',
+  ],
+  [
+    'Loisirs',
+    '🎨🎮🎧🚀🎤🎬🎼🎹🎻🎸💿🥁📸🏹⚽🏀🏉🎾🎱🏓🏒🏐⚾🛹🏆🏅🎲🧩🎯🎳🎰🏄🏊🏂🚲🚗✈🚂🎡🏰🗻🌆🌅🛶🏡🛸💻🎭👾🕹🎣',
+  ],
+  [
+    'Symboles',
+    '🔥✨🌟💯🎉💥🔔💤💬💭🎵🎶🔑🔒🔓🔍📌📣📱🔋🚨⚡❗❓❌✅❎➕➖🟰💲🚫🔴🟠🟡🟢🔵🟣⚫⚪🟤🛑🌀🆗🆕🔜🔝🔁⏩🆘💢💡🎈',
+  ],
+].map(([name, list]) => [name, [...new Set(Array.from(list))]]);
+const recentEmojis = [];
 function emojiMenu(target, id) {
+  const sections = recentEmojis.length ? [['Récents', recentEmojis], ...emojiSections] : emojiSections;
+  const grid = (list) =>
+    list
+      .map(
+        (emoji) =>
+          `<button data-act="${id ? 'react' : 'insert'}" data-id="${id}" data-emoji="${emoji}">${emoji}</button>`,
+      )
+      .join('');
   popup(
     target,
-    `<h3>${id ? 'Ajouter une réaction' : 'Émojis'}</h3><div class="emoji-grid">${emojis.map((emoji) => `<button data-act="${id ? 'react' : 'insert'}" data-id="${id}" data-emoji="${emoji}">${emoji}</button>`).join('')}</div>`,
+    `<h3>${id ? 'Ajouter une réaction' : 'Émojis'}</h3>
+      <div class="emoji-tabs">${sections.map(([name, list], i) => `<button aria-label="${name}" title="${name}" aria-pressed="${!i}">${list[0]}</button>`).join('')}</div>
+      <div class="emoji-name">${sections[0][0]}</div>
+      <div class="emoji-grid scroll">${grid(sections[0][1])}</div>
+      ${id || editId || !KumoSpaces.allowed('attach') ? '' : '<button class="emoji-gif option" data-act="gif"><b>GIF</b>Importer un GIF <small>3 Mo</small></button>'}`,
     'emoji-menu',
     true,
+  );
+  const tabs = pop.querySelectorAll('.emoji-tabs button');
+  tabs.forEach(
+    (tab, i) =>
+      (tab.onclick = () => {
+        tabs.forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
+        pop.querySelector('.emoji-name').textContent = sections[i][0];
+        const pane = pop.querySelector('.emoji-grid');
+        pane.innerHTML = grid(sections[i][1]);
+        pane.scrollTop = 0;
+      }),
   );
 }
 function results(items, empty) {
@@ -667,7 +701,7 @@ function browse() {
       .filter((s) => !KumoGroups.isGroup(s))
       .map(
         (s) => `<button class="option" data-act="join-server" data-id="${s.id}">
-      ${s.photo ? '<img src="' + esc(s.photo) + '" alt="" width="34">' : s.emblem ? icon(s.emblem, 28) : s.logo ? '<img src="assets/' + s.logo + '.svg" alt="" width="34">' : icon('MessagesSquare', 28)}<span class="cut">${esc(s.name)}</span>
+      <span class="kg-symbol">${KumoGroups.symbol(s)}</span><span class="cut">${esc(s.name)}</span>
       <small>${s.members.includes(who) ? 'Ouvrir' : 'Rejoindre'}</small></button>`,
       )
       .join('')}</div>
@@ -775,6 +809,16 @@ document.addEventListener('click', async (e) => {
   }
   if (!data || same) return;
   const { act, id = '', emoji } = target.dataset;
+  if (
+    emoji &&
+    (act === 'insert' || act === 'react') &&
+    emojiSections.some(([, list]) => list.includes(emoji))
+  ) {
+    const index = recentEmojis.indexOf(emoji);
+    if (index !== -1) recentEmojis.splice(index, 1);
+    recentEmojis.unshift(emoji);
+    if (recentEmojis.length > 28) recentEmojis.pop();
+  }
   if (act.startsWith('kf-')) return KumoFriends.action(target);
   if (act.startsWith('kg-')) return KumoGroups.action(target);
   const other = person(Number(id));
@@ -1034,10 +1078,26 @@ document.addEventListener('click', async (e) => {
     case 'reactions':
       emojiMenu(target, id);
       break;
+    case 'gif': {
+      if (editId || !KumoSpaces.allowed('attach')) return;
+      const picker = document.createElement('input');
+      const room = cid;
+      picker.type = 'file';
+      picker.accept = 'image/gif';
+      picker.onchange = () => {
+        if (room !== cid || !picker.files.length) return;
+        if (picker.files[0].type !== 'image/gif') return notify('Choisis un fichier GIF.');
+        attach(picker.files[0]);
+      };
+      picker.click();
+      break;
+    }
     case 'insert':
+      if (draft.value.length + emoji.length - (draft.selectionEnd - draft.selectionStart) > draft.maxLength)
+        return notify('Ton message atteint la limite de caractères.');
       draft.focus();
       draft.setRangeText(emoji, draft.selectionStart, draft.selectionEnd, 'end');
-      autoSize();
+      draft.dispatchEvent(new Event('input', { bubbles: true }));
       break;
     case 'react':
       await updateMessage({ type: 'react', id, emoji });
@@ -1083,6 +1143,7 @@ document.addEventListener('click', async (e) => {
       startReply(id);
       break;
     case 'edit':
+      if (!sid && !cryptoDM.status(cid).ready) return privateSettings(cid);
       startReply(id, true);
       break;
     case 'delete':

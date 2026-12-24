@@ -20,7 +20,7 @@ const KumoGroups = (() => {
         .map((s) => {
           const n = unread(s.channels[0].id);
           return `<button class="user-row kg-group ${sid === s.id ? 'active' : ''}" data-act="kg-open" data-id="${s.id}" aria-pressed="${sid === s.id}" title="${esc(s.name)}">
-        <span class="kg-symbol">${icon(s.emblem || 'UsersRound', 20)}</span>
+        <span class="kg-symbol">${symbol(s)}</span>
         <span class="user-text"><strong class="cut">${esc(s.name)}</strong><small>${memberCount(s.members.length)}</small></span>
         ${n ? `<span class="count">${n}</span>` : ''}
       </button>`;
@@ -51,28 +51,19 @@ const KumoGroups = (() => {
     return true;
   }
 
-  function icons(selected = '', group = false, logo = false) {
-    const labels = ['Groupe', 'Jeux', 'Musique', 'Lecture', 'Création', 'Nuit', 'Nuage', 'Étincelles'];
-    const defaults = group ? [] : [''];
-    return `<fieldset class="kg-icons">
-      <legend>Icône</legend>
-      ${[...defaults, ...KumoModel.emblems]
-        .map((name) => {
-          const description = name
-            ? labels[KumoModel.emblems.indexOf(name)]
-            : logo
-              ? 'Icône d’origine'
-              : 'Initiales';
-          return `<label title="${description}">
-          <input type="radio" name="emblem" aria-label="${description}" value="${name}" ${selected === name ? 'checked' : ''}>
-          <span>${name ? icon(name, 19) : logo ? icon('Orbit', 19) : 'Aa'}</span>
-        </label>`;
-        })
-        .join('')}
-    </fieldset>`;
+  function symbol(s) {
+    if (s.photo) return '<img class="space-photo" src="' + esc(s.photo) + '" alt="">';
+    const name = s.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => [...w][0])
+      .join('')
+      .toUpperCase();
+    return '<span class="kg-initials">' + esc(name || 'Aa') + '</span>';
   }
 
-  function showForm(title, body, submitText, onSubmit, cancel = 'close') {
+  function showForm(title, body, submitText, onSubmit, cancel = 'close', initial = {}) {
     modal(
       title,
       `<form id="kg-form" autocomplete="off">
@@ -82,6 +73,7 @@ const KumoGroups = (() => {
       'kg-dialog',
     );
     const el = $('#kg-form');
+    if (el.querySelector('[data-sp-image]')) KumoSpaces.attachPhoto(el, initial);
     el.onsubmit = async (e) => {
       e.preventDefault();
       const submit = el.querySelector('[type=submit]');
@@ -118,7 +110,7 @@ const KumoGroups = (() => {
     showForm(
       'Créer un groupe',
       field('Nom du groupe', 'name', 'Ex. Les noctambules') +
-        icons('UsersRound', true) +
+        '<div data-sp-image></div>' +
         friends(allDms()) +
         '<p class="hint">Seuls les membres ont accès à la discussion. Les groupes ne sont pas chiffrés de bout en bout.</p>',
       'Créer le groupe',
@@ -129,7 +121,7 @@ const KumoGroups = (() => {
             type: 'group',
             id,
             name: values.get('name'),
-            emblem: values.get('emblem'),
+            photo: values.get('photo'),
             members: values.getAll('member').map(Number),
           })
         ) {
@@ -174,7 +166,7 @@ const KumoGroups = (() => {
     if (!isGroup(s)) return KumoSpaces.settings();
     const owner = s.owner === who;
     const title = 'Paramètres du groupe';
-    const body = `${owner ? field('Nom du groupe', 'name', '', s.name) + icons(s.emblem, true) : `<p class="hint">${esc(s.name)}</p>`}
+    const body = `${owner ? field('Nom du groupe', 'name', '', s.name) + '<div data-sp-image></div>' : `<p class="hint">${esc(s.name)}</p>`}
     <div class="kg-section">${memberCount(s.members.length)} ${owner ? button('add-member', 'UserRoundPlus', 'Ajouter des membres', '', '', 18) : ''}</div>
     <div class="kg-list scroll">${s.members
       .map(person)
@@ -187,19 +179,26 @@ const KumoGroups = (() => {
       .join('')}</div>
     <button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le groupe</button>`;
     if (!owner) return modal(title, body, 'kg-dialog');
-    showForm(title, body, 'Enregistrer', async (values) => {
-      if (
-        await commit({
-          type: 'space-settings',
-          server: s.id,
-          name: values.get('name'),
-          emblem: values.get('emblem'),
-        })
-      ) {
-        dialog.close();
-        render(atEnd());
-      }
-    });
+    showForm(
+      title,
+      body,
+      'Enregistrer',
+      async (values) => {
+        if (
+          await commit({
+            type: 'space-settings',
+            server: s.id,
+            name: values.get('name'),
+            photo: values.get('photo'),
+          })
+        ) {
+          dialog.close();
+          render(atEnd());
+        }
+      },
+      'close',
+      s,
+    );
   }
 
   function confirmChange(action, id) {
@@ -462,5 +461,5 @@ const KumoGroups = (() => {
     }
   }
 
-  return { isGroup, unseen, sidebar, checkVoice, reconcile, icons, invite, composer, poll, action };
+  return { isGroup, unseen, sidebar, checkVoice, reconcile, symbol, invite, composer, poll, action };
 })();

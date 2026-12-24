@@ -84,6 +84,30 @@ const KumoActivityCore = (() => {
     }
     return { totals, days, count };
   }
+  // Résumé de la fenêtre visible uniquement. Les archives ne conservent pas les dates.
+  function insights(days, metric) {
+    const active = days.filter((d) => d[metric] > 0);
+    const peak = active.reduce((best, d) => (!best || d[metric] > best[metric] ? d : best), null);
+    let streak = 0;
+    for (let i = days.length - 1; i >= 0 && days[i][metric] > 0; i--) streak++;
+    return { active: active.length, peak, streak };
+  }
+  function wave(days, metric) {
+    // Les courbes de Bézier sont bornées par leurs deux mesures et ne créent pas de pics.
+    const max = Math.max(1000, ...days.map((d) => d[metric]));
+    const points = days.map((d, i) => [((i + 0.5) * 1000) / days.length, 96 - (d[metric] / max) * 88]);
+    const start = days.findIndex((d) => d.tracked);
+    if (start === -1) return { points, line: '', area: '' };
+    let [x, y] = points[start];
+    let line = 'M' + x + ' ' + y;
+    for (const [nx, ny] of points.slice(start + 1)) {
+      const mid = (nx + x) / 2;
+      line += ' C' + mid + ' ' + y + ' ' + mid + ' ' + ny + ' ' + nx + ' ' + ny;
+      x = nx;
+      y = ny;
+    }
+    return { points, line, area: line + ' L' + x + ' 100 L' + points[start][0] + ' 100 Z' };
+  }
   function format(ms, precise = false) {
     const sec = Math.floor(ms / 1000),
       min = Math.floor(sec / 60),
@@ -133,6 +157,6 @@ const KumoActivityCore = (() => {
     if (['voice', 'stream'].includes(input.call)) out.call = input.call;
     return out;
   }
-  return { presence, fresh, add, segment, summary, format, caption, keys };
+  return { presence, fresh, add, segment, summary, insights, wave, format, caption, keys };
 })();
 if (typeof module !== 'undefined') module.exports = KumoActivityCore;

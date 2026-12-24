@@ -3,11 +3,11 @@
 window.KumoThemes = (() => {
   const themes = new Map([
     ['galaxy', ['Galaxy', 'Ciel étoilé · DM Sans']],
-    ['liquid', ['Liquid Frutiger', 'Verre et bulles · Quicksand']],
+    ['liquid', ['Liquid Frutiger', 'Lagon de Bora Bora · Quicksand']],
     ['dark-matter', ['Dark Matter', 'Trou noir · Grenze Gotisch']],
-    ['light', ['Light', 'Gris perle · Inter']],
+    ['light', ['Light', 'Brume alpine · Inter']],
     ['save', ['Save', 'Sans effets · Système']],
-    ['neko', ['Neko', 'Chats au crépuscule · Nunito']],
+    ['neko', ['Neko', 'Cerisiers en fleurs · Nunito']],
     ['perso', ['Perso', 'Ton image, tes couleurs et tes polices']],
   ]);
   const fonts = [
@@ -25,6 +25,12 @@ window.KumoThemes = (() => {
     accent: '#f7bba2',
     second: '#c3a7fa',
     radius: 13,
+    horizontal: 50,
+    vertical: 50,
+    blur: 0,
+    zoom: 100,
+    saturation: 100,
+    fit: 'cover',
     type: 'DM Sans',
     display: 'Fraunces',
     image: '',
@@ -49,6 +55,16 @@ window.KumoThemes = (() => {
       for (const k of ['type', 'display']) if (fonts.includes(custom[k])) own[k] = custom[k];
       if (Number.isInteger(custom.radius) && custom.radius >= 0 && custom.radius <= 22)
         own.radius = custom.radius;
+      for (const [k, min, max] of [
+        ['horizontal', 0, 100],
+        ['vertical', 0, 100],
+        ['blur', 0, 16],
+        ['zoom', 100, 200],
+        ['saturation', 0, 180],
+      ]) {
+        if (Number.isInteger(custom[k]) && custom[k] >= min && custom[k] <= max) own[k] = custom[k];
+      }
+      if (['cover', 'contain', 'repeat'].includes(custom.fit)) own.fit = custom.fit;
       if (key !== last && /^data:image\/webp;base64,[a-z0-9+/=]+$/i.test(custom.image))
         own.image = custom.image;
       return { id, level: value.level, own };
@@ -106,7 +122,39 @@ window.KumoThemes = (() => {
     return r * 0.2126 + g * 0.7152 + b * 0.0722;
   }
   const font = (name) => (name === 'Système' ? 'system-ui, sans-serif' : '"' + name + '", sans-serif');
+  // Calculer une taille de fond au lieu d'agrandir le conteneur défilant des messages.
+  let photo, framing;
+  const surfaces = ['chat', 'friends'].map((id) => document.getElementById(id)).filter(Boolean);
+  function frame() {
+    for (const node of surfaces) {
+      if (!framing || !photo?.naturalWidth || framing.zoom === 100 || !node.clientHeight) {
+        node.style.removeProperty('--own-chat-size');
+        continue;
+      }
+      const ratio = photo.naturalWidth / photo.naturalHeight;
+      const scale = framing.zoom / 100;
+      const width =
+        framing.fit === 'repeat'
+          ? 280
+          : Math[framing.fit === 'contain' ? 'min' : 'max'](node.clientWidth, node.clientHeight * ratio);
+      node.style.setProperty('--own-chat-size', Math.ceil(width * scale) + 'px auto');
+    }
+  }
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(() => {
+      if (framing) frame();
+    });
+    for (const node of surfaces) observer.observe(node);
+  }
   function apply({ id, level, own }) {
+    framing = id === 'perso' && own.image ? own : null;
+    if (!framing) photo = null;
+    else if (photo?.src !== own.image) {
+      photo = new Image();
+      photo.onload = frame;
+      photo.src = own.image;
+    }
+    frame();
     const light = luminance(own.base) > 0.179;
     const button = luminance(own.accent) > 0.179;
     const vars = {
@@ -114,6 +162,11 @@ window.KumoThemes = (() => {
       accent: own.accent,
       second: own.second,
       radius: own.radius + 'px',
+      position: own.horizontal + '% ' + own.vertical + '%',
+      size: own.fit === 'repeat' ? '280px auto' : own.fit,
+      repeat: own.fit === 'repeat' ? 'repeat' : 'no-repeat',
+      zoom: own.zoom / 100,
+      filter: 'blur(' + own.blur + 'px) saturate(' + own.saturation + '%)',
       type: font(own.type),
       display: font(own.display),
       mode: light ? 'light' : 'dark',
@@ -166,6 +219,22 @@ window.KumoThemes = (() => {
           <button class="icon" data-remove aria-label="Retirer l’image">${symbol('Trash2')}</button>
         </div>
         <small>JPEG, PNG ou WebP · 8 Mo maximum. ${account ? 'Sur cet appareil uniquement.' : 'L’image reste temporaire jusqu’à la connexion.'}</small>
+        <details class="theme-position">
+          <summary>Cadrage et filtres</summary>
+          <label>Format<select name="fit"><option value="cover">Remplir</option><option value="contain">Image entière</option><option value="repeat">Mosaïque</option></select></label>
+          ${[
+            ['horizontal', 'Horizontal', 0, 100, '%'],
+            ['vertical', 'Vertical', 0, 100, '%'],
+            ['zoom', 'Zoom', 100, 200, '%'],
+            ['blur', 'Flou', 0, 16, 'px'],
+            ['saturation', 'Couleur', 0, 180, '%'],
+          ]
+            .map(
+              ([key, title, min, max, unit]) =>
+                `<label>${title}<input type="range" min="${min}" max="${max}" name="${key}"><output data-unit="${unit}" for="${key}"></output></label>`,
+            )
+            .join('')}
+        </details>
         <div class="theme-swatches">
           <label>Fond<input type="color" name="base"></label>
           <label>Accent<input type="color" name="accent"></label>
@@ -200,6 +269,11 @@ window.KumoThemes = (() => {
           <input id="decor-level" type="range" min="0" max="100" step="5">
           <output for="decor-level"></output>
         </div>
+        <details class="theme-credits"><summary>Crédits des fonds</summary>
+        <p>Dark Matter · NASA’s Goddard Space Flight Center / Jeremy Schnittman, Black Hole Accretion Disk Visualization, 2019. Teinte violette à l’écran.</p>
+        <p>Neko · Hisashi, Stretching black cat on a railing and cherry blossom trees, 2009. CC BY-SA 2.0 · https://creativecommons.org/licenses/by-sa/2.0/</p>
+        <p>Liquid · Yves Picq, Bora bora 9601a, 2009. CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/</p>
+        <p>Light · Michael Dennler, Misty mountain, CC0. Les images sont redimensionnées en WebP et gardent leurs licences. Galaxy conserve son illustration IA originale.</p></details>
         <p class="error" role="alert"></p>
       </div>
       <div class="form-actions">
@@ -216,14 +290,18 @@ window.KumoThemes = (() => {
     const selected = () => ({ id: get('[name=palette]:checked').value, level: range.valueAsNumber, own });
     const preview = () => {
       const value = selected();
-      get('output').value = value.level + ' %';
+      get('.theme-level output').value = value.level + ' %';
       range.disabled = value.id === 'save';
-      if (range.disabled) get('output').value = 'Désactivé';
+      if (range.disabled) get('.theme-level output').value = 'Désactivé';
       get('[data-remove]').hidden = !own.image;
+      for (const out of el.querySelectorAll('[data-unit]')) {
+        const k = out.getAttribute('for');
+        out.value = own[k] + out.dataset.unit;
+      }
       apply(value);
     };
     const loadFields = () => {
-      for (const key of ['type', 'display', 'base', 'accent', 'second', 'radius'])
+      for (const key of Object.keys(own).filter((k) => k !== 'image'))
         get('[name=' + key + ']').value = own[key];
     };
     function edit(active) {
@@ -237,7 +315,8 @@ window.KumoThemes = (() => {
     }
     el.addEventListener('input', (e) => {
       const key = e.target.name;
-      if (Object.hasOwn(own, key)) own[key] = key === 'radius' ? e.target.valueAsNumber : e.target.value;
+      if (Object.hasOwn(own, key))
+        own[key] = e.target.type === 'range' ? e.target.valueAsNumber : e.target.value;
       preview();
     });
     get('#theme-file').onchange = async (e) => {

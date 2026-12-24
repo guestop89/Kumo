@@ -1,7 +1,6 @@
 'use strict';
 // Aucune préférence privée ne transite dans une fiche publique.
 const KumoCommunity = (() => {
-  const awards = typeof module === 'undefined' ? KumoBadges : require('./badges.js');
   const languages = Object.freeze({
     fr: 'Français',
     en: 'Anglais',
@@ -54,7 +53,7 @@ const KumoCommunity = (() => {
     return Number.isSafeInteger(id) && id >= 0 && !!s.people[id] && !s.banned?.[id];
   }
   function admin(s, id) {
-    return active(s, id) && id === 0 && s.founderVerified === true;
+    return active(s, id) && id === (s.founderId ?? 0) && s.founderVerified === true;
   }
   // Les politiques sont communes à cet hôte, indépendantes des rôles de chaque serveur.
   const rules = Object.freeze({
@@ -100,7 +99,22 @@ const KumoCommunity = (() => {
       // Même sous restriction, le membre garde la possibilité de masquer sa présence.
       const user = s.people[who];
       if (
-        ['name', 'avatar', 'photo', 'banner', 'bio', 'langue', 'activity', 'tint'].some(
+        [
+          'name',
+          'avatar',
+          'photo',
+          'banner',
+          'bio',
+          'langue',
+          'activity',
+          'tint',
+          'accent',
+          'pronouns',
+          'bannerX',
+          'bannerY',
+          'bannerZoom',
+          'shape',
+        ].some(
           (key) =>
             (Object.hasOwn(op, key) || key === 'activity') &&
             (op[key] ?? '') !== (user[key] ?? (key === 'tint' ? user.color : '')),
@@ -148,7 +162,6 @@ const KumoCommunity = (() => {
     }
   }
   function recordPost(s, who, op) {
-    awards.record(s.people[who], op);
     if (!['post', 'poll'].includes(op.type) || op.channel.startsWith('dm-') || admin(s, who)) return;
     if (s.policy?.slow) (s.lastPost ||= {})[who] = Date.now();
     const local = s.servers.find((room) => room.slow && room.channels.some((c) => c.id === op.channel));
@@ -185,6 +198,8 @@ const KumoCommunity = (() => {
   }
   function profile(op, user) {
     const details = {};
+    if (['fr', 'en', 'es', 'ru', 'zh', 'ja'].includes(op.locale)) details.locale = op.locale;
+    if (op.welcomed === true) details.welcomed = true;
     if (Object.hasOwn(op, 'langue')) {
       details.langue = language(op.langue);
       if (details.langue !== user?.langue) details.langueAt = Date.now();
@@ -195,17 +210,37 @@ const KumoCommunity = (() => {
         .slice(0, 320);
     if (Object.hasOwn(op, 'photo')) details.photo = media(op.photo);
     if (Object.hasOwn(op, 'banner')) details.banner = media(op.banner, true);
-    if (Object.hasOwn(op, 'tint')) {
-      ensure(typeof op.tint === 'string' && /^#[0-9a-f]{6}$/i.test(op.tint));
-      details.tint = op.tint;
+    if (Object.hasOwn(op, 'pronouns')) {
+      ensure(typeof op.pronouns === 'string' && op.pronouns.length <= 32, 'Pronoms trop longs.');
+      details.pronouns = op.pronouns.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '').trim();
     }
+    for (const key of ['tint', 'accent'])
+      if (Object.hasOwn(op, key)) {
+        ensure(typeof op[key] === 'string' && /^#[0-9a-f]{6}$/i.test(op[key]));
+        details[key] = op[key];
+      }
+    if (Object.hasOwn(op, 'shape')) {
+      ensure(['round', 'soft', 'square'].includes(op.shape));
+      details.shape = op.shape;
+    }
+    for (const key of ['bannerX', 'bannerY', 'bannerZoom'])
+      if (Object.hasOwn(op, key)) {
+        const zoom = key === 'bannerZoom';
+        ensure(Number.isInteger(op[key]) && op[key] >= (zoom ? 100 : 0) && op[key] <= (zoom ? 250 : 100));
+        details[key] = op[key];
+      }
     return details;
   }
   function visible(s, who, p, online, limited = false) {
     const own = p.id === who,
       privatePrefs = prefs(s, p.id);
     const hidden = limited || (!own && (blocked(s, who, p.id) || privatePrefs.showOnline === false));
-    const status = hidden || (online && !online.has(p.id)) ? 'offline' : p.status;
+    const status =
+      hidden || (online && !online.has(p.id))
+        ? 'offline'
+        : p.status === 'work' && !admin(s, p.id)
+          ? 'online'
+          : p.status;
     return {
       id: p.id,
       name: p.name,
@@ -223,23 +258,32 @@ const KumoCommunity = (() => {
       photo: p.photo || '',
       banner: limited ? '' : p.banner || '',
       tint: p.tint || p.color,
+      accent: p.accent || p.color,
+      shape: p.shape || 'round',
+      bannerX: p.bannerX ?? 50,
+      bannerY: p.bannerY ?? 50,
+      bannerZoom: p.bannerZoom ?? 100,
+      pronouns: limited ? '' : p.pronouns || '',
+      hearts: Number.isInteger(p.hearts) ? Math.min(3, Math.max(0, p.hearts)) : 0,
       bio: limited ? '' : p.bio || '',
       langue: p.langue || 'fr',
       createdAt: p.createdAt || null,
       trackedAt: p.trackedAt || null,
       admin: admin(s, p.id),
-      badges: p.badges || [],
+      betaTester: !!p.betaTester,
+      ogAt: p.ogAt || null,
       langueAt: p.langueAt || null,
       adminAt: p.adminAt || null,
-      earned: limited ? {} : { ...p.earned },
-      ...(own ? { posts: p.posts || 0 } : {}),
     };
   }
   function directory(s, who) {
     const meta = {
       activityAllowed: permitted(s, who, 'activity'),
       settings: settings(s, who),
-      badgeCatalog: s.badges || [],
+      locale: s.people[who].locale || '',
+      welcomed: s.people[who].welcomed === true,
+      ogStart: s.ogStart || null,
+      badgeClock: Date.now(),
       rules: policy(s),
     };
     if (admin(s, who)) {
@@ -251,17 +295,20 @@ const KumoCommunity = (() => {
       );
       meta.moderation = {
         policy: policy(s),
-        members: s.people.map((p) => ({
-          id: p.id,
-          name: p.name,
-          admin: admin(s, p.id),
-          langue: p.langue || 'fr',
-          badges: p.badges || [],
-          banned: !!s.banned?.[p.id],
-          denied: [...(s.denied?.[p.id] || [])],
-          until: s.timeouts?.[p.id] > now ? s.timeouts[p.id] : null,
-          createdAt: p.createdAt || null,
-        })),
+        members: s.people
+          .filter((p) => p.name)
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            admin: admin(s, p.id),
+            langue: p.langue || 'fr',
+            betaTester: !!p.betaTester,
+            ogAt: p.ogAt || null,
+            banned: !!s.banned?.[p.id],
+            denied: [...(s.denied?.[p.id] || [])],
+            until: s.timeouts?.[p.id] > now ? s.timeouts[p.id] : null,
+            createdAt: p.createdAt || null,
+          })),
         spaces: s.servers.map((space) => ({
           id: space.id,
           name: space.name,
@@ -347,8 +394,6 @@ const KumoCommunity = (() => {
       return;
     }
     ensure(op.type === 'moderate' && admin(s, who), 'Accès réservé à l’administration.');
-    const badges = (s.badges ||= []);
-    const badge = badges.find((b) => b.id === op.badge);
     let description = '';
     if (op.action === 'policy') {
       const key = op.key;
@@ -369,7 +414,6 @@ const KumoCommunity = (() => {
       if (op.action === 'space-identity' || op.action === 'space-transfer') {
         ensure(space.kind !== 'group', 'Cette action est réservée aux serveurs.');
         ensure(space.owner === op.owner, 'Le propriétaire a changé. Actualise les données.');
-        ensure(who === 0 || who === space.owner || !admin(s, space.owner), 'Ce propriétaire est protégé.');
         if (op.action === 'space-identity') {
           const name = typeof op.name === 'string' ? op.name.normalize('NFKC').trim() : '';
           ensure(name && name.length <= 32 && !/[\u0000-\u001f]/u.test(name), 'Nom de serveur invalide.');
@@ -405,56 +449,11 @@ const KumoCommunity = (() => {
         s.spaceInvites = s.spaceInvites.filter((i) => i.server !== space.id);
         description = 'Révocation des invitations · ' + space.name;
       }
-    } else if (op.action === 'badge-create' || op.action === 'badge-edit') {
-      const name = typeof op.name === 'string' ? op.name.trim() : '';
-      ensure(
-        /^[\p{L}\p{N} _.-]{1,20}$/u.test(name) &&
-          !/^(?:admin|fondateur|ancienneté|langue)$/iu.test(name.normalize('NFKC')) &&
-          !awards.milestones.some(([, n]) => n.toLowerCase() === name.normalize('NFKC').toLowerCase()) &&
-          !badges.some(
-            (b) =>
-              (op.action === 'badge-create' || b !== badge) && b.name.toLowerCase() === name.toLowerCase(),
-          ),
-        'Choisis un nom de badge unique.',
-      );
-      ensure(/^#[a-f0-9]{6}$/i.test(op.color) && typeof op.color === 'string');
-      const summary = op.description ?? badge?.description ?? '';
-      ensure(typeof summary === 'string' && summary.length <= 160, 'Description trop longue.');
-      const fields = { name, color: op.color, description: summary.trim() };
-      if (op.action === 'badge-create') {
-        ensure(badges.length < 24, 'Maximum de 24 badges personnalisés.');
-        badges.push({ id: crypto.randomUUID(), ...fields });
-        description = 'Création du badge ' + name;
-      } else {
-        ensure(badge);
-        Object.assign(badge, fields);
-        description = 'Modification du badge ' + name;
-      }
-    } else if (op.action === 'badge-delete') {
-      ensure(badge);
-      s.badges = badges.filter((b) => b !== badge);
-      for (const p of s.people) {
-        if (p.badges) p.badges = p.badges.filter((b) => b !== op.badge);
-        if (p.earned) delete p.earned[op.badge];
-      }
-      description = 'Suppression du badge ' + badge.name;
     } else {
       ensure(Number.isSafeInteger(id) && s.people[id]);
       const target = s.people[id];
-      ensure(who === 0 || who === id || (id !== 0 && !target.admin), 'Ce compte est protégé.');
-      if (op.action === 'assign') {
-        ensure(badge && typeof op.value === 'boolean');
-        const set = new Set(target.badges || []);
-        if (op.value) {
-          if (!set.has(badge.id)) (target.earned ||= {})[badge.id] = Date.now();
-          set.add(badge.id);
-        } else {
-          set.delete(badge.id);
-          if (target.earned) delete target.earned[badge.id];
-        }
-        target.badges = [...set];
-        description = (op.value ? 'Ajout' : 'Retrait') + ' du badge ' + badge.name;
-      } else if (op.action === 'language') {
+      ensure(target.name && (who === id || !admin(s, id)), 'Ce compte est protégé.');
+      if (op.action === 'language') {
         const code = language(op.langue);
         if (target.langue !== code) target.langueAt = Date.now();
         target.langue = code;
@@ -462,7 +461,7 @@ const KumoCommunity = (() => {
       } else if (op.action === 'role') {
         throw Error('Le rôle ADMIN est réservé au fondateur.');
       } else {
-        ensure(id !== 0 && id !== who && (!target.admin || who === 0), 'Ce compte est protégé.');
+        ensure(id !== who && !admin(s, id), 'Ce compte est protégé.');
         if (op.action === 'permission') {
           ensure(active(s, id) && !admin(s, id), 'Ce compte est protégé.');
           ensure(typeof op.key === 'string' && Object.hasOwn(rules, op.key) && op.key !== 'registrations');
@@ -496,12 +495,18 @@ const KumoCommunity = (() => {
           ensure(active(s, id));
           description = 'Déconnexion de toutes les sessions';
         } else if (op.action === 'clear-field') {
-          const fields = { bio: 'Bio', photo: 'Photo', banner: 'Bannière', activity: 'Activité' };
+          const fields = {
+            pronouns: 'Pronoms',
+            bio: 'Bio',
+            photo: 'Photo',
+            banner: 'Bannière',
+            activity: 'Activité',
+          };
           ensure(typeof op.key === 'string' && Object.hasOwn(fields, op.key));
           target[op.key] = '';
           description = 'Retrait du profil · ' + fields[op.key];
         } else if (op.action === 'clear-profile') {
-          Object.assign(target, { bio: '', photo: '', banner: '', activity: '' });
+          Object.assign(target, { pronouns: '', bio: '', photo: '', banner: '', activity: '' });
           description = 'Retrait des éléments du profil';
         } else if (op.action === 'remove') {
           const space = s.servers.find((x) => x.id === op.server);
@@ -520,7 +525,6 @@ const KumoCommunity = (() => {
         by: who,
         target: [
           'role',
-          'assign',
           'language',
           'timeout',
           'kick',
@@ -604,8 +608,7 @@ const KumoCommunity = (() => {
       );
       op.minutes = Number(value);
     } else ensure(!value, bad);
-    if (action !== 'members')
-      ensure(member.id !== 0 && member.id !== who && (!member.admin || who === 0), 'Ce compte est protégé.');
+    if (action !== 'members') ensure(member.id !== who && !member.admin, 'Ce compte est protégé.');
     const detail = op.key ? ' · ' + rules[op.key] : op.langue ? ' · ' + languages[op.langue] : '';
     return { ...op, summary: member.name + ' · K-' + String(member.id).padStart(6, '0') + detail };
   }

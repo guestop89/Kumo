@@ -1,0 +1,235 @@
+#gate.alpha-closed:not(.alpha-access) .access > :not(#alpha-pause),
+#gate.alpha-access #alpha-pause,
+#gate.alpha-closed [data-switch-mode],
+.alpha-dialog .modal-head {
+  display: none !important;
+}
+#alpha-pause h2 {
+  color: #f3f6ff;
+  font-size: clamp(1.38rem, 2.1vw, 1.9rem);
+  line-height: 1.37;
+  margin: 18px 0 30px;
+  letter-spacing: -0.03em;
+}
+#alpha-pause u {
+  text-underline-offset: 0.18em;
+  text-decoration-color: #8d9fff;
+  text-decoration-thickness: 2px;
+}
+#alpha-pause a {
+  text-decoration: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.alpha-light {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: #c5d0ef;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.alpha-light:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffcf93;
+  box-shadow: 0 0 0 5px #fbc7861f;
+}
+#alpha-private,
+#private-back {
+  display: block;
+  color: #cad7f6;
+  margin: 22px auto 0;
+}
+#gate.alpha-access #owner-choice summary {
+  list-style: none;
+  pointer-events: none;
+}
+#owner-choice .entry {
+  margin-top: 8px;
+  padding: 0 12px;
+}
+.alpha-locale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: normal;
+  color: var(--text);
+  font-weight: 550;
+}
+.alpha-locale select {
+  cursor: pointer;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, #182442);
+  color: inherit;
+}
+#gate .brand {
+  flex-wrap: wrap;
+}
+.brand .alpha-locale {
+  margin: 0 0 0 auto;
+  color: white;
+}
+.brand .alpha-locale select {
+  background: #0d2044ce;
+  color: #fff;
+  border-color: #aec6fb57;
+}
+.alpha-sheet,
+.alpha-support {
+  text-align: center;
+}
+.alpha-sheet {
+  padding: 10px 8px;
+  animation: alpha-in 0.4s ease both;
+}
+.alpha-sheet h2 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  letter-spacing: -0.04em;
+  margin: 22px 0;
+}
+.alpha-sheet p,
+.alpha-support p {
+  line-height: 1.6;
+  color: var(--soft);
+  margin: 14px auto;
+}
+.alpha-sheet a,
+.alpha-support a {
+  color: var(--accent);
+}
+.alpha-progress,
+.alpha-support > div {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 17px 0;
+}
+.alpha-progress i {
+  width: 26px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 5px;
+}
+.alpha-progress i.done {
+  background: var(--accent);
+}
+.alpha-wink {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  margin: auto;
+  animation: alpha-pop 0.74s both;
+}
+.alpha-wink img {
+  width: 100%;
+  height: 100%;
+}
+.alpha-wink i {
+  position: absolute;
+  top: 40%;
+  left: 53%;
+  width: 16%;
+  height: 19%;
+  background: #f7faff;
+  opacity: 0;
+  animation: alpha-blink 2.8s 0.45s infinite;
+}
+.alpha-wink i:before {
+  content: '';
+  display: block;
+  width: 85%;
+  height: 26%;
+  border-radius: 50px;
+  background: #364fbd;
+  margin: 38% auto;
+  transform: rotate(15deg);
+}
+.alpha-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.alpha-picks button,
+.alpha-pronouns input,
+.alpha-support span {
+  background: var(--hover);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 15px;
+}
+.alpha-picks button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.alpha-pronouns input {
+  width: 100%;
+  margin: 12px 0;
+}
+.alpha-support span {
+  flex: 1;
+}
+.alpha-support > b,
+.alpha-support strong {
+  color: #f483b1;
+  display: block;
+  margin: 6px auto;
+}
+.alpha-support > b {
+  font-size: 2rem;
+}
+@keyframes alpha-pop {
+  0% {
+    transform: translateY(12px) scale(0.8) rotate(-8deg);
+  }
+  60% {
+    transform: translateY(-4px) rotate(5deg);
+  }
+}
+@keyframes alpha-blink {
+  4%,
+  16% {
+    opacity: 1;
+  }
+  0%,
+  20%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes alpha-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@media (max-width: 600px) {
+  .brand .alpha-locale span {
+    display: none;
+  }
+  .brand .alpha-locale select {
+    padding: 6px;
+  }
+  .brand {
+    gap: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alpha-sheet,
+  .alpha-wink,
+  .alpha-wink i {
+    animation: none;
+  }
+}

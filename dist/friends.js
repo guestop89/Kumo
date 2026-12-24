@@ -123,7 +123,7 @@ const KumoFriends = (() => {
         s.id,
         s.name,
         s.channels[0].id,
-        `<span class="kg-symbol">${icon(s.emblem || 'UsersRound', 18)}</span>`,
+        `<span class="kg-symbol">${KumoGroups.symbol(s)}</span>`,
         s.members.length + (s.members.length > 1 ? ' membres' : ' membre'),
       );
     }

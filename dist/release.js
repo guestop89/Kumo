@@ -81,7 +81,7 @@ const KumoRelease = (() => {
       $('#gate').inert = false;
       if (next) {
         enter(next);
-        if (KumoStore.online) openInvite();
+        KumoAlpha.start(next);
       }
     }
     setInterval(poll, 60000);

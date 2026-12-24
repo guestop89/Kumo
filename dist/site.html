@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070f25" />
+    <meta
+      name="description"
+      content="Kumo, une messagerie entre amis avec salons, appels et espaces personnalisés, sur Windows et Linux."
+    />
+    <title>Kumo · Entre amis</title>
+    <link rel="icon" href="/assets/kumo.svg" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/assets/kumo.svg" alt="" width="44" height="44" />Kumo</a>
+      <nav>
+        <a href="#ambiances">Thèmes</a><a href="https://github.com/guestop89/Kumo">GitHub ↗</a
+        ><a class="enter" href="/app">Ouvrir Kumo</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="copy">
+          <p class="status"><i></i> VERSION 0.7 · ALPHA</p>
+          <h1>Ton coin<br />de ciel.</h1>
+          <p>Un espace à toi pour discuter, te retrouver en vocal et partager tes jeux avec tes amis.</p>
+          <div class="downloads">
+            <a href="https://github.com/guestop89/Kumo/releases/download/v0.7.0/Kumo-0.7.0-Setup.exe"
+              >Windows <span>.exe ↓</span></a
+            >
+            <a href="https://github.com/guestop89/Kumo/releases/download/v0.7.0/Kumo-0.7.0-Linux-x64.run"
+              >Linux <span>.run ↓</span></a
+            >
+          </div>
+          <small>x64 · <a href="#installer">Comment installer Kumo ?</a></small>
+        </div>
+      </section>
+      <aside>
+        <strong>Accès en maintenance</strong
+        ><u>On travaille dessus, appli non disponible pour le moment :)</u>
+      </aside>
+      <section class="moods" id="ambiances">
+        <p class="label">PERSONNALISATION</p>
+        <h2>Choisis ton ambiance.</h2>
+        <p>Sept thèmes, des couleurs aux polices. Utilise aussi tes propres images avec le thème Perso.</p>
+        <div class="tiles">
+          <article>
+            <img
+              src="/assets/themes/dark-matter-wall.webp"
+              loading="lazy"
+              alt="Disque lumineux autour d’un trou noir"
+            /><b>Dark Matter</b>
+          </article>
+          <article>
+            <img src="/assets/themes/neko-wall.webp" loading="lazy" alt="Chat noir devant des cerisiers" /><b
+              >Neko</b
+            >
+          </article>
+          <article>
+            <img src="/assets/themes/liquid-wall.webp" loading="lazy" alt="Lagon de Bora-Bora" /><b
+              >Liquid Frutiger</b
+            >
+          </article>
+          <article>
+            <img src="/assets/themes/light-wall.webp" loading="lazy" alt="Montagne dans la brume" /><b
+              >Light</b
+            >
+          </article>
+        </div>
+      </section>
+      <section id="installer">
+        <p class="label">PRISE EN MAIN</p>
+        <h2>Avant de te lancer.</h2>
+        <details open>
+          <summary>Pourquoi l’accès est-il fermé ?</summary>
+          <p>
+            Nous préparons l’alpha. Tu peux installer Kumo dès maintenant. Les inscriptions et les
+            conversations publiques seront accessibles à la réouverture.
+          </p>
+        </details>
+        <details>
+          <summary>Installer sur Windows ou Linux</summary>
+          <p>
+            Sur Windows x64, lance le fichier .exe et suis les étapes. Il n’est pas signé par un certificat
+            Windows. Sur Linux x64, rends le fichier .run exécutable dans ses propriétés puis lance-le. Kumo
+            ajoute un raccourci à ton menu. Vérifie les
+            <a href="https://github.com/guestop89/Kumo/releases/tag/v0.7.0">empreintes SHA-256</a> avant
+            l’installation.
+          </p>
+        </details>
+        <details>
+          <summary>Comment fonctionnent les messages privés ?</summary>
+          <p>
+            Tu peux choisir le chiffrement avec une phrase secrète. Les échanges en clair nécessitent l’accord
+            des deux personnes et restent lisibles sur le serveur. Les salons et groupes ne sont pas chiffrés
+            de bout en bout.
+            <a href="https://github.com/guestop89/Kumo/blob/main/CHIFFREMENT.md">En savoir plus</a>
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer>
+      Kumo · 2026 <a href="https://github.com/guestop89/Kumo/blob/main/IMAGES.md">Images et crédits ↗</a>
+    </footer>
+  </body>
+</html>

@@ -88,6 +88,11 @@ const KumoAccounts = (() => {
   }
   function migrate(db) {
     let changed = false;
+    if (!db.state.alpha7) {
+      db.state.alpha7 = true;
+      for (const p of db.state.people) if (p.name) p.betaTester = true;
+      changed = true;
+    }
     for (const p of db.state.people)
       if (!p.createdAt && !p.trackedAt) {
         const first = db.state.messages.find((m) => m.author === p.id)?.time;
@@ -130,6 +135,8 @@ const KumoAccounts = (() => {
     await checkPassword(record, input.password);
     const address = available(db, input.email, id);
     if (record.verified && !verified) throw Error('Vérifie la nouvelle adresse pour remplacer l’ancienne.');
+    delete record.resetAt;
+    delete record.resetDigest;
     Object.assign(record, { email: address, verified });
     db.state.revision++;
   }
@@ -137,6 +144,8 @@ const KumoAccounts = (() => {
     const record = db.credentials[id];
     Object.assign(record, await passwordRecord(password));
     delete record.recovery;
+    delete record.resetAt;
+    delete record.resetDigest;
     db.state.revision++;
   }
   function cleanKey(value) {

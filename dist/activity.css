@@ -63,7 +63,7 @@
   --bar: var(--mint);
 }
 .ka-stream {
-  --bar: var(--secondary-accent);
+  --bar: color-mix(in srgb, var(--secondary-accent) 60%, var(--white));
 }
 #ka-page :is(.ka-metrics button, .ka-panel, .ka-chart) {
   border: 1px solid var(--line);
@@ -115,67 +115,112 @@
   margin-top: 14px;
   padding: clamp(14px, 2.4cqw, 22px);
 }
+.ka-timeline {
+  --wave-height: clamp(110px, 22cqw, 180px);
+  margin: 20px 0 8px;
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+.ka-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: var(--wave-height);
+  color: var(--bar);
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 calc(25% - 1px),
+    var(--line) calc(25% - 1px) 25%
+  );
+  pointer-events: none;
+}
 .ka-plot {
   display: flex;
-  gap: 3px;
-  margin: 18px 0 8px;
-  align-items: stretch;
+  position: relative;
 }
 #ka-page .ka-plot button {
   display: flex;
   flex-direction: column;
-  justify-content: end;
-  flex: 1;
   align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
   gap: 8px;
+  padding: 0;
   color: var(--soft);
 }
 .ka-plot i {
-  display: flex;
-  justify-content: center;
-  align-items: end;
-  width: min(78%, 50px);
-  height: clamp(85px, 16cqw, 140px);
-  border-radius: 6px;
-  background: var(--line);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--wave-height);
 }
 .ka-plot i::after {
   content: '';
-  display: block;
-  background: var(--outline);
-  width: 100%;
-  height: max(2px, var(--level));
-  border-radius: 6px;
-}
-.ka-plot .ka-filled i::after {
+  position: absolute;
+  top: var(--level);
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%);
   background: var(--bar);
-  opacity: 0.82;
+  border-radius: 50%;
+  outline: 2px solid var(--side);
 }
-.ka-plot .ka-untracked i {
-  opacity: 0.42;
+.ka-plot.ka-month i::after {
+  width: 4px;
+  height: 4px;
 }
-.ka-plot button:is(:hover, :focus-visible) i {
-  outline: 2px solid var(--bar);
-  outline-offset: 1px;
+.ka-plot .ka-untracked i::after {
+  display: none;
 }
-.ka-plot button:last-child i::after,
-.ka-plot button:is(:hover, :focus-visible) i::after {
-  opacity: 1;
+.ka-plot .ka-inspect i {
+  background: linear-gradient(
+    90deg,
+    transparent calc(50% - 0.5px),
+    var(--bar) calc(50% - 0.5px) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+}
+.ka-plot .ka-inspect i::after {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--bar) 22%, transparent);
+  width: 9px;
+  height: 9px;
 }
 #ka-page .ka-plot small {
   height: 20px;
-  font-size: 0.8rem;
+  font-size: clamp(0.65rem, 1.9cqw, 0.8rem);
 }
-#ka-page .ka-plot button:last-child small {
+#ka-page .ka-plot .ka-inspect small {
   color: var(--bar);
   font-weight: 750;
 }
-.ka-month {
-  padding-inline: 5px;
+.ka-trends {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+  text-align: center;
 }
-.ka-month i {
-  width: 100%;
-  max-width: 16px;
+.ka-trends strong {
+  display: block;
+  color: var(--white);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(0.85rem, 2.5cqw, 1.04rem);
+}
+.ka-trends div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.ka-trends div:nth-child(2) strong {
+  color: var(--bar);
+}
+.ka-chart {
+  background-image: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--bar) 8%, transparent),
+    transparent 58%
+  ) !important;
 }
 #ka-day {
   font-variant-numeric: tabular-nums;
@@ -237,17 +282,18 @@
   cursor: default;
 }
 #ka-page .ka-toggle input[type='checkbox'] {
+  min-height: 0;
   appearance: none;
   display: block;
   position: relative;
   flex: none;
-  width: 38px;
+  width: 44px;
   min-width: 0;
-  height: 22px;
+  height: 24px;
   border-radius: 22px;
   border: 1px solid var(--outline);
   background: var(--raised);
-  padding: 2px;
+  padding: 3px;
   cursor: inherit;
 }
 #ka-page .ka-toggle input:checked {
@@ -261,9 +307,10 @@
   height: 16px;
   border-radius: 50%;
   background: var(--soft);
+  transform: translateX(20px);
 }
 .ka-toggle input:checked::after {
-  transform: translateX(16px);
+  transform: translateX(0);
   background: var(--theme-ink);
 }
 #ka-page .link {
@@ -331,9 +378,7 @@
   #ka-page .ka-range button {
     padding: 5px 8px;
   }
-  .ka-plot {
-    gap: 2px;
-  }
+
   .ka-toggle svg {
     display: none;
   }
@@ -346,10 +391,10 @@
   }
 }
 .ka-game {
-  --bar: color-mix(in srgb, #ff9753 74%, var(--white));
+  --bar: color-mix(in srgb, var(--glow) 80%, var(--white));
 }
 .ka-music {
-  --bar: color-mix(in srgb, #e672c9 72%, var(--white));
+  --bar: color-mix(in srgb, var(--error) 66%, var(--accent));
 }
 .ka-metrics {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -513,8 +558,14 @@
   }
   :root:not([data-theme='save']) body:not(.opt-reducedMotion) .ka-plot i::after {
     transition:
-      height 0.32s ease,
-      background 0.22s;
+      top 0.25s ease,
+      box-shadow 0.16s ease;
+  }
+  :root:not([data-theme='save']) body:not(.opt-reducedMotion) .ka-toggle input::after {
+    transition: transform 0.23s cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  :root:not([data-theme='save']) body:not(.opt-reducedMotion) .ka-wave path {
+    transition: d 0.25s ease;
   }
   :root:not([data-theme='save'])
     body:not(.opt-reducedMotion)
@@ -561,4 +612,34 @@
 }
 .ka-saved button {
   flex: none;
+}
+
+#ka-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 16px;
+  min-height: 20px;
+  color: var(--soft);
+  font-size: 0.8rem;
+}
+#ka-breakdown span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#ka-breakdown svg {
+  color: var(--bar);
+}
+#ka-breakdown:empty {
+  display: none;
+}
+#ka-page .ka-toggle input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+#ka-page .ka-metrics button {
+  min-width: 0;
 }

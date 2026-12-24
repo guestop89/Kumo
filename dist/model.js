@@ -6,8 +6,7 @@ const KumoModel = (() => {
   const spaces = typeof module === 'undefined' ? KumoSpacesModel : require('./spaces-model.js');
   const sounds = typeof module === 'undefined' ? KumoSoundModel : require('./soundboard-model.js');
   const groups = spaces.categoryNames;
-  const emblems = ['UsersRound', 'Gamepad2', 'Music', 'BookOpen', 'Palette', 'MoonStar', 'Cloud', 'Sparkles'];
-  const status = { online: 'En ligne', away: 'Absent', busy: 'Ne pas déranger', offline: 'Hors ligne' };
+  const status = { online: 'Visible', offline: 'Hors ligne', busy: 'Ne pas déranger', away: 'Absent(e)', work: 'Travail' };
   const dm = (a, b) => 'dm-' + [a, b].sort().join('-');
   const palette = ['#85b9ff', '#ba9dfd', '#69dece', '#ffa9c8', '#f8c677', '#a9dc87', '#a0aaff', '#ff9c91'];
   const normalize = (value) =>
@@ -69,7 +68,7 @@ const KumoModel = (() => {
       status: 'online',
       activity: '',
     });
-    state.servers.push({ ...personal('home-' + id, id, 'Chez ' + name), logo: 'orbit' });
+    state.servers.push(personal('home-' + id, id, 'Chez ' + name));
     state.revision++;
     return id;
   }
@@ -250,6 +249,16 @@ const KumoModel = (() => {
     const server = state.servers.find((s) => s.id === op.server);
     const name = op.type === 'profile' ? normalize(op.name) : clean(op.name, 32);
     const accessible = (id) => mayRead(state, who, id);
+    const direct = (channel) =>
+      state.relationships.find(
+        (r) => r.accepted && (r.from === who || r.to === who) && dm(r.from, r.to) === channel,
+      );
+    // Tout accord en clair est lié à une demande unique. Un ancien brouillon,
+    // une autre amitié ou une réponse tardive ne peuvent pas le réactiver.
+    const clearAllowed = (channel) => {
+      const rel = direct(channel);
+      return rel?.privacy === 'plain' && !!rel.plainId && rel.plainId === op.plainId;
+    };
     const owns = server && server.owner === who && server.members.includes(who);
     const roomId = ['post', 'poll'].includes(op.type) ? op.channel : message?.channel;
     const roomServer = state.servers.find((s) => s.channels.some((c) => c.id === roomId));
@@ -366,19 +375,53 @@ const KumoModel = (() => {
         requireThat(rel, 'Cette demande n’existe plus.');
         if (op.type === 'unfriend') requireThat(rel.accepted);
         else requireThat(!rel.accepted && (op.type === 'cancel-request' ? rel.from === who : rel.to === who));
-        if (op.type === 'accept') rel.accepted = true;
-        else community.separate(state, who, op.member);
+        if (op.type === 'accept') {
+          rel.accepted = true;
+          rel.privacy = state.messages.some((m) => m.channel === dm(rel.from, rel.to) && m.box)
+            ? 'encrypted'
+            : 'ask';
+        } else community.separate(state, who, op.member);
+        break;
+      }
+      case 'dm-choice': {
+        const rel = direct(op.channel);
+        requireThat(rel && accessible(op.channel), 'Conversation introuvable.');
+        requireThat(
+          (rel.requestId || null) === (op.requestId || null),
+          'Le choix a changé. Rouvre la conversation.',
+        );
+        if (op.choice === 'encrypted') {
+          rel.privacy = 'encrypted';
+          delete rel.plainId;
+        } else if (op.choice === 'request') {
+          requireThat(!rel.requestId && rel.privacy !== 'plain');
+          rel.requestId = crypto.randomUUID();
+          rel.requestedBy = who;
+          break;
+        } else if (op.choice === 'agree') {
+          requireThat(rel.requestId && rel.requestedBy !== who, 'Ton ami doit aussi donner son accord.');
+          rel.privacy = 'plain';
+          rel.plainId = rel.requestId;
+        } else requireThat(op.choice === 'cancel' && rel.requestId);
+        delete rel.requestId;
+        delete rel.requestedBy;
         break;
       }
       case 'post': {
         requireThat(accessible(op.channel), 'Salon introuvable.');
-        if (op.channel.startsWith('dm-')) {
+        if (op.channel.startsWith('dm-') && !clearAllowed(op.channel)) {
+          requireThat(
+            direct(op.channel)?.privacy !== 'plain',
+            'Le mode a changé. Vérifie le chiffrement avant d’envoyer.',
+          );
           const box = boxes.checkBox(state, who, op.channel, op.box);
           requireThat(!op.text && !op.image && !op.poll, 'Contenu non chiffré refusé.');
           requireThat(
             !op.reply || state.messages.some((m) => m.id === op.reply && m.channel === op.channel),
             'Réponse introuvable.',
           );
+          const rel = direct(op.channel);
+          rel.privacy = 'encrypted';
           state.messages.push({
             id: box.id,
             time: Date.now(),
@@ -392,6 +435,7 @@ const KumoModel = (() => {
           });
           break;
         }
+        requireThat(!op.box && !op.poll);
         permitted(op.image ? 'attach' : 'write');
         const text = clean(op.text, 2000);
         requireThat(text || op.image, 'Ton message est vide.');
@@ -419,13 +463,13 @@ const KumoModel = (() => {
       case 'edit':
         permitted('write');
         requireThat(!message.poll, 'Un sondage publié ne peut plus être modifié.');
-        if (message.channel.startsWith('dm-')) {
+        if (message.channel.startsWith('dm-') && (message.box || !clearAllowed(message.channel))) {
           requireThat(message.author === who && !op.text && !op.image && !op.poll);
           const box = boxes.checkBox(state, who, message.channel, op.box, message.box, message.id);
           Object.assign(message, { text: '', image: null, box, edited: true });
           break;
         }
-        requireThat(message.author === who && (message.image || clean(op.text, 2000)));
+        requireThat(!op.box && !op.poll && message.author === who && (message.image || clean(op.text, 2000)));
         message.text = clean(op.text, 2000);
         message.edited = true;
         break;
@@ -464,6 +508,7 @@ const KumoModel = (() => {
           !state.people.some((p) => p.id !== who && p.name.toLowerCase() === name.toLowerCase()),
           'Ce pseudo est déjà utilisé.',
         );
+        requireThat(typeof op.status === 'string' && (op.status !== 'work' || community.admin(state, who)), 'Le statut Travail est réservé à l’administration.');
         const details = community.profile(op, user);
         const home = state.servers.find((s) => s.id === 'home-' + who);
         if (home && !home.customName) home.name = 'Chez ' + name;
@@ -485,12 +530,11 @@ const KumoModel = (() => {
             /^[a-f0-9-]{36}$/.test(op.id) &&
             !state.servers.some((s) => s.id === op.id),
         );
-        const emblem = op.emblem ?? (group ? 'UsersRound' : '');
-        requireThat(emblem === '' || emblems.includes(emblem));
+        requireThat(!op.emblem, 'Choisis une image ou garde les initiales.');
         state.servers.push({
           id: op.id,
           name,
-          emblem,
+          photo: spaces.photo(op.photo ?? ''),
           ...(group ? { kind: 'group' } : {}),
           owner: who,
           members: [who, ...invitees(op.members ?? [])],
@@ -499,7 +543,7 @@ const KumoModel = (() => {
               id: op.id + '-main',
               name: group ? name : 'général',
               topic: '',
-              icon: group ? emblem || 'UsersRound' : 'Hash',
+              icon: group ? 'UsersRound' : 'Hash',
               group: 1,
             },
           ],
@@ -521,24 +565,29 @@ const KumoModel = (() => {
           );
         break;
       }
-      case 'space-settings':
+      case 'space-settings': {
         requireThat(owns || spaces.can(server, who, 'admin'), 'Administration requise.');
-        requireThat(
-          name && (op.emblem === '' || emblems.includes(op.emblem)),
-          'Indique un nom et une icône.',
-        );
+        requireThat(name && !op.emblem, 'Indique un nom et conserve les initiales ou une image.');
+        const changes = { name };
+        if (Object.hasOwn(op, 'photo')) {
+          requireThat(owns, 'Seul le propriétaire peut modifier l’image.');
+          changes.photo = spaces.photo(op.photo);
+        }
         if (server.kind !== 'group') {
-          const color = op.color === undefined ? server.color : spaces.color(op.color);
-          if (Object.hasOwn(op, 'photo')) server.photo = spaces.photo(op.photo);
-          if (color) server.color = color;
+          if (op.color !== undefined) changes.color = spaces.color(op.color);
+          if (op.design !== undefined) {
+            requireThat(['halo', 'ribbon', 'quiet'].includes(op.design), 'Décor indisponible.');
+            changes.design = op.design;
+          }
+          if (op.description !== undefined) changes.description = clean(op.description, 120);
         }
-        if (server.name !== name) server.customName = true;
-        server.name = name;
-        server.emblem = op.emblem;
-        if (server.kind === 'group') {
-          Object.assign(server.channels[0], { name, icon: op.emblem || 'UsersRound' });
-        }
+        if (server.name !== name) changes.customName = true;
+        Object.assign(server, changes);
+        delete server.emblem;
+        delete server.logo;
+        if (server.kind === 'group') Object.assign(server.channels[0], { name, icon: 'UsersRound' });
         break;
+      }
       case 'remove-member':
       case 'leave-space': {
         const member = op.type === 'leave-space' ? who : op.member;
@@ -698,7 +747,6 @@ const KumoModel = (() => {
     sounds,
     spaces,
     groups,
-    emblems,
     status,
     palette,
     normalize,
