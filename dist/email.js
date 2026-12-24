@@ -308,6 +308,13 @@ const emailFlow = (() => {
     );
   }
   async function settings() {
+    if (KumoStore.online)
+      return page(
+        'Connexion ChatGPT',
+        hint(
+          'Kumo utilise ton compte ChatGPT. Tu peux modifier ton pseudo dans Profil. Pour changer de compte, déconnecte-toi de Kumo.',
+        ),
+      );
     const { enabled } = await call('mail-status');
     const { email, verified, hasRecovery } = data.account;
     const owner = desktop && !!data.moderation;

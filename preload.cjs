@@ -1,6 +1,8 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('kumoDesktop', {
+  online: process.argv.includes('--kumo-online'),
+  switchMode: () => ipcRenderer.invoke('kumo:mode'),
   request: (action, input) => ipcRenderer.invoke('kumo:request', action, input),
   onEvent: (handler) => ipcRenderer.on('kumo:event', (_, event) => handler(event)),
   nowPlaying: (art) => ipcRenderer.invoke('kumo:now-playing', art === true),

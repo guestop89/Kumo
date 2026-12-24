@@ -242,9 +242,15 @@ const KumoFriends = (() => {
             <button class="secondary compact kf-stars-only" data-act="kf-stars" aria-label="Filtrer les favoris" title="Filtrer les favoris">${icon('Star', 17)}<span>Favoris</span></button>
           </div>
         </div>
-        <a class="kumo-online" href="https://kumo-entre-amis.topsiren2.chatgpt.site/" target="_blank" rel="noopener noreferrer">${icon('RadioTower',17)} Kumo Internet · Retrouver des amis à distance ↗</a>
+        ${
+          KumoStore.online
+            ? `<button type="button" class="kumo-online" data-copy-friend>${icon('Copy', 17)} Copier mon lien d’ami</button>`
+            : desktop
+              ? '<button type="button" class="kumo-online" data-switch-mode>Se connecter en ligne</button>'
+              : ''
+        }
         <div id="kf-results"></div>
-        ${desktop && !!data.moderation ? `<button class="sharing" data-act="network">${icon('RadioTower', 17)}Partage sur le réseau local</button>` : ''}
+        ${desktop && !KumoStore.online && !!data.moderation ? `<button class="sharing" data-act="network">${icon('RadioTower', 17)}Partage sur le réseau local</button>` : ''}
       </div>`;
     }
     if (previousTab !== friendTab) {

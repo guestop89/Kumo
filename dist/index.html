@@ -20,6 +20,7 @@
     <script defer src="soundboard-model.js"></script>
     <script defer src="model.js"></script>
     <script defer src="accounts.js"></script>
+    <script defer src="online.js"></script>
     <script defer src="storage.js"></script>
     <script defer src="voice.js"></script>
     <script defer src="voice-controls.js"></script>
@@ -130,7 +131,24 @@
             <p class="error" id="auth-error" role="alert"></p>
             <button type="submit" class="primary wide" id="submit-auth">Se connecter</button>
           </form>
-          <a class="kumo-online" href="https://kumo-entre-amis.topsiren2.chatgpt.site/" target="_blank" rel="noopener noreferrer">Ouvrir Kumo Internet ↗</a>
+          <section id="online-gate" hidden>
+            <form id="cloud-auth">
+              <div id="cloud-new" hidden>
+                <label for="cloud-name">Ton pseudo</label>
+                <div class="entry"><input id="cloud-name" autocomplete="nickname" minlength="2" maxlength="24" placeholder="Ton pseudo public" required disabled></div>
+                <label for="cloud-lang">Langue du profil</label>
+                <div class="entry"><select id="cloud-lang" aria-label="Langue du profil"></select></div>
+                <details><summary>Activation du fondateur</summary>
+                  <div class="entry"><input type="password" id="cloud-owner" autocomplete="off" placeholder="Code facultatif" aria-label="Code facultatif"></div>
+                </details>
+              </div>
+              <p id="cloud-error" role="alert" class="error"></p>
+              <button type="submit" class="primary wide" id="cloud-start" disabled>Connexion en cours…</button>
+              <button type="button" class="link" id="cloud-switch" hidden>Changer de compte</button>
+            </form>
+            <p class="hint">Un seul profil sur tes appareils. Ton adresse e-mail reste privée.</p>
+          </section>
+          <button type="button" class="kumo-online" data-switch-mode hidden>Utiliser le mode local</button>
           <div class="signup">
             <span id="ask">Pas encore de compte ?</span> <button id="mode">Créer un compte</button>
           </div>

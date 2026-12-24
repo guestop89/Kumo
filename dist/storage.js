@@ -2,6 +2,7 @@
 const cryptoDM = KumoDM.create();
 const KumoStore = (() => {
   const desktop = window.kumoDesktop;
+  if (desktop?.online || document.documentElement.hasAttribute('data-online')) return onlineStore(desktop);
   const shared = document.documentElement.hasAttribute('data-shared');
   const uuid = () =>
     crypto.randomUUID?.() ||

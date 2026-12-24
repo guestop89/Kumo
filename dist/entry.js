@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.6.2';
+const currentRelease = '0.6.3';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -126,6 +126,7 @@ async function logout() {
     Voice.stop();
     setTyping(false);
     await KumoStore.logout();
+    if (KumoStore.online && !desktop) return location.assign('/signout-with-chatgpt?return_to=%2F');
     for (const k of Object.keys(sessionStorage)) if (k.startsWith('kumo.')) sessionStorage.removeItem(k);
     location.reload();
   } catch {
@@ -216,3 +217,121 @@ dialog.addEventListener('click', async (e) => {
   if (release === 'retry') checkUpdate();
 });
 document.addEventListener('DOMContentLoaded', KumoRelease.start);
+
+// Les données locales ne sont jamais soumises au service distant.
+const modeButton = $('#gate [data-switch-mode]');
+modeButton.hidden = !desktop;
+if (KumoStore.online) {
+  auth.hidden = true;
+  $('#gate .signup').hidden = true;
+  $('#online-gate').hidden = false;
+  $('#location').innerHTML = icon('RadioTower', 16) + 'En ligne';
+  $('#subtitle').textContent = 'Retrouve tes amis et tes salons sur tous tes appareils.';
+  $('#cloud-lang').innerHTML = KumoSettings.languages();
+  $('#cloud-lang').value = 'fr';
+  const invitedName = new URLSearchParams(location.search).get('ami');
+  if (invitedName && /^[\p{L}\p{N}_.-]{2,24}$/u.test(invitedName))
+    sessionStorage.setItem('cloud.friend', invitedName);
+} else if (desktop) {
+  modeButton.textContent = 'Se connecter en ligne';
+  $('#welcome').textContent = 'Mode local';
+  $('#subtitle').textContent = 'Utilise un compte enregistré sur ce PC.';
+}
+document.addEventListener('click', async (e) => {
+  if (desktop && e.target.closest('[data-switch-mode]')) return desktop.switchMode();
+  if (!KumoStore.online || !e.target.closest('[data-copy-friend]')) return;
+  const url = 'https://kumo-entre-amis.topsiren2.chatgpt.site/?ami=' + encodeURIComponent(me().name);
+  try {
+    await navigator.clipboard.writeText(url);
+    notify('Lien copié · partage-le avec tes amis');
+  } catch {
+    modal('Mon lien d’ami', '<input class="wide" readonly value="' + esc(url) + '">');
+    dialog.querySelector('input').select();
+  }
+});
+function openInvite() {
+  const name = sessionStorage.getItem('cloud.friend');
+  if (!name) return;
+  sessionStorage.removeItem('cloud.friend');
+  if (!desktop) history.replaceState(null, '', '/');
+  if (me().name !== name) addFriend(name);
+}
+async function connectKumo() {
+  const start = $('#cloud-start'),
+    error = $('#cloud-error'),
+    change = $('#cloud-switch'),
+    name = $('#cloud-name'),
+    fields = $('#cloud-new');
+  let action = 'identity';
+  const run = async () => {
+    start.disabled = change.disabled = true;
+    error.textContent = '';
+    start.textContent = 'Connexion en cours…';
+    try {
+      if (action === 'sign-in') {
+        if (!desktop) return location.assign('/signin-with-chatgpt?return_to=%2F');
+        await KumoStore.account('sign-in');
+        action = 'identity';
+      }
+      if (action === 'identity') {
+        const identity = await KumoStore.account('identity');
+        action = !identity.signed ? 'sign-in' : identity.known ? 'login' : 'register';
+        fields.hidden = name.disabled = action !== 'register';
+        change.hidden = !identity.signed;
+        if (action === 'register') {
+          $('#welcome').textContent = 'Créer mon profil';
+          $('#subtitle').textContent = 'Choisis le pseudo que tes amis utiliseront pour te retrouver.';
+          name.focus();
+        }
+        if (action !== 'login') return;
+        if (sessionStorage.getItem('cloud.expired')) {
+          sessionStorage.removeItem('cloud.expired');
+          error.textContent = 'Ta session a pris fin. Reconnecte-toi pour continuer.';
+          return;
+        }
+      }
+      const state = await KumoStore.login(
+        action,
+        action === 'login'
+          ? {}
+          : {
+              name: name.value.trim(),
+              langue: $('#cloud-lang').value,
+              activation: $('#cloud-owner').value.trim(),
+            },
+      );
+      $('#cloud-auth').reset();
+      enter(state);
+      openInvite();
+    } catch (e) {
+      if (action === 'login') action = 'identity';
+      error.textContent =
+        e.message === 'Failed to fetch'
+          ? 'Serveur inaccessible. Vérifie ton réseau puis réessaie.'
+          : e.message;
+    } finally {
+      start.disabled = change.disabled = false;
+      start.textContent =
+        action === 'register'
+          ? 'Créer mon profil'
+          : action === 'sign-in'
+            ? 'Continuer avec ChatGPT'
+            : action === 'login'
+              ? 'Se reconnecter'
+              : 'Réessayer';
+    }
+  };
+  $('#cloud-auth').onsubmit = (e) => {
+    e.preventDefault();
+    if (!start.disabled) run();
+  };
+  change.onclick = async () => {
+    if (!desktop) return location.assign('/signout-with-chatgpt?return_to=%2F');
+    try {
+      await KumoStore.logout();
+    } finally {
+      location.reload();
+    }
+  };
+  await run();
+}

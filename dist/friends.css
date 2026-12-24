@@ -644,19 +644,82 @@ body.opt-largeText .kf-row .username {
 }
 
 .kumo-online {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  margin:12px auto;
-  padding:10px 14px;
-  color:var(--accent);
-  font-weight:690;
-  font-size:.94rem;
-  text-decoration:none;
-  text-align:center;
-  border-radius:12px;
-  background:color-mix(in srgb,var(--accent) 10%,transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto;
+  padding: 10px 14px;
+  color: var(--accent);
+  font-weight: 690;
+  font-size: 0.94rem;
+  text-decoration: none;
+  text-align: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
-.kumo-online:hover { background:color-mix(in srgb,var(--accent) 18%,transparent) }
-#gate .kumo-online + .signup { margin-top:12px }
+.kumo-online:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+#gate .kumo-online + .signup {
+  margin-top: 12px;
+}
+
+#gate [hidden] {
+  display: none !important;
+}
+#online-gate .hint {
+  margin: 16px auto 6px;
+  max-width: 35ch;
+  text-align: center;
+  line-height: 1.55;
+  color: var(--soft);
+}
+#online-gate details {
+  margin: 16px 0;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+#online-gate summary {
+  cursor: pointer;
+}
+#cloud-switch {
+  display: block;
+  margin: 14px auto 0;
+}
+#gate .kumo-online {
+  background: none;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+#gate .kumo-online:hover {
+  background: var(--hover);
+  color: var(--white);
+}
+.lost-network::after {
+  content: 'Reconnexion au serveur…';
+  position: fixed;
+  inset: auto 12px 12px auto;
+  color: white;
+  background: #7d3142;
+  z-index: 2000;
+  padding: 12px;
+  border-radius: 12px;
+}
+#cloud-auth label {
+  display: block;
+  margin: 14px 0 7px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+#cloud-auth .entry {
+  padding-inline: 12px;
+}
+#cloud-start {
+  padding: 14px 16px;
+  margin-top: 12px;
+  font-size: 1rem;
+}
+#cloud-error:not(:empty) {
+  margin: 10px 0;
+}

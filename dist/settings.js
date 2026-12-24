@@ -331,14 +331,18 @@ const KumoSettings = (() => {
               link(
                 'security',
                 'Sécurité',
-                a.hasRecovery ? 'Clé de secours créée' : 'Créer une clé de secours',
+                KumoStore.online
+                  ? 'Sessions et messages privés'
+                  : a.hasRecovery
+                    ? 'Clé de secours créée'
+                    : 'Créer une clé de secours',
                 'LockKeyhole',
               ),
           ) +
           group(
             'Ce serveur',
             link('spaces', 'Mes serveurs', 'Créer ou rejoindre un espace avec tes amis', 'Compass') +
-              (desktop && !!data.moderation
+              (desktop && !KumoStore.online && !!data.moderation
                 ? link(
                     'network',
                     'Partage sur le réseau local',
@@ -364,13 +368,15 @@ const KumoSettings = (() => {
           intro('Les réglages du compte et ceux des messages privés sont indépendants.') +
           group(
             'Connexion',
-            link('mail', 'E-mail et clé de secours', a.email, 'MailCheck') +
-              link(
-                'password',
-                'Changer le mot de passe',
-                'Ferme les autres sessions et invalide la clé de secours',
-                'KeyRound',
-              ) +
+            (KumoStore.online
+              ? link('mail', 'Connexion ChatGPT', a.email, 'MailCheck')
+              : link('mail', 'E-mail et clé de secours', a.email, 'MailCheck') +
+                link(
+                  'password',
+                  'Changer le mot de passe',
+                  'Ferme les autres sessions et invalide la clé de secours',
+                  'KeyRound',
+                )) +
               link(
                 'sessions',
                 'Fermer les autres sessions',

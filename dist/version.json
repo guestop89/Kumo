@@ -1,4 +1,4 @@
 {
-  "version": "0.6.2",
-  "notes": "Console des serveurs · Comptes et permissions par salon, journal filtrable, gestion des exclusions et suspension de l’écriture."
+  "version": "0.6.3",
+  "notes": "Kumo se connecte au serveur par défaut. Retrouve tes amis et tes salons directement sur ton PC. Tes anciens comptes restent accessibles en mode local."
 }
