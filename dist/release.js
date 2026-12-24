@@ -82,7 +82,7 @@ const KumoRelease = (() => {
       if (next) {
         enter(next);
         if (KumoStore.online) openInvite();
-      } else if (KumoStore.online) await connectKumo();
+      }
     }
     setInterval(poll, 60000);
     window.addEventListener('focus', poll);

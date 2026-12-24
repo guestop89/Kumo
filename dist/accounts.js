@@ -150,6 +150,10 @@ const KumoAccounts = (() => {
   async function makeRecovery(db, id, input) {
     const record = db.credentials[id];
     await checkPassword(record, input.password);
+    return issueRecovery(db, id);
+  }
+  async function issueRecovery(db, id) {
+    const record = db.credentials[id];
     const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0'))
       .join('')
       .toUpperCase();
@@ -183,6 +187,7 @@ const KumoAccounts = (() => {
     authenticate,
     changeEmail,
     makeRecovery,
+    issueRecovery,
     recover,
     reset,
   };

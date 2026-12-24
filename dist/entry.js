@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.6.3';
+const currentRelease = '0.6.4';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -31,6 +31,7 @@ $('#update-start').innerHTML = icon('RefreshCw', 15) + 'Mises à jour';
 $('#update-start').onclick = checkUpdate;
 $('#mode').onclick = () => {
   registering = !registering;
+  $('#owner-choice').hidden = !registering || !KumoStore.online;
   const mail = $('#email');
   if (registering && handle.value.includes('@')) {
     mail.value = handle.value;
@@ -92,6 +93,7 @@ auth.onsubmit = async (e) => {
     if (!registering) handle.value = KumoAccounts.loginName(handle.value);
     const input = { name: handle.value, password: secret.value };
     if (registering) {
+      if (KumoStore.online) input.activation = $('#cloud-owner').value.trim();
       input.langue = KumoCommunity.language($('#langue').value);
       input.email = KumoAccounts.email($('#email').value);
       KumoModel.validName(KumoModel.normalize(input.name));
@@ -103,14 +105,36 @@ auth.onsubmit = async (e) => {
     }
     const next = await KumoStore.login(registering ? 'register' : 'login', input);
     auth.reset();
+    const key = next.recoveryKey;
+    delete next.recoveryKey;
     enter(next);
+    if (key) {
+      modal(
+        'Ta clé de secours',
+        '<p class="hint">Enregistre cette clé dans ton gestionnaire de mots de passe. Elle ne sera affichée qu’une fois et permet de récupérer ton compte sans e-mail. Ne la partage jamais.</p>' +
+          '<code class="key">' +
+          esc(key) +
+          '</code><button class="secondary wide" id="save-key">Copier la clé</button>' +
+          '<button class="primary wide" data-act="close">J’ai enregistré ma clé</button>',
+      );
+      $('#save-key').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(key);
+          $('#save-key').textContent = 'Clé copiée';
+        } catch {
+          window.getSelection().selectAllChildren(dialog.querySelector('code'));
+        }
+      };
+      dialog.addEventListener('close', openInvite, { once: true });
+    } else if (KumoStore.online) openInvite();
   } catch (err) {
     if (!registering && err.message === 'Identifiant ou mot de passe incorrect.') {
-      const hint = desktop
-        ? 'Essaie ton pseudo et vérifie que le compte a été créé sur ce PC.'
-        : KumoStore.shared
-          ? 'Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.'
-          : 'Cet aperçu utilise ses propres comptes. Pour ton compte de bureau, ouvre l’application installée.';
+      const hint =
+        desktop && !KumoStore.online
+          ? 'Essaie ton pseudo et vérifie que le compte a été créé sur ce PC.'
+          : KumoStore.shared
+            ? 'Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.'
+            : 'Cet aperçu utilise ses propres comptes. Pour ton compte de bureau, ouvre l’application installée.';
       fail.textContent = err.message + ' ' + hint;
       return;
     }
@@ -126,7 +150,6 @@ async function logout() {
     Voice.stop();
     setTyping(false);
     await KumoStore.logout();
-    if (KumoStore.online && !desktop) return location.assign('/signout-with-chatgpt?return_to=%2F');
     for (const k of Object.keys(sessionStorage)) if (k.startsWith('kumo.')) sessionStorage.removeItem(k);
     location.reload();
   } catch {
@@ -222,13 +245,8 @@ document.addEventListener('DOMContentLoaded', KumoRelease.start);
 const modeButton = $('#gate [data-switch-mode]');
 modeButton.hidden = !desktop;
 if (KumoStore.online) {
-  auth.hidden = true;
-  $('#gate .signup').hidden = true;
-  $('#online-gate').hidden = false;
   $('#location').innerHTML = icon('RadioTower', 16) + 'En ligne';
   $('#subtitle').textContent = 'Retrouve tes amis et tes salons sur tous tes appareils.';
-  $('#cloud-lang').innerHTML = KumoSettings.languages();
-  $('#cloud-lang').value = 'fr';
   const invitedName = new URLSearchParams(location.search).get('ami');
   if (invitedName && /^[\p{L}\p{N}_.-]{2,24}$/u.test(invitedName))
     sessionStorage.setItem('cloud.friend', invitedName);
@@ -255,83 +273,4 @@ function openInvite() {
   sessionStorage.removeItem('cloud.friend');
   if (!desktop) history.replaceState(null, '', '/');
   if (me().name !== name) addFriend(name);
-}
-async function connectKumo() {
-  const start = $('#cloud-start'),
-    error = $('#cloud-error'),
-    change = $('#cloud-switch'),
-    name = $('#cloud-name'),
-    fields = $('#cloud-new');
-  let action = 'identity';
-  const run = async () => {
-    start.disabled = change.disabled = true;
-    error.textContent = '';
-    start.textContent = 'Connexion en cours…';
-    try {
-      if (action === 'sign-in') {
-        if (!desktop) return location.assign('/signin-with-chatgpt?return_to=%2F');
-        await KumoStore.account('sign-in');
-        action = 'identity';
-      }
-      if (action === 'identity') {
-        const identity = await KumoStore.account('identity');
-        action = !identity.signed ? 'sign-in' : identity.known ? 'login' : 'register';
-        fields.hidden = name.disabled = action !== 'register';
-        change.hidden = !identity.signed;
-        if (action === 'register') {
-          $('#welcome').textContent = 'Créer mon profil';
-          $('#subtitle').textContent = 'Choisis le pseudo que tes amis utiliseront pour te retrouver.';
-          name.focus();
-        }
-        if (action !== 'login') return;
-        if (sessionStorage.getItem('cloud.expired')) {
-          sessionStorage.removeItem('cloud.expired');
-          error.textContent = 'Ta session a pris fin. Reconnecte-toi pour continuer.';
-          return;
-        }
-      }
-      const state = await KumoStore.login(
-        action,
-        action === 'login'
-          ? {}
-          : {
-              name: name.value.trim(),
-              langue: $('#cloud-lang').value,
-              activation: $('#cloud-owner').value.trim(),
-            },
-      );
-      $('#cloud-auth').reset();
-      enter(state);
-      openInvite();
-    } catch (e) {
-      if (action === 'login') action = 'identity';
-      error.textContent =
-        e.message === 'Failed to fetch'
-          ? 'Serveur inaccessible. Vérifie ton réseau puis réessaie.'
-          : e.message;
-    } finally {
-      start.disabled = change.disabled = false;
-      start.textContent =
-        action === 'register'
-          ? 'Créer mon profil'
-          : action === 'sign-in'
-            ? 'Continuer avec ChatGPT'
-            : action === 'login'
-              ? 'Se reconnecter'
-              : 'Réessayer';
-    }
-  };
-  $('#cloud-auth').onsubmit = (e) => {
-    e.preventDefault();
-    if (!start.disabled) run();
-  };
-  change.onclick = async () => {
-    if (!desktop) return location.assign('/signout-with-chatgpt?return_to=%2F');
-    try {
-      await KumoStore.logout();
-    } finally {
-      location.reload();
-    }
-  };
-  await run();
 }

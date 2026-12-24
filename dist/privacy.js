@@ -68,9 +68,7 @@ function privateSettings(channel) {
     'Seuls les textes et images des nouveaux messages privés sont chiffrés de bout en bout. Le serveur voit les participants, les horaires et les réactions. Les groupes et salons restent lisibles par le serveur.',
   );
   const password = () =>
-    KumoStore.online
-      ? ''
-      : input('Mot de passe du compte', 'password', 'password', '', 'autocomplete="current-password"');
+    input('Mot de passe du compte', 'password', 'password', '', 'autocomplete="current-password"');
   const manage = async (password, vault) => {
     await KumoStore.account('vault-change', { password, vault, expected: data.vault.wrapped });
     lockPrivate();

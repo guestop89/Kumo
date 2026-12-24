@@ -17,91 +17,21 @@ const { createService } = require('./service.cjs');
 const { makeServer } = require('./server.cjs');
 const updates = require('./update.cjs');
 
-// Le client installé parle uniquement à cette API. La fenêtre de connexion n’a aucun pont Node.
+// Le client installé parle uniquement à cette API.
 const origin = 'https://kumo-entre-amis.topsiren2.chatgpt.site';
 const cloudPages = new Set();
 const profiles = new Map();
-const siteSession = () => session.fromPartition('persist:kumo-identity');
+const siteSession = () => session.fromPartition('kumo-api');
 const connected = (id) => cloudPages.has(id) && profiles.has(id);
-let signInWindow;
-function signIn(parent) {
-  if (signInWindow && !signInWindow.isDestroyed()) {
-    signInWindow.focus();
-    return { error: 'Une connexion est déjà en cours.' };
-  }
-  return new Promise((resolve) => {
-    const win = (signInWindow = new BrowserWindow({
-      parent,
-      modal: true,
-      width: 540,
-      height: 730,
-      title: 'Kumo · Connexion ChatGPT',
-      webPreferences: {
-        session: siteSession(),
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webSecurity: true,
-      },
-    }));
-    let answer = { error: 'Connexion annulée.' };
-    const finish = (result) => {
-      answer = result;
-      if (!win.isDestroyed()) win.destroy();
-    };
-    const allowed = (url) => {
-      try {
-        const u = new URL(url);
-        return (
-          u.protocol === 'https:' &&
-          !u.port &&
-          (u.origin === origin ||
-            [
-              'auth.openai.com',
-              'auth0.openai.com',
-              'chatgpt.com',
-              'accounts.google.com',
-              'login.live.com',
-              'login.microsoftonline.com',
-              'appleid.apple.com',
-              'account.apple.com',
-            ].includes(u.hostname))
-        );
-      } catch {
-        return false;
-      }
-    };
-    const page = win.webContents;
-    page.setWindowOpenHandler(() => ({ action: 'deny' }));
-    for (const name of ['will-navigate', 'will-redirect'])
-      page.on(name, (event, url, _inPlace, main) => {
-        if (main !== false && !allowed(url)) {
-          event.preventDefault();
-          finish({ error: 'Ce fournisseur de connexion ne peut pas être ouvert ici.' });
-        }
-      });
-    page.on('did-navigate', (_e, url) => {
-      const u = new URL(url);
-      if (u.origin === origin && u.pathname === '/') finish({ ok: true });
-      else if (allowed(url)) win.setTitle('Kumo · ' + u.hostname);
-    });
-    page.on('page-title-updated', (e) => e.preventDefault());
-    page.on('did-fail-load', (_e, code, _desc, _url, main) => {
-      if (main && code !== -3) finish({ error: 'Connexion impossible. Vérifie ton réseau puis réessaie.' });
-    });
-    win.once('closed', () => {
-      signInWindow = null;
-      resolve(answer);
-    });
-    win.loadURL(origin + '/signin-with-chatgpt?return_to=%2F').catch(() => {});
-  });
-}
 async function cloudRequest(page, action, input) {
   const id = page.id;
-  if (action === 'sign-in') return signIn(BrowserWindow.fromWebContents(page));
   if (
     ![
-      'identity',
+      'mail-status',
+      'reset-key',
+      'password-change',
+      'email-change',
+      'recovery-key',
       'login',
       'register',
       'state',
@@ -115,18 +45,18 @@ async function cloudRequest(page, action, input) {
     return { error: 'Action indisponible sur ce compte.' };
   const auth = siteSession();
   const profile = profiles.get(id);
-  if (!profile && !['identity', 'login', 'register', 'logout'].includes(action))
+  if (!profile && !['mail-status', 'reset-key', 'login', 'register', 'logout'].includes(action))
     return { expired: true, error: 'Session terminée.' };
   try {
     const response = await auth.fetch(origin + '/api/' + action, {
       method: 'POST',
       redirect: 'error',
-      credentials: 'include',
+      credentials: 'omit',
       cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         'X-Kumo-Version': app.getVersion(),
-        'X-Kumo-Session': profile?.sid || '',
+        'X-Kumo-Session': profile?.token || '',
       },
       body: JSON.stringify(input || {}),
       signal: AbortSignal.timeout(18000),
@@ -143,6 +73,7 @@ async function cloudRequest(page, action, input) {
         p = state.people.find((p) => p.id === state.who);
       profiles.set(id, {
         sid: result.client,
+        token: result.token || profile?.token,
         who: state.who,
         activity:
           state.activityAllowed !== false &&
@@ -151,16 +82,13 @@ async function cloudRequest(page, action, input) {
           p?.status !== 'offline',
       });
     }
+    delete result.token;
     return result;
   } catch {
     return { error: 'Connexion au serveur impossible. Vérifie ta connexion et réessaie.' };
   } finally {
     if (action === 'logout') {
-      profiles.clear();
-      await auth.clearStorageData().catch(() => {});
-      for (const w of BrowserWindow.getAllWindows())
-        if (w.webContents.id !== id && cloudPages.has(w.webContents.id))
-          w.webContents.send('kumo:event', { type: 'signed-out' });
+      profiles.delete(id);
     }
   }
 }

@@ -21,7 +21,7 @@ function onlineStore(desktop) {
         headers: {
           'Content-Type': 'application/json',
           'X-Kumo-Version': currentRelease,
-          'X-Kumo-Session': id,
+          'X-Kumo-Session': sessionStorage.getItem('kumo.auth') || '',
         },
         body: JSON.stringify(input),
         signal: AbortSignal.timeout(18000),
@@ -36,13 +36,14 @@ function onlineStore(desktop) {
       generation++;
       id = '';
       sessionStorage.removeItem('kumo.cloud');
+      sessionStorage.removeItem('kumo.auth');
       if (data) {
-        sessionStorage.setItem('cloud.expired', '1');
         receive({ type: 'signed-out' });
       }
     }
     if (out.error) throw Error(out.error);
     if (out.client) {
+      if (!desktop && out.token) sessionStorage.setItem('kumo.auth', out.token);
       id = out.client;
       sessionStorage.setItem('kumo.cloud', id);
       stamp = out.online;
@@ -109,6 +110,7 @@ function onlineStore(desktop) {
       cryptoDM.lock();
       id = '';
       sessionStorage.removeItem('kumo.cloud');
+      sessionStorage.removeItem('kumo.auth');
     },
     on: (f) => listeners.add(f),
     signal: (m) => request('signal', m).catch(() => {}),

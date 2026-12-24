@@ -668,24 +668,13 @@ body.opt-largeText .kf-row .username {
 #gate [hidden] {
   display: none !important;
 }
-#online-gate .hint {
-  margin: 16px auto 6px;
-  max-width: 35ch;
-  text-align: center;
-  line-height: 1.55;
-  color: var(--soft);
-}
-#online-gate details {
+#owner-choice {
   margin: 16px 0;
   color: var(--soft);
   font-size: 0.9rem;
 }
-#online-gate summary {
+#owner-choice summary {
   cursor: pointer;
-}
-#cloud-switch {
-  display: block;
-  margin: 14px auto 0;
 }
 #gate .kumo-online {
   background: none;
@@ -705,21 +694,4 @@ body.opt-largeText .kf-row .username {
   z-index: 2000;
   padding: 12px;
   border-radius: 12px;
-}
-#cloud-auth label {
-  display: block;
-  margin: 14px 0 7px;
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-#cloud-auth .entry {
-  padding-inline: 12px;
-}
-#cloud-start {
-  padding: 14px 16px;
-  margin-top: 12px;
-  font-size: 1rem;
-}
-#cloud-error:not(:empty) {
-  margin: 10px 0;
 }

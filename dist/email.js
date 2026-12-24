@@ -146,7 +146,7 @@ const emailFlow = (() => {
       hint(
         enabled
           ? 'Utilise la clé créée dans les paramètres de ton compte.'
-          : 'Ce serveur n’envoie pas encore d’e-mails. Utilise la clé de secours créée dans tes paramètres. Sans clé, vérifie si une autre session est encore ouverte.',
+          : 'Ce serveur n’envoie pas encore d’e-mails. Utilise la clé de secours reçue à l’inscription ou créée dans tes paramètres. Sans clé, vérifie si une autre session est encore ouverte.',
       ) +
         input('E-mail ou pseudo', 'name', 'text', handle.value, 'autocomplete="username"') +
         input('Clé à usage unique', 'key', 'password', '', 'placeholder="8 groupes de 4 caractères"') +
@@ -308,16 +308,9 @@ const emailFlow = (() => {
     );
   }
   async function settings() {
-    if (KumoStore.online)
-      return page(
-        'Connexion ChatGPT',
-        hint(
-          'Kumo utilise ton compte ChatGPT. Tu peux modifier ton pseudo dans Profil. Pour changer de compte, déconnecte-toi de Kumo.',
-        ),
-      );
     const { enabled } = await call('mail-status');
     const { email, verified, hasRecovery } = data.account;
-    const owner = desktop && !!data.moderation;
+    const owner = desktop && !KumoStore.online && !!data.moderation;
     page(
       'E-mail et sécurité',
       box(

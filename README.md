@@ -1,4 +1,4 @@
-# Kumo 0.6.3 · Pré-alpha
+# Kumo 0.6.4 · Pré-alpha
 
 Kumo est une messagerie en français pour Windows, Linux et le Web. Retrouve tes amis, tes groupes et tes salons depuis l’application, même si vous êtes sur des réseaux différents.
 
@@ -6,7 +6,7 @@ Kumo est une messagerie en français pour Windows, Linux et le Web. Retrouve tes
 
 ## Premiers pas
 
-1. Lance Kumo et sélectionne **Continuer avec ChatGPT**. Choisis un pseudo et une langue à la première connexion. Utilise le même compte ChatGPT sur tes autres appareils pour retrouver ton profil.
+1. Sélectionne **Créer un compte**. Indique ton pseudo, ton e-mail, ta langue et ton mot de passe. Conserve ta clé de secours en lieu sûr. **Mot de passe oublié** utilise cette clé à usage unique. Le service ne vérifie pas les adresses et n’envoie pas d’e-mail. Pour te reconnecter, utilise ton e-mail ou ton pseudo et ton mot de passe.
 2. Dans **Amis**, indique le pseudo de ton ami ou partage **Copier mon lien d’ami**. La personne qui reçoit une demande la retrouve dans **Demandes**.
 3. Pour discuter à plusieurs, crée un groupe ou invite tes amis dans un salon. Pour les messages privés, chacun active ses clés avec une phrase secrète de 12 caractères minimum. Conserve-la précieusement.
 4. Clique sur ton avatar pour ouvrir ta fiche ou sur l’engrenage pour les réglages.
