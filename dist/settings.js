@@ -26,7 +26,7 @@ const KumoSettings = (() => {
   ];
   let section = 'general',
     actor = null,
-    subsection = 'members',
+    subsection = 'terminal',
     draftMedia = {},
     dirty = false,
     photoIds = new Map(),
@@ -52,13 +52,15 @@ const KumoSettings = (() => {
   }
   function sync() {
     if (!data?.settings) return;
+    const gallery = document.querySelector('.pf-gallery[open]');
+    if (gallery && !pane.open && !dialog.open) gallery.close();
     const cfg = data.settings;
     for (const k of ['compact', 'contrast', 'largeText', 'reducedMotion'])
       document.body.classList.toggle('opt-' + k, cfg[k]);
     Voice.config = cfg;
     KumoLayout.sync();
     $('.send').title = cfg.enterSend ? 'Envoyer (Entrée)' : 'Envoyer (Ctrl + Entrée)';
-    for (const peer of Voice.peers.values()) peer.audio.volume = cfg.volume / 100;
+    Voice.setVolume(cfg.volume);
     const next = new Map(data.people.filter((p) => p.photo).map((p) => [p.id, p.photo]));
     for (const [id, url] of next)
       if (photoIds.get(id) !== url)
@@ -66,55 +68,135 @@ const KumoSettings = (() => {
     for (const id of photoIds.keys())
       if (!next.has(id)) document.documentElement.style.removeProperty('--photo-' + id);
     photoIds = next;
-    if (pane.open && section === 'admin' && !data.moderation) open('general');
+    if (pane.open && section === 'admin' && !data.moderation) {
+      if (dialog.open && $('#confirm-action')) dialog.close();
+      open('general');
+    } else if (pane.open && !!pane.querySelector('[data-page=admin]') !== !!data.moderation) {
+      pane.querySelector('nav').innerHTML = navigation();
+      if (section === 'general') goPage(section);
+    }
   }
-  function ageInfo(p) {
-    const stamp = p.createdAt || p.trackedAt;
-    if (!stamp) return { years: '—', tooltip: 'Date d’inscription non enregistrée' };
-    const date = new Date(stamp),
-      now = new Date();
-    const anniversary = new Date(stamp);
-    anniversary.setFullYear(now.getFullYear());
-    const years = Math.max(0, now.getFullYear() - date.getFullYear() - (anniversary > now ? 1 : 0));
-    const label = years + ' an' + (years > 1 ? 's' : '');
-    const exact = date.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
-    return {
-      years,
-      tooltip: p.createdAt
-        ? 'Membre depuis ' + label + ' · Inscription le ' + exact
-        : 'Au moins ' + label + ' · Ancien compte, suivi depuis le ' + exact,
-    };
-  }
+  const ageInfo = KumoBadges.ageInfo;
+  const collection = (p) => KumoBadges.catalog(p, data.badgeCatalog, lang);
+  const obtained = (b) =>
+    b.at
+      ? 'Obtenu le ' + new Date(b.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })
+      : b.owned
+        ? 'Date d’obtention non enregistrée'
+        : 'À débloquer';
   function badges(p) {
-    const b = ageInfo(p);
-    const chip = (text, title, cls = '', attrs = '') =>
-      `<span tabindex="0" role="img" aria-label="${esc(title)}" data-tooltip="${esc(title)}" class="pf-badge ${cls}" ${attrs}>${text}</span>`;
-    return `<div class="pf-badges">${chip(icon('Orbit', 15) + b.years, b.tooltip, 'age')}
-    ${p.admin ? chip(icon('ShieldCheck', 14) + 'ADMIN', 'Administrateur de Kumo', 'admin') : ''}
-    ${chip(icon('Compass', 14) + p.langue.toUpperCase(), lang[p.langue], 'lang')}
-    ${data.badgeCatalog
-      .filter((b) => p.badges.includes(b.id))
-      .map((b) =>
-        chip(icon('Sparkles', 14) + esc(b.name), b.name, 'extra', 'style="--badge:' + b.color + '"'),
-      )
-      .join('')}</div>`;
+    return (
+      '<div class="pf-badges">' +
+      collection(p)
+        .filter((b) => b.owned)
+        .map(
+          (b) =>
+            `<button type="button" class="pf-badge" data-gallery="${b.id}" data-owner="${p.id}" style="--badge:${b.color}"
+       aria-haspopup="dialog" data-tooltip="${esc(b.text + ' · ' + obtained(b))}">${icon(b.icon, 16)}${esc(b.label || b.name)}</button>`,
+        )
+        .join('') +
+      '</div>'
+    );
   }
+  function gallery(p, first) {
+    const list = collection(p),
+      unlocked = list.filter((b) => b.owned).length;
+    const modal = document.createElement('dialog');
+    modal.className = 'pf-gallery';
+    modal.setAttribute('aria-labelledby', 'pf-gallery-title');
+    modal.innerHTML = `<div class="modal-head"><div><small class="st-caption">${esc(p.name)} · ${unlocked} / ${list.length} obtenus</small>
+      <h2 id="pf-gallery-title">Collection de badges</h2></div>
+      <button type="button" class="icon" aria-label="Fermer">${icon('X', 20)}</button></div>
+      <progress value="${unlocked}" max="${list.length}" aria-label="Badges obtenus"></progress>
+      <div class="pf-showcase">
+        <div class="pf-award" aria-live="polite"></div>
+        <div class="pf-shelf">${list
+          .map(
+            (b, i) =>
+              `<button type="button" data-achievement="${b.id}" style="--badge:${b.color};--delay:${Math.min(i, 9) * 28}ms" class="${b.owned ? '' : 'locked'}">
+            <span>${icon(b.icon, 26)}</span>${esc(b.name)}
+            ${b.owned ? '' : '<i aria-label="Verrouillé">' + icon('LockKeyhole', 13) + '</i>'}</button>`,
+          )
+          .join('')}</div>
+      </div>`;
+    function select(id) {
+      const badge = list.find((b) => b.id === id) || list[0];
+      for (const button of modal.querySelectorAll('[data-achievement]'))
+        button.setAttribute('aria-pressed', String(button.dataset.achievement === badge.id));
+      modal.querySelector('.pf-award').innerHTML = `<article style="--badge:${badge.color}">
+        <div class="pf-medal">${icon(badge.owned ? badge.icon : 'LockKeyhole', 54)}</div>
+        <h3>${esc(badge.name)}</h3>
+        <p>${esc(badge.text)}</p>
+        ${badge.progress == null ? '' : `<progress value="${badge.progress}" max="1" aria-label="Progression"></progress><p>${esc(badge.detail)}</p>`}
+        <strong>${icon(badge.owned ? 'CircleCheck' : 'LockKeyhole', 16)}${esc(obtained(badge))}</strong>
+      </article>`;
+    }
+    modal.onclick = (event) => {
+      const item = event.target.closest('[data-achievement]');
+      if (item) {
+        select(item.dataset.achievement);
+        if (matchMedia('(max-width: 670px)').matches) modal.scrollTop = 0;
+      }
+      if (event.target.closest('.modal-head button')) modal.close();
+      if (event.target === modal) {
+        const r = modal.getBoundingClientRect();
+        if (
+          event.clientX < r.left ||
+          event.clientX > r.right ||
+          event.clientY < r.top ||
+          event.clientY > r.bottom
+        )
+          modal.close();
+      }
+    };
+    modal.onclose = () => modal.remove();
+    document.body.append(modal);
+    select(first);
+    modal.showModal();
+  }
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-gallery]');
+    if (!button || !data) return;
+    const p = person(Number(button.dataset.owner));
+    if (p) gallery(p, button.dataset.gallery);
+  });
   const action = (key, title, glyph, cls = 'secondary', more = '') =>
     `<button type="button" class="${cls}" data-pref="${key}" ${more}>${glyph ? icon(glyph, 17) : ''}${esc(title)}</button>`;
   function banner(p) {
     return `<div class="pf-wall" style="--tint:${p.tint || p.color}">${p.banner ? '<img alt="" src="' + esc(p.banner) + '">' : ''}</div>`;
   }
   function identity(p, preview = false) {
+    const age = ageInfo(p),
+      list = collection(p);
+    const joined = p.createdAt || p.trackedAt;
+    const date = joined ? new Date(joined).toLocaleDateString('fr-FR', { dateStyle: 'long' }) : 'Inconnue';
+    const bio = p.bio ? '<p class="pf-bio">' + esc(p.bio) + '</p>' : '';
     return `<div class="pf-id">${banner(p)}
       <div class="pf-content">
-        <div class="pf-line">${preview && p.photo ? '<span class="avatar" style="--d:76px"><img width="76" height="76" alt="" src="' + esc(p.photo) + '"></span>' : face(p, preview ? 76 : 56, true)}
-        <div class="pf-acts">${preview ? '' : p.id === who ? action('edit', 'Modifier', 'Pencil', 'secondary compact') : friendButtons(p)}</div></div>
+        <div class="pf-line">${preview && p.photo ? '<span class="avatar" style="--d:76px"><img width="76" height="76" alt="" src="' + esc(p.photo) + '"></span>' : face(p, preview ? 76 : 100, true)}
+        <div class="pf-acts">${preview ? '' : p.id === who ? action('edit', 'Modifier', 'Pencil', 'secondary compact') : friendButtons(p)}
+        ${!preview && data.moderation && p.id !== who ? action('manage', 'Modérer', 'Shield', 'secondary compact') : ''}</div></div>
         <h2>${esc(p.name)}</h2>
         <div class="pf-meta">${statuses[p.status]}<span>·</span><button type="button" data-pref="copy" data-user="${p.id}" title="Copier l’identifiant">${tag(p.id)} ${icon('Copy', 13)}</button></div>
-        ${badges(p)}
-        ${preview ? '' : KumoSpaces.badges(p.id)}
-        <p class="pf-activity" ${preview ? '' : 'data-now-playing="' + p.id + '"'}>${esc(preview ? p.activity : KumoActivity.label(p))}</p>
-        ${p.bio ? '<p class="pf-bio">' + esc(p.bio) + '</p>' : ''}
+        ${
+          preview
+            ? badges(p) + '<p class="pf-activity">' + esc(p.activity) + '</p>' + bio
+            : `<div class="pf-columns">
+            <div class="pf-main">
+              <div class="pf-presence" data-detail-id="${p.id}">${KumoActivity.detail(p)}</div>
+              <h3 class="st-caption">À propos</h3>
+              ${bio || '<p class="st-intro">Aucune bio.</p>'}
+              <div class="pf-local-roles">${KumoSpaces.badges(p.id)}</div>
+            </div>
+            <div class="pf-collection">
+              <h3 class="st-caption">${p.createdAt ? 'Inscription' : 'Début du suivi'}</h3>
+              <div class="pf-since">${icon('Orbit', 21)}<div><strong>${esc(date)}</strong><small>${esc(age.duration)}</small></div></div>
+              <button type="button" class="pf-all" data-gallery="age" data-owner="${p.id}" aria-haspopup="dialog">
+                Badges · ${list.filter((b) => b.owned).length} / ${list.length} ${icon('ChevronRight', 17)}</button>
+              ${badges(p)}
+            </div>
+          </div>`
+        }
       </div></div>`;
   }
   async function copy(el) {
@@ -133,13 +215,12 @@ const KumoSettings = (() => {
     const note = data.settings.notes[p.id] || '';
     dialog.dataset.person = p.id;
     modal(
-      'Profil',
+      'Profil de ' + p.name,
       identity(p) +
         `<form id="personal-note" class="pf-note">
       <label for="p-note">${icon('LockKeyhole', 15)}Note personnelle <small>Visible par toi uniquement</small></label>
       <textarea id="p-note" maxlength="800" rows="2" placeholder="Écris une note…">${esc(note)}</textarea>
       <div class="pf-actions"><span role="status" id="form-error"></span>
-      ${data.moderation && p.id !== who ? action('manage', 'Gérer', 'Shield', 'secondary compact') : ''}
       <button class="primary compact" type="submit" disabled>Enregistrer la note</button></div>
       </form>`,
       'pf-modal',
@@ -257,7 +338,7 @@ const KumoSettings = (() => {
           group(
             'Ce serveur',
             link('spaces', 'Mes serveurs', 'Créer ou rejoindre un espace avec tes amis', 'Compass') +
-              (desktop && who === 0
+              (desktop && !!data.moderation
                 ? link(
                     'network',
                     'Partage sur le réseau local',
@@ -333,7 +414,9 @@ const KumoSettings = (() => {
               toggle(
                 'shareActivity',
                 'Afficher mon activité',
-                'Afficher mon statut et autoriser le partage en direct avec mes amis depuis Activité.',
+                data.activityAllowed === false
+                  ? 'Le partage est actuellement bloqué par l’administration.'
+                  : 'Afficher mon statut et autoriser le partage en direct avec mes amis depuis Activité.',
               ) +
               toggle(
                 'typing',
@@ -349,7 +432,7 @@ const KumoSettings = (() => {
           group('Fond des discussions', KumoLayout.wallpaper()) +
           group(
             'Interface',
-            link('themes', 'Thèmes et fonds', 'Six ambiances et un réglage d’intensité du décor', 'Palette') +
+            link('themes', 'Thèmes et fonds', 'Sept thèmes, dont un personnalisable', 'Palette') +
               toggle('compact', 'Messages compacts', 'Rapprocher les messages et réduire les avatars.') +
               toggle('clock24', 'Format 24 heures', 'Exemple · 16:30'),
           )
@@ -592,7 +675,12 @@ const KumoSettings = (() => {
           option('requests', 'Les demandes en attente restent valides.') +
           option('invitations', 'Ajout de membres, création et utilisation des codes.') +
           option('servers') +
-          option('groups'),
+          option('groups') +
+          option('channels') +
+          option('sounds') +
+          option('profiles', 'Les membres peuvent toujours masquer leur présence.') +
+          option('activity') +
+          option('direct', 'Envoi et modification des messages privés, sans aucun accès au contenu.'),
       ) +
       group(
         'Discussions collectives',
@@ -609,7 +697,8 @@ const KumoSettings = (() => {
             .join('')}</select></label>` +
           option('images') +
           option('polls') +
-          option('reactions'),
+          option('reactions') +
+          option('pins'),
       )
     );
   }
@@ -624,16 +713,42 @@ const KumoSettings = (() => {
       space.channels + (space.channels === 1 ? ' salon' : ' salons'),
     ].join(' · ');
     const owner = people.find((p) => p.id === space.owner);
+    const editable = !space.group && (who === 0 || space.owner === who || !owner?.admin);
+    const available = people.filter((p) => !p.banned && p.id !== space.owner && p.id !== who);
+    const identity = editable
+      ? group(
+          'Identité du serveur',
+          `<form id="ad-identity" class="st-row">
+        <input type="color" name="color" aria-label="Couleur du serveur" value="${space.color}">
+        <input type="text" name="name" aria-label="Nom du serveur" value="${esc(space.name)}" required maxlength="32">
+        <button type="submit" class="secondary compact">Modifier</button>
+      </form>` +
+            (!space.id.startsWith('home-') && available.length
+              ? `<label class="st-row">${description('Transférer la propriété', 'À un autre membre actif du serveur.')}
+          <select id="ad-transfer"><option value="" selected disabled>Choisir</option>
+            ${available.map((p) => `<option value="${p.id}">${esc(p.name)} · ${tag(p.id)}</option>`).join('')}
+          </select></label>`
+              : ''),
+        )
+      : '';
     return (
       `<div class="st-directory">${adminSearch('admin-space-search', 'Espace ou propriétaire')}
         <select id="admin-space" aria-label="Espace à gérer">${spaceOptions(m.spaces)}</select></div>
       <div id="admin-selection"><div class="st-person"><div>${icon(space.group ? 'UsersRound' : 'Hash', 20)}
         <strong>${esc(space.name)}</strong>${summary}</div>
         <b>${esc(owner?.name || 'Propriétaire absent')}</b></div>` +
+      identity +
       group(
         'Modération de l’espace',
         `<label class="st-row">${description('Lecture seule', 'Bloquer les publications, votes et réactions des membres dans cet espace.')}
           <input type="checkbox" role="switch" id="admin-lock" ${space.readOnly ? 'checked' : ''}></label>` +
+          `<label class="st-row">${description('Mode lent de cet espace', 'Le délai global reste applicable en parallèle.')}
+            <select id="admin-space-slow">${KumoCommunity.slowValues
+              .map(
+                (n) =>
+                  `<option value="${n}" ${n === space.slow ? 'selected' : ''}>${n ? n + ' s' : 'Désactivé'}</option>`,
+              )
+              .join('')}</select></label>` +
           (m.policy.posting
             ? ''
             : '<div class="st-row">' +
@@ -671,10 +786,128 @@ const KumoSettings = (() => {
       )
       .join('');
   }
+  function terminal() {
+    if (!data?.moderation) return;
+    if (dialog.open) dialog.close();
+    subsection = 'terminal';
+    open('admin');
+  }
+  const commands = [
+    ['compte', '@pseudo', 'Gérer le compte et ses droits'],
+    ['suspendre', '@pseudo 10', 'Suspendre l’écriture en minutes · 0 pour lever'],
+    ['deconnecter', '@pseudo', 'Fermer toutes les sessions'],
+    ['effacer', '@pseudo', 'Retirer la photo, la bannière, la bio et l’activité'],
+    ['bannir', '@pseudo', 'Bannir et supprimer les amitiés du compte'],
+    ['debannir', '@pseudo', 'Lever le bannissement sans rétablir les amitiés'],
+    ['regle', 'posting off', 'Désactiver une règle globale · on pour réactiver'],
+    ['lent', '15', 'Délai global en secondes · 0 pour désactiver'],
+    ['interdire', '@pseudo images', 'Restreindre un droit individuel'],
+    ['autoriser', '@pseudo images', 'Lever une restriction individuelle'],
+    ['langue', '@pseudo fr', 'Changer le badge de langue'],
+  ];
+  function terminalView(m) {
+    const current = m.members[who];
+    const last = m.history[0];
+    return `<div class="ad-terminal">
+      <div class="ad-terminal-top"><strong>&gt;_ KUMO</strong><span>${who === 0 ? 'FONDATEUR' : 'ADMIN'}</span></div>
+      <p>${esc(current.name)} · ${tag(who)}</p>
+      <p>${last ? esc(last.description + ' · ' + new Date(last.time).toLocaleString('fr-FR')) : 'Aucune action enregistrée'}</p>
+      <form id="ad-command" autocomplete="off"><span aria-hidden="true">&gt;</span>
+        <input id="ad-input" type="text" spellcheck="false" maxlength="120" placeholder="/aide" aria-label="Commande d’administration">
+        <button type="submit" aria-label="Exécuter la commande">${icon('SendHorizontal', 19)}</button>
+      </form><div id="ad-response" role="status">Entrée pour valider · Chaque modification demande confirmation.</div>
+      </div>
+      <h3 class="st-caption ad-guide-title">Guide des commandes</h3>
+      <div class="ad-guide">${commands
+        .filter(([cmd]) => cmd !== 'admin' || who === 0)
+        .map(
+          ([cmd, args, label]) =>
+            `<button type="button" data-command="${cmd}"><code>/${cmd} <span>${args}</span></code><small>${label}</small></button>`,
+        )
+        .join('')}</div>
+      <details class="ad-rights"><summary>Clés des règles globales</summary>
+      ${Object.entries(KumoCommunity.rules)
+        .map(
+          ([key, title]) =>
+            `<button type="button" class="st-row st-link" data-rule-command="${key}"><code>${key}</code>${description(title)}${m.policy[key] ? 'on' : 'off'}</button>`,
+        )
+        .join('')}</details>`;
+  }
+  function commandEvents() {
+    const input = $('#ad-input'),
+      output = $('#ad-response');
+    function suggest() {
+      const term = input.value.trim().split(/\s+/)[0].replace(/^\//, '').toLowerCase();
+      for (const item of pane.querySelectorAll('[data-command]'))
+        item.hidden = !item.dataset.command.startsWith(term);
+    }
+    input.oninput = suggest;
+    input.focus({ preventScroll: true });
+    for (const item of pane.querySelectorAll('[data-command],[data-rule-command]')) {
+      item.onclick = () => {
+        const key = item.dataset.ruleCommand;
+        const [cmd, args] = commands.find(([id]) => id === item.dataset.command) || [];
+        input.value = key
+          ? '/regle ' + key + (data.moderation.policy[key] ? ' off' : ' on')
+          : '/' + cmd + ' ' + args;
+        input.focus();
+        const pos = input.value.indexOf('@pseudo');
+        if (pos >= 0) input.setSelectionRange(pos + 1, pos + 7);
+        suggest();
+      };
+    }
+    $('#ad-command').onsubmit = (e) => {
+      e.preventDefault();
+      if (!data?.moderation) return;
+      if (input.value.trim() === '/aide') {
+        input.value = '';
+        suggest();
+        output.textContent =
+          'Sélectionne un exemple puis remplace @pseudo par un nom ou un identifiant K-000000.';
+        return;
+      }
+      try {
+        const { summary, action, ...values } = KumoCommunity.command(data.moderation, input.value, who);
+        if (action === 'members') {
+          actor = values.member;
+          subsection = 'members';
+          return goPage('admin');
+        }
+        const label = commands.find(
+          ([key]) => key === input.value.trim().toLowerCase().replace(/^\//, '').split(/\s+/)[0],
+        )[2];
+        const intent =
+          action === 'role'
+            ? values.value
+              ? 'Donner le rôle ADMIN ?'
+              : 'Retirer le rôle ADMIN ?'
+            : action === 'timeout'
+              ? values.minutes
+                ? 'Suspendre pendant ' + values.minutes + ' min ?'
+                : 'Rétablir l’écriture ?'
+              : 'Confirmer la commande ?';
+        const message =
+          action === 'role'
+            ? values.value
+              ? 'Cet accès permet de modifier les règles, de gérer les serveurs et de bannir des comptes.'
+              : 'Le compte perdra ses droits de modération globale.'
+            : action === 'timeout' || action === 'policy'
+              ? ''
+              : label;
+        confirmAction(intent, summary + (message ? ' · ' + message : ''), 'Confirmer', () =>
+          moderate(action, values),
+        );
+      } catch (error) {
+        output.textContent = error.message;
+        input.focus();
+      }
+    };
+  }
   function adminView() {
     const m = data.moderation;
     if (!m) return '';
     const tabs = `<div class="st-tabs ad-tabs" role="group" aria-label="Administration">${[
+      ['terminal', '>_ Console'],
       ['members', 'Comptes'],
       ['spaces', 'Espaces'],
       ['policy', 'Règles'],
@@ -698,6 +931,7 @@ const KumoSettings = (() => {
         <span>${icon('Hash', 15)} ${m.spaces.length} espace${m.spaces.length === 1 ? '' : 's'}</span>
         ${action('admin-refresh', '', 'RefreshCw', 'icon', 'aria-label="Actualiser les données" title="Actualiser les données"')}
       </div>`;
+    if (subsection === 'terminal') return tabs + terminalView(m);
     if (subsection === 'policy') return tabs + adminRules(m.policy);
     if (subsection === 'spaces') return tabs + adminSpace(m);
     if (subsection === 'history') {
@@ -773,18 +1007,33 @@ const KumoSettings = (() => {
       ${p.createdAt ? ' · ' + new Date(p.createdAt).toLocaleDateString('fr-FR') : ''}</div><b>${p.banned ? 'Banni' : p.id === 0 ? 'Fondateur' : p.admin ? 'ADMIN' : timedOut ? 'Écriture suspendue' : 'Membre'}</b></div>` +
       group(
         'Rôle et badges',
-        `<label class="st-row">${description('ADMIN', p.id === 0 ? 'Le fondateur conserve ce rôle.' : 'Accès aux paramètres de modération.')}<input type="checkbox" role="switch" id="admin-role" ${p.admin ? 'checked' : ''} ${who === 0 && p.id !== 0 && !p.banned ? '' : 'disabled'}></label>
+        `<p class="hint">Le rôle ADMIN est réservé au fondateur.</p>
       <label class="st-row">${description('Langue')}<select id="admin-lang" ${protectedAccount ? 'disabled' : ''}>${languages(p.langue)}</select></label>` +
           badges +
           link('tab-badges', 'Gérer les badges personnalisés', '', 'Sparkles'),
       ) +
       timeout +
+      (canManage && !p.banned && !p.admin
+        ? `<details class="ad-rights"><summary>Autorisations individuelles · ${p.denied.length} restriction(s)</summary>
+        <p class="st-intro">Une règle globale désactivée reste prioritaire.</p>
+        <div class="st-set">${Object.entries(KumoCommunity.rules)
+          .filter(([k]) => k !== 'registrations')
+          .map(
+            ([k, title]) =>
+              `<label class="st-row">${description(title, m.policy[k] ? '' : 'Désactivé sur tout l’hôte')}<input type="checkbox" role="switch" data-permission="${k}" ${p.denied.includes(k) ? '' : 'checked'}></label>`,
+          )
+          .join('')}</div></details>`
+        : '') +
       (canManage
         ? group(
             'Modération',
             p.banned
               ? link('unban', 'Lever le bannissement', 'Autoriser à nouveau les connexions', 'UserRoundCheck')
               : link('kick', 'Déconnecter', 'Fermer toutes les sessions de ce compte', 'LogOut') +
+                  `<label class="st-row">${description('Retirer un élément du profil')}
+                    <select id="clear-field"><option selected disabled value="">Choisir</option>
+                    <option value="photo">Photo</option><option value="banner">Bannière</option>
+                    <option value="bio">Bio</option><option value="activity">Activité</option></select></label>` +
                   link(
                     'clear-profile',
                     'Modérer le profil',
@@ -816,7 +1065,8 @@ const KumoSettings = (() => {
   function badgeForm(b) {
     return `<form class="st-row badge-form" data-id="${b?.id || ''}">
       <input type="color" name="color" value="${b?.color || '#94a9ff'}" aria-label="Couleur du badge">
-      <input type="text" name="name" maxlength="20" required value="${esc(b?.name || '')}" placeholder="Nom du badge" aria-label="Nom du badge">
+      <div class="ad-badge-fields"><input type="text" name="name" maxlength="20" required value="${esc(b?.name || '')}" placeholder="Nom du badge" aria-label="Nom du badge">
+      <input type="text" name="description" maxlength="160" placeholder="Comment l’obtenir ?" aria-label="Description du badge" value="${esc(b?.description || '')}"></div>
       <button type="submit" class="secondary compact">${b ? 'Modifier' : 'Créer'}</button>
       ${b ? action('delete-badge', '', 'Trash2', 'icon', 'aria-label="Supprimer le badge"') : ''}</form>`;
   }
@@ -884,6 +1134,7 @@ const KumoSettings = (() => {
   }
   function adminEvents() {
     if (!data.moderation) return;
+    if ($('#ad-command')) commandEvents();
     const history = $('#admin-history');
     if (history)
       history.oninput = () => {
@@ -920,6 +1171,33 @@ const KumoSettings = (() => {
     }
     const space = $('#admin-space');
     if (space) {
+      const identity = $('#ad-identity'),
+        transfer = $('#ad-transfer');
+      const room = data.moderation.spaces.find((s) => s.id === selectedSpace);
+      if (identity)
+        identity.onsubmit = (e) => {
+          e.preventDefault();
+          const fields = Object.fromEntries(new FormData(identity));
+          confirmAction(
+            'Modifier le serveur ?',
+            room.name + ' → ' + fields.name + ' · ' + fields.color,
+            'Modifier',
+            () => moderate('space-identity', { server: room.id, owner: room.owner, ...fields }),
+          );
+        };
+      if (transfer)
+        transfer.onchange = () => {
+          const member = Number(transfer.value);
+          const name = transfer.selectedOptions[0].textContent;
+          transfer.value = '';
+          confirmAction(
+            'Transférer la propriété de ' + room.name + ' ?',
+            name +
+              ' aura accès à tous les salons et aux réglages de ce serveur. Ses restrictions vocales seront levées et le code d’invitation sera révoqué. Les autres rôles seront conservés.',
+            'Transférer',
+            () => moderate('space-transfer', { server: room.id, owner: room.owner, member }),
+          );
+        };
       space.onchange = () => {
         selectedSpace = space.value;
         goPage('admin');
@@ -931,6 +1209,19 @@ const KumoSettings = (() => {
           (s.name + ' ' + m.members[s.owner]?.name).toLowerCase().includes(term),
         );
         narrowAdminList(space, list, spaceOptions);
+      };
+      $('#admin-space-slow').onchange = (e) => {
+        const value = Number(e.target.value);
+        const server = selectedSpace;
+        e.target.value = data.moderation.spaces.find((room) => room.id === server).slow;
+        confirmAction(
+          'Modifier le mode lent ?',
+          value
+            ? 'Délai entre deux publications dans cet espace · ' + value + ' s.'
+            : 'Lever le délai propre à cet espace.',
+          'Confirmer',
+          () => moderate('space-slow', { server, value }),
+        );
       };
       $('#admin-lock').onchange = (e) => {
         const server = selectedSpace;
@@ -969,20 +1260,6 @@ const KumoSettings = (() => {
         actor = Number(choose.value);
         goPage('admin');
       };
-      $('#admin-role').onchange = (e) => {
-        const value = e.target.checked;
-        const member = actor,
-          p = data.moderation.members.find((u) => u.id === member);
-        e.target.checked = !value;
-        confirmAction(
-          value ? 'Donner le rôle ADMIN ?' : 'Retirer le rôle ADMIN ?',
-          value
-            ? p.name + ' pourra changer les règles de l’hôte, gérer les espaces et bannir des comptes.'
-            : p.name + ' perdra son accès à la modération.',
-          'Confirmer',
-          () => moderate('role', { member, value }),
-        );
-      };
       const timeout = $('#admin-timeout');
       if (timeout)
         timeout.onchange = () => {
@@ -1000,6 +1277,31 @@ const KumoSettings = (() => {
             () => moderate('timeout', { member, minutes }),
           );
         };
+      const field = $('#clear-field');
+      if (field)
+        field.onchange = () => {
+          const member = actor,
+            key = field.value;
+          const summary = field.selectedOptions[0].textContent + ' · ' + data.moderation.members[member].name;
+          field.value = '';
+          confirmAction('Retirer cet élément ?', summary, 'Retirer', () =>
+            moderate('clear-field', { member, key }),
+          );
+        };
+      for (const input of pane.querySelectorAll('[data-permission]')) {
+        input.onchange = () => {
+          const key = input.dataset.permission,
+            member = actor,
+            value = input.checked;
+          input.checked = !value;
+          confirmAction(
+            value ? 'Lever cette restriction ?' : 'Restreindre ce compte ?',
+            data.moderation.members[member].name + ' · ' + KumoCommunity.rules[key],
+            'Confirmer',
+            () => moderate('permission', { member, key, value }),
+          );
+        };
+      }
       $('#admin-lang').onchange = (e) =>
         moderate('language', { member: actor, langue: e.target.value }).catch((error) =>
           feedback(error.message, true),
@@ -1071,7 +1373,7 @@ const KumoSettings = (() => {
   pane.addEventListener('input', (e) => {
     if (e.target.id === 'st-volume') {
       pane.querySelector('output').textContent = e.target.value + '%';
-      for (const peer of Voice.peers.values()) peer.audio.volume = Number(e.target.value) / 100;
+      Voice.setVolume(Number(e.target.value));
     }
   });
   pane.addEventListener('change', async (e) => {
@@ -1213,7 +1515,7 @@ const KumoSettings = (() => {
       open();
     }
   });
-  return { open, card, sync, tone, languages, ageInfo };
+  return { open, terminal, card, sync, tone, languages, ageInfo };
 })();
 // La date complète reste accessible au survol, au clavier et au toucher.
 (() => {

@@ -403,7 +403,76 @@ window.KumoSpaces = (() => {
       );
   }
 
+  const { categories, categoryOf } = KumoSpacesModel;
+  const byCategory = (s, id) => s.channels.filter((c) => categoryOf(c) === id);
+  function categoryMarkup(s, category) {
+    const { id, name, color } = category;
+    const list = byCategory(s, id);
+    if (!list.length && (!admin() || (id === '0' && !color))) return '';
+    const closed = folded.has(s.id + id);
+    return `<section class="group" style="--sp-color:${color || s.color || 'var(--accent)'}">
+      <div class="category" data-category="${id}">
+        <button data-act="collapse" data-id="${id}" aria-expanded="${!closed}">
+          ${icon(closed ? 'ChevronRight' : 'ChevronDown', 15)}<span class="cut">${esc(name)}</span>
+        </button>
+        ${
+          admin()
+            ? `<button class="icon sp-edit-category" title="Modifier la catégorie" aria-label="Modifier ${esc(name)}">${icon('Pencil', 14)}</button>` +
+              button('add-channel', 'Plus', 'Créer un salon · ' + name, id, '', 17)
+            : ''
+        }
+      </div>
+      ${list
+        .filter((c) => !closed || cid === c.id || Voice.room === c.id)
+        .map((c) => {
+          const count = unread(c.id),
+            active = cid === c.id,
+            audio = c.group === 2;
+          const state = active ? ' active' : Voice.room === c.id ? ' connected' : '';
+          return `<button class="channel${state}${count ? ' unread' : ''}" data-act="${audio ? 'voice' : 'channel'}"
+            data-id="${c.id}" aria-pressed="${active || Voice.room === c.id}" style="--sp-room:${c.color || 'var(--sp-color)'}">
+            ${icon(c.icon, 20)}<span class="cut">${esc(c.name)}</span>
+            ${count > 1 ? '<span class="count">' + count + '</span>' : count ? '<span class="new-dot"></span>' : muted[profileKey(c.id)] ? icon('BellOff', 15) : ''}
+          </button>${audio ? KumoVoiceControls.rows(s, c) : ''}`;
+        })
+        .join('')}
+      ${!closed && !list.length ? '<button class="add-first" data-act="add-channel" data-id="' + id + '">' + icon('Plus', 16) + 'Créer un salon</button>' : ''}
+    </section>`;
+  }
+
   function sidebar(s) {
+    $('#channels').innerHTML =
+      categories(s)
+        .map((c) => categoryMarkup(s, c))
+        .join('') +
+      (admin()
+        ? `<button class="add-first sp-new-category" data-act="add-category">${icon('Plus', 16)}Créer une catégorie</button>`
+        : '');
+    if (s.color) $('#server .banner')?.style.setProperty('--sp-server', s.color);
+    for (const header of document.querySelectorAll('#channels [data-category]')) {
+      if (!admin()) break;
+      const key = header.dataset.category;
+      header.querySelector('.sp-edit-category').onclick = () => editCategory(key);
+      header.oncontextmenu = (e) => {
+        e.preventDefault();
+        editCategory(key);
+      };
+      header.ondragover = (e) => {
+        if (!$('#channels .sp-dragging')) return;
+        e.preventDefault();
+        clearDrop();
+        header.classList.add('sp-after');
+      };
+      header.ondragleave = (e) => {
+        if (!header.contains(e.relatedTarget)) clearDrop();
+      };
+      header.ondrop = (e) => {
+        e.preventDefault();
+        const id = e.dataTransfer.getData('application/x-kumo-room');
+        clearDrop();
+        if (id && id === $('#channels .sp-dragging')?.dataset.id) move(id, key, null, false);
+      };
+    }
     $('#server').insertAdjacentHTML(
       'beforeend',
       button('kg-settings', 'Settings', 'Paramètres du serveur', '', 'sp-gear', 18),
@@ -442,7 +511,7 @@ window.KumoSpaces = (() => {
       row.ondragover = (e) => {
         const source = $('#channels .sp-dragging');
         clearDrop();
-        if (!source || source === row || source.dataset.act !== row.dataset.act) return;
+        if (!source || source === row) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         const r = row.getBoundingClientRect();
@@ -457,9 +526,9 @@ window.KumoSpaces = (() => {
         const after = row.classList.contains('sp-after');
         clearDrop();
         if (!id || id !== $('#channels .sp-dragging')?.dataset.id || id === room.id) return;
-        const others = channels().filter((c) => c.group === room.group && c.id !== id);
+        const others = byCategory(s, categoryOf(room)).filter((c) => c.id !== id);
         const next = others[others.findIndex((c) => c.id === room.id) + Number(after)];
-        move(id, room.group, next?.id, false);
+        move(id, categoryOf(room), next?.id, false);
       };
     }
   }
@@ -469,15 +538,20 @@ window.KumoSpaces = (() => {
       .forEach((el) => el.classList.remove('sp-before', 'sp-after'));
   }
   function nudge(id, delta, inSettings) {
-    const group = channels().find((c) => c.id === id)?.group;
-    const peers = channels().filter((c) => c.group === group);
+    const current = channels().find((c) => c.id === id);
+    if (!current) return;
+    const group = categoryOf(current);
+    const peers = byCategory(server(), group);
     const i = peers.findIndex((c) => c.id === id);
     if (i < 0 || !peers[i + delta]) return;
     return move(id, group, peers[i + (delta === 1 ? 2 : -1)]?.id, inSettings);
   }
   async function move(id, group, before, inSettings) {
     const space = sid;
-    if (!admin() || !(await commit({ type: 'space-move', server: space, id, group, before: before ?? null })))
+    if (
+      !admin() ||
+      !(await commit({ type: 'space-move', server: space, id, category: group, before: before ?? null }))
+    )
       return;
     if (sid !== space) return;
     folded.delete(sid + group);
@@ -527,7 +601,23 @@ window.KumoSpaces = (() => {
             case 'room':
               return editChannel(key);
             case 'room-new':
-              return editChannel(null, Number(key));
+              return editChannel(null, key);
+            case 'category':
+              return editCategory(key);
+            case 'category-delete':
+              return deleteCategory(key);
+            case 'category-move':
+              if (
+                await commit({ type: 'space-rank-category', server: space, id: key, delta: Number(delta) })
+              ) {
+                drawSidebar();
+                if (form.isConnected && dialog.open) settings('rooms', key);
+              }
+              break;
+            case 'soundboard':
+              return KumoSoundboard.open(space);
+            case 'voice':
+              return KumoVoiceControls.controls(space, Number(key), () => settings('members', key));
             case 'room-move':
               return nudge(key, Number(delta), true);
             case 'role':
@@ -551,6 +641,7 @@ window.KumoSpaces = (() => {
         const result = save(v);
         if (!result || !(await commit({ ...result.op, server: space }))) return;
         if (KumoGroups.reconcile()) return;
+        if (result.op.category != null) folded.delete(space + result.op.category);
         render(atEnd());
         if (!form.isConnected || !dialog.open) return;
         if (result.tab) settings(result.tab, result.focus);
@@ -586,40 +677,65 @@ window.KumoSpaces = (() => {
         s.id !== 'home-' + who
           ? `<button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le serveur</button>`
           : '';
-      if (!admin()) return mount(tab, heading(s.name, inviteBtn) + summary + leave);
+      const board = action('soundboard', 'Soundboard', 'Music', '', 'secondary wide');
+      if (!admin()) return mount(tab, heading(s.name, inviteBtn) + summary + board + leave);
       const form = mount(
         tab,
-        field('Nom du serveur', 'name', '', s.name) +
+        '<div class="sp-identity">' +
+          field('Nom du serveur', 'name', '', s.name) +
+          tint(s.color) +
+          '</div>' +
           KumoGroups.icons(s.emblem, false, !!s.logo) +
           summary +
+          board +
           finish() +
           leave,
         (v) => ({
-          op: { type: 'space-settings', name: v.get('name'), emblem: v.get('emblem'), photo: v.get('photo') },
+          op: {
+            type: 'space-settings',
+            color: v.get('color'),
+            name: v.get('name'),
+            emblem: v.get('emblem'),
+            photo: v.get('photo'),
+          },
         }),
       );
       attachPhoto(form, s);
     } else if (tab === 'rooms') {
+      const list = categories(s);
       mount(
         tab,
         (admin()
-          ? '<p class="hint">Glisse les salons dans la barre latérale ou utilise les flèches ici. Un clic droit sur un salon ouvre ses réglages.</p>'
+          ? action('category', 'Créer une catégorie', 'Plus', '', 'primary wide') +
+            '<p class="hint">Les flèches changent l’ordre. Clique sur un nom pour le modifier ou déplacer le salon dans une autre catégorie.</p>'
           : '') +
-          groups
-            .map((group, i) => {
-              const list = s.channels.filter((c) => c.group === i);
-              if (!list.length && !admin()) return '';
-              return (
-                heading(group, admin() ? action('room-new', 'Créer', 'Plus', i) : '') +
-                list
-                  .map(
-                    (c, j) => `<div class="sp-row">
-              <button type="button" data-manage="room" data-key="${c.id}" ${admin() ? '' : 'disabled'}>${icon(c.icon, 17)}<span class="cut">${esc(c.name)}</span>
-              ${c.access != null || c.writers != null ? icon('LockKeyhole', 14) : ''}${admin() ? icon('Pencil', 15) : ''}</button>
-              ${admin() ? arrows(c.id, 'room-move', j > 0, j + 1 < list.length, c.name) : ''}</div>`,
-                  )
-                  .join('')
-              );
+          list
+            .map(({ id, name, color }, i) => {
+              const rooms = byCategory(s, id);
+              if (!rooms.length && !admin()) return '';
+              return `<section class="sp-block" style="--sp-color:${color || s.color || 'var(--accent)'}">
+            <div class="sp-row sp-category">
+              <button type="button" data-manage="category" data-key="${id}" ${admin() ? '' : 'disabled'}>
+                <i></i><span class="cut">${esc(name)}</span>${admin() ? icon('Pencil', 15) : ''}
+              </button>
+              ${
+                admin()
+                  ? arrows(id, 'category-move', i > 0, i < list.length - 1, name) +
+                    `<button type="button" class="icon" data-manage="room-new" data-key="${id}" title="Créer un salon" aria-label="Créer un salon dans ${esc(name)}">${icon('Plus', 18)}</button>`
+                  : ''
+              }
+            </div>
+            ${rooms
+              .map(
+                (c, j) => `<div class="sp-row">
+              <button type="button" data-manage="room" data-key="${c.id}" ${admin() ? '' : 'disabled'} style="--sp-room:${c.color || 'var(--sp-color)'}">
+                ${icon(c.icon, 17)}<span class="cut">${esc(c.name)}</span>
+                ${c.access != null || c.writers != null ? icon('LockKeyhole', 14) : ''}${admin() ? icon('Pencil', 15) : ''}
+              </button>
+              ${admin() ? arrows(c.id, 'room-move', j > 0, j + 1 < rooms.length, c.name) : ''}</div>`,
+              )
+              .join('')}
+          </section>`;
             })
             .join(''),
       );
@@ -654,6 +770,7 @@ window.KumoSpaces = (() => {
               return `<div class="sp-row" data-account="${esc(p.name.toLowerCase())}">
             <button type="button" data-manage="member" data-key="${p.id}" ${editable ? '' : 'disabled'}>
             ${face(p, 30, true)}${username(p, true)}${editable ? icon('UserRoundCog', 17) : ''}</button>
+            ${KumoSpacesModel.canSilence(s, who, p.id) ? `<button type="button" class="icon" data-manage="voice" data-key="${p.id}" title="Gérer le vocal" aria-label="Gérer le vocal de ${esc(p.name)}">${icon(s.voiceLimits?.[p.id] ? 'MicOff' : 'Headphones', 17)}</button>` : ''}
             ${KumoSpacesModel.canRemove(s, who, p.id) ? button('kg-remove', 'UserRoundMinus', 'Retirer ' + p.name, p.id, 'danger', 17) : ''}</div>`;
             })
             .join(''),
@@ -768,19 +885,64 @@ window.KumoSpaces = (() => {
       <div>${roles.map((r) => check(key, r.id, chip(r), list?.includes(r.id))).join('')}</div>
     </fieldset>`;
   }
-  function editChannel(id, group = 1) {
+  const tint = (color) =>
+    `<label class="field">Couleur<input type="color" name="color" value="${color || '#85b9ff'}"></label>`;
+  function editCategory(key) {
+    if (!admin()) return;
+    const s = server(),
+      category = categories(s).find((c) => c.id === key);
+    if (key && !category) return settings('rooms');
+    const form = mount(
+      'rooms',
+      heading(category ? 'Modifier la catégorie' : 'Créer une catégorie') +
+        '<div class="sp-identity">' +
+        field('Nom de la catégorie', 'name', 'Ex. Soirées jeux', category?.name) +
+        tint(category?.color || s.color) +
+        '</div>' +
+        '<p class="hint">Une catégorie peut réunir des salons textuels et vocaux. Sa couleur s’applique aux salons sans couleur personnalisée.</p>' +
+        finish(category ? 'Enregistrer' : 'Créer la catégorie', 'rooms') +
+        (category
+          ? byCategory(s, key).length
+            ? '<p class="hint">Pour supprimer cette catégorie, déplace d’abord ses salons.</p>'
+            : action('category-delete', 'Supprimer la catégorie', 'Trash2', key, 'option danger kg-leave')
+          : ''),
+      (v) => ({
+        op: { type: 'space-category', id: category?.id, name: v.get('name'), color: v.get('color') },
+        tab: 'rooms',
+        focus: category?.id,
+      }),
+    );
+    form.elements.namedItem('name').select();
+  }
+  function deleteCategory(key) {
+    const category = categories(server()).find((c) => c.id === key);
+    if (!category || !admin()) return settings('rooms');
+    mount(
+      'rooms',
+      heading('Supprimer « ' + category.name + ' » ?') +
+        '<p class="hint">Cette catégorie est vide.</p>' +
+        finish('Supprimer', 'rooms'),
+      () => ({ op: { type: 'space-delete-category', id: key }, tab: 'rooms' }),
+    );
+  }
+  function editChannel(id, category = '1') {
     if (!admin()) return;
     const room = channels().find((c) => c.id === id);
     if (id && !room) return notify('Salon introuvable.');
     const removable =
       room && (room.group !== 1 || channels().some((c) => c.group === 1 && c.access == null && c.id !== id));
+    const list = categories(server());
+    const selected = list.find((c) => c.id === (room ? categoryOf(room) : String(category))) || list[0];
     const form = mount(
       'rooms',
       heading(room ? 'Modifier le salon' : 'Créer un salon') +
+        '<div class="sp-identity">' +
         field('Nom du salon', 'name', 'Ex. bons-plans', room?.name) +
-        (!room
-          ? `<label class="field">Catégorie<select name="category">${groups.map((label, i) => `<option value="${i}" ${i === group ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`
-          : '') +
+        tint(room?.color || selected.color || server().color) +
+        '</div>' +
+        check('inherit', 'yes', 'Utiliser la couleur de la catégorie', !room?.color) +
+        `<div class="sp-selects"><label class="field">Catégorie<select name="category">${list.map((c) => `<option value="${c.id}" ${c.id === selected.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="field">Type<select name="kind" ${room ? 'disabled' : ''}><option value="1">Textuel</option><option value="2" ${(room ? room.group === 2 : selected.id === '2') ? 'selected' : ''}>Vocal</option></select></label></div>` +
         `<div id="sp-topic">${field('Description', 'topic', 'Facultative', room?.topic, 80, false)}</div>` +
         accessChoice('access', 'Voir et rejoindre le salon', room?.access) +
         accessChoice('writers', 'Écrire dans le salon', room?.writers) +
@@ -790,7 +952,7 @@ window.KumoSpaces = (() => {
           ? `<button type="button" class="option danger kg-leave" data-act="kg-delete-channel" data-id="${id}">${icon('Trash2', 17)}Supprimer le salon</button>`
           : ''),
       (v) => {
-        const group = room?.group ?? Number(v.get('category'));
+        const group = room?.group ?? Number(v.get('kind'));
         const key = id || KumoStore.uuid();
         let name = v.get('name').trim();
         if (group !== 2) name = name.toLowerCase().replace(/^#+/, '').trim().replace(/\s+/g, '-');
@@ -807,6 +969,8 @@ window.KumoSpaces = (() => {
             type: id ? 'edit-channel' : 'channel',
             id: key,
             group,
+            category: v.get('category'),
+            color: v.has('inherit') ? null : v.get('color'),
             name,
             topic: group === 2 ? '' : v.get('topic'),
             access: read('access'),
@@ -817,8 +981,12 @@ window.KumoSpaces = (() => {
         };
       },
     );
+    form.elements.color.oninput = () => (form.elements.inherit.checked = false);
     const refresh = () => {
-      const voice = (room?.group ?? Number(form.elements.category.value)) === 2;
+      if (form.elements.inherit.checked)
+        form.elements.color.value =
+          list.find((c) => c.id === form.elements.category.value)?.color || server().color || '#85b9ff';
+      const voice = form.elements.kind.value === '2';
       $('#sp-topic').hidden = voice;
       form.elements.writersMode.closest('fieldset').hidden = voice;
       for (const select of form.querySelectorAll('.sp-access select'))
@@ -835,6 +1003,7 @@ window.KumoSpaces = (() => {
     attachPhoto,
     settings,
     editChannel,
+    editCategory,
     sidebar,
     composer,
     badge,

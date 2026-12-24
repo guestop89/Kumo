@@ -64,21 +64,34 @@ async function installBridge() {
   setInterval(() => gate.inspect().catch(() => {}), 60000).unref();
   const checked = (e) => e.senderFrame === e.sender.mainFrame && e.senderFrame.url === entry;
   const media = require('./media.cjs');
-  let poll,
-    lastPoll = -Infinity;
-  ipcMain.handle('kumo:now-playing', async (event) => {
-    const id = event.sender.id;
-    if (!checked(event) || gate.required() || !service.canShareActivity(id)) return null;
-    if (Date.now() - lastPoll > 4000) {
-      lastPoll = Date.now();
-      poll = media.nowPlaying();
-    }
-    const result = await poll;
-    return service.canShareActivity(id) ? result : null;
-  });
+  for (const [type, read] of Object.entries({
+    'now-playing': (art) =>
+      media.nowPlaying(process.platform, undefined, art ? require('electron').nativeImage : null),
+    'current-game': (custom) => media.currentGame(process.platform, undefined, custom),
+  })) {
+    const polls = new Map();
+    ipcMain.handle('kumo:' + type, async (event, art = false) => {
+      const id = event.sender.id;
+      if (!checked(event) || gate.required() || !service.canShareActivity(id)) return null;
+      const owner = service.user(id);
+      const covers = type === 'now-playing' && art === true;
+      const custom = type === 'current-game' && Array.isArray(art) ? art.slice(0, 12) : null;
+      const config = JSON.stringify(custom);
+      const current = polls.get(covers);
+      if (
+        !current ||
+        current.owner !== owner ||
+        current.config !== config ||
+        Date.now() - current.time > 4000
+      )
+        polls.set(covers, { owner, config, time: Date.now(), result: read(custom || covers) });
+      const value = await polls.get(covers).result;
+      return owner === service.user(id) && service.canShareActivity(id) ? value : null;
+    });
+  }
   ipcMain.handle('kumo:smtp', async (event, operation, config) => {
-    if (gate.required() || !checked(event) || service.user(event.sender.id) !== 0)
-      return { error: 'Réservé au premier compte de cet ordinateur.' };
+    if (gate.required() || !checked(event) || !service.isFounder(event.sender.id))
+      return { error: 'Réservé au fondateur.' };
     try {
       return await mail.configure(operation, config);
     } catch (e) {
@@ -111,8 +124,8 @@ async function installBridge() {
     }
   });
   ipcMain.handle('kumo:network', async (event, action) => {
-    if (gate.required() || !checked(event) || service.user(event.sender.id) !== 0)
-      return { error: 'Seul le premier compte de ce PC peut activer le partage.' };
+    if (gate.required() || !checked(event) || !service.isFounder(event.sender.id))
+      return { error: 'Seul le fondateur peut activer le partage.' };
     if (action === 'stop') stopSharing();
     if (action === 'start' && !network) {
       const host = privateAddress(),

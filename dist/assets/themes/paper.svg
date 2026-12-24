@@ -1,0 +1,13 @@
+<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="paper" x2=".1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#eef1f5"/><stop offset="1" stop-color="#a7b3c2"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#aebac7"/><stop offset=".38" stop-color="#f7fafb"/><stop offset=".71" stop-color="#c1cbd6"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <filter id="shade" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="-24" dy="-9" stdDeviation="30" flood-color="#3d5267" flood-opacity=".28"/></filter><path filter="url(#shade)" id="curve" d="M-600 700C645 1340 381-23 1564-177L1940 1184H-600Z" fill="url(#paper)" stroke="#fff" stroke-width="1.4"/>
+  </defs>
+  <rect width="1600" height="900" fill="url(#edge)"/>
+  <use href="#curve" transform="translate(-534 -187)"/><use href="#curve" transform="translate(-369 -141)"/>
+  <use href="#curve" transform="translate(-254 -86)"/><use href="#curve" transform="translate(-137 -40)"/>
+  <use href="#curve"/><use href="#curve" transform="translate(94 50)"/>
+  <use href="#curve" transform="translate(191 102)"/><use href="#curve" transform="translate(289 168)"/>
+  <use href="#curve" transform="translate(385 228)"/>
+</svg>

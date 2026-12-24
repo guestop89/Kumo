@@ -1,0 +1,121 @@
+.brand .preview-tag {
+  font: 680 11px/1.35 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  padding: 4px 8px;
+  opacity: 0.88;
+  border-radius: 20px;
+}
+#kumo-festival {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  z-index: 9999;
+  pointer-events: auto;
+  color: #fff4ef;
+  background: radial-gradient(ellipse at 50% 70%, #854fbcda, #372765e8 45%, #101237f7);
+  display: grid;
+  place-items: center;
+  animation: nova-fade 5.3s both;
+}
+#kumo-festival button {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  pointer-events: auto;
+  color: white;
+  background: #181139ad;
+  border: 1px solid #fff4;
+  border-radius: 22px;
+  font-size: 14px;
+}
+#kumo-festival .nova-shine {
+  position: absolute;
+  width: 155vmax;
+  height: 155vmax;
+  background: repeating-conic-gradient(from 25deg, #fbd4ff00 0deg, #ffe6bc26 9deg, #0000 10deg, #0000 20deg);
+  mask-image: radial-gradient(closest-side, black 10%, transparent 73%);
+  animation: nova-rotate 16s linear infinite;
+}
+.nova-trail {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.nova-trail i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--nova-size);
+  height: var(--nova-size);
+  margin: calc(-0.5 * var(--nova-size));
+}
+.nova-trail b {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url(assets/stellar.webp) 0 0/800% 400% no-repeat;
+}
+.nova-announce {
+  text-align: center;
+  z-index: 1;
+  transform: rotate(-5deg);
+  line-height: 1;
+  text-shadow:
+    0 6px 0 #712671,
+    0 12px 35px #33133e;
+  font-family: var(--display);
+}
+.nova-announce div {
+  font-weight: 770;
+  font-size: clamp(20px, 5vmin, 64px);
+  animation: nova-pop 0.7s 0.1s both;
+}
+.nova-announce strong {
+  display: block;
+  font-weight: 900;
+  letter-spacing: -0.065em;
+  font-size: clamp(42px, 12vmin, 160px);
+  animation: nova-pop 0.7s 0.58s both;
+}
+.nova-announce em {
+  display: inline-block;
+  color: #ffde84;
+  animation: nova-pop 0.8s 0.9s both;
+}
+@keyframes nova-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(0.6em) scale(0.82);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-0.1em) scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes nova-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes nova-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  9%,
+  88% {
+    opacity: 1;
+  }
+}

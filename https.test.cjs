@@ -62,10 +62,10 @@ async function listen(t, service, invite) {
 test('HTTP limité à la boucle locale et fichiers de thèmes autorisés', async (t) => {
   assert.throws(() => makeServer({}, '192.168.3.5'), /HTTP/);
   const local = await listen(t, {}, '');
-  assert.equal((await local.send('/assets/themes/creme.svg')).mime, 'image/svg+xml');
+  assert.equal((await local.send('/assets/themes/light.svg')).mime, 'image/svg+xml');
   assert.equal((await local.send('/assets/sky.webp')).mime, 'image/webp');
   assert.equal((await local.send('/assets/themes/aurore.webp')).status, 404);
-  assert.equal((await local.send('/assets/themes/aurore.svg')).mime, 'image/svg+xml');
+  assert.equal((await local.send('/assets/themes/liquid.svg')).mime, 'image/svg+xml');
   assert.equal((await local.send('/assets/themes/fraunces.woff2')).mime, 'font/woff2');
   assert.equal((await local.send('/assets/%2e%2e/%2e%2e/server.cjs')).status, 404);
   assert.equal((await local.send('/')).status, 200);

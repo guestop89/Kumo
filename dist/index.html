@@ -9,21 +9,24 @@
     <link rel="icon" href="assets/kumo.svg" type="image/svg+xml" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <link rel="stylesheet" href="style.css" />
     <script defer src="icons.js"></script>
     <script defer src="e2ee.js"></script>
+    <script defer src="badges.js"></script>
     <script defer src="community.js"></script>
     <script defer src="spaces-model.js"></script>
+    <script defer src="soundboard-model.js"></script>
     <script defer src="model.js"></script>
     <script defer src="accounts.js"></script>
     <script defer src="storage.js"></script>
     <script defer src="voice.js"></script>
+    <script defer src="voice-controls.js"></script>
+    <script defer src="soundboard.js"></script>
     <link rel="stylesheet" href="night.css" />
     <link rel="stylesheet" href="groups.css" />
     <link rel="stylesheet" href="privacy.css" />
-    <link rel="stylesheet" href="themes.css" />
     <script defer src="themes.js"></script>
     <script defer src="groups.js"></script>
     <link rel="stylesheet" href="spaces.css" />
@@ -32,6 +35,10 @@
     <script defer src="friends.js"></script>
     <link rel="stylesheet" href="activity.css" />
     <link rel="stylesheet" href="layout.css" />
+    <link rel="stylesheet" href="soundboard.css" />
+    <link rel="stylesheet" href="themes.css" />
+    <link rel="stylesheet" href="celebrate.css" />
+    <script defer src="celebrate.js"></script>
     <script defer src="app.js"></script>
     <script defer src="layout.js"></script>
     <script defer src="activity-core.js"></script>
@@ -44,8 +51,9 @@
     <script defer src="privacy.js"></script>
   </head>
   <body>
+    <div id="kumo-start" aria-hidden="true"><img src="assets/kumo.svg" width="84" height="84" alt=""></div>
     <section id="gate" aria-label="Compte Kumo">
-      <div class="brand"><img src="assets/kumo.svg" alt="" width="43" height="43" />Kumo</div>
+      <div class="brand"><img src="assets/kumo.svg" alt="" width="43" height="43" />Kumo <small class="preview-tag">0.6 · Pré-alpha</small></div>
       <div class="gate-center">
         <div class="access">
           <h1 id="welcome">Connexion</h1>
@@ -122,6 +130,7 @@
             <p class="error" id="auth-error" role="alert"></p>
             <button type="submit" class="primary wide" id="submit-auth">Se connecter</button>
           </form>
+          <a class="kumo-online" href="https://kumo-entre-amis.topsiren2.chatgpt.site/" target="_blank" rel="noopener noreferrer">Ouvrir Kumo Internet ↗</a>
           <div class="signup">
             <span id="ask">Pas encore de compte ?</span> <button id="mode">Créer un compte</button>
           </div>

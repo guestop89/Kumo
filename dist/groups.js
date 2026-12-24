@@ -35,6 +35,7 @@ const KumoGroups = (() => {
     const space = data.servers.find((s) => s.channels.some((c) => c.id === Voice.room));
     if (!space) return Voice.stop();
     const room = space.channels.find((c) => c.id === Voice.room);
+    Voice.sync(space);
     for (const [id, peer] of Voice.peers) {
       if (!KumoSpacesModel.can(space, peer.user, 'read', room)) Voice.remove(id, false);
     }

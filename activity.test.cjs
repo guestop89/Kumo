@@ -24,7 +24,7 @@ test('Activité · les sessions simultanées se recouvrent, le stream commence e
   record(9500, 17000, { voice: true });
   record(190000, 191000, { app: true, voice: true });
   const result = summary(book, t + 191000, 30);
-  assert.deepEqual(result.totals, { app: 12700, voice: 18000, stream: 5500 });
+  assert.deepEqual(result.totals, { app: 12700, voice: 18000, stream: 5500, music: 0, game: 0 });
   assert.equal(result.count, 1);
 });
 test('Activité · les périodes de veille et les sauts d’horloge ne sont pas cumulés', () => {
@@ -206,4 +206,44 @@ test('Activité · aucune lecture du lecteur sans accord et aucune activité re�
   storage({ key: 'kumo.activity.1.0.123.settings' });
   assert.equal(activity.label(friend), '');
   activity.end();
+});
+test('Activité · le total conserve les durées des anciens jours mais pas leurs intervalles', () => {
+  const jan = new Date(2026, 0, 1, 7).getTime(),
+    mar = new Date(2026, 2, 31, 9).getTime();
+  const book = fresh(jan);
+  add(book, segment(jan, jan + 35000, 35000, { voice: true, game: true }));
+  add(book, segment(jan + 3000, jan + 40000, 37000, { game: true, music: true }));
+  assert.equal(summary(book, mar, 0).totals.game, 40000);
+  add(book, segment(mar, mar + 4000, 4000, { app: true, game: true }));
+  const full = summary(book, mar + 4000, 0);
+  assert.equal(full.days.length, 30);
+  assert.equal(full.count, 90);
+  assert.deepEqual(full.totals, { app: 4000, game: 44000, music: 37000, voice: 35000, stream: 0 });
+  assert.equal(summary(book, mar + 4000, 7).totals.game, 4000);
+  assert.equal(Object.keys(book.days).length, 1);
+  assert.equal(Object.keys(book.archive).length, 5);
+});
+test('Présence · aucune URL d’image distante, aucun champ inattendu, taille et teinte bornées', () => {
+  const { presence } = require('./dist/activity-core.js');
+  const raw = {
+    game: 'Test',
+    hue: '1;display:none',
+    path: 'x',
+    song: { title: 'Écoute', artist: 'Test', cover: 'https://example.test/x' },
+  };
+  assert.deepEqual(presence(raw), {
+    game: 'Test',
+    hue: 218,
+    song: { title: 'Écoute', artist: 'Test', album: '' },
+  });
+  assert.equal(
+    presence({ song: { title: 'ok', cover: 'data:image/jpeg;base64,/9j/' + 'a'.repeat(32000) } }).song.cover,
+    undefined,
+  );
+  assert.equal(
+    presence({ song: { title: 'ok', cover: 'data:image/jpeg;base64,/9j/AAAA' } }).song.cover,
+    'data:image/jpeg;base64,/9j/AAAA',
+  );
+  assert.equal(caption({ game: true }, {}, null, 'Factorio'), 'Joue à Factorio');
+  assert.equal(caption({ game: false }, {}, null, 'Factorio'), '');
 });

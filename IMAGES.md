@@ -1,9 +1,13 @@
 # Identité visuelle
 
-Le thème **Galaxy** retrouve le [ciel étoilé original](dist/assets/sky.webp) avec ses nuages et son croissant de lune. Cette illustration générée par IA pour une version antérieure de Kumo est réservée à ce thème. Les cinq autres palettes conservent leurs dégradés CSS. Les logos vectoriels de Kumo et les pictogrammes de l’interface sont conservés.
+Le [ciel étoilé](dist/assets/sky.webp) était une illustration générée par IA pour une version antérieure de Kumo. Il reste réservé à Galaxy. La teinte bleu nuit est appliquée dans les styles, sans modifier le fichier original.
 
-Le choix d’une photo dans **Paramètres → Apparence → Fond des discussions** reste local à l’appareil et au compte. Pour afficher une image aux autres membres, utilise plutôt la bannière du profil ou la photo de serveur.
+Les autres décors utilisent des formes vectorielles SVG et des effets CSS. Le [logo principal](dist/assets/kumo.svg) et ses six déclinaisons sont servis localement. Les trois mouvements de la mascotte, les transitions et les retours au clic suivent les préférences de réduction des animations.
+
+L’étoile de la commande de fête a été modélisée et animée dans Blender 4.5. Le [script de rendu](tools/star.py) décrit la géométrie, le matériau, l’éclairage et les images clés. ImageMagick assemble les 32 rendus en [planche WebP](dist/assets/stellar.webp).
+
+Une photo importée dans le thème Perso ou comme fond des discussions reste locale. Les avatars, les bannières et les photos de serveur sont destinés aux autres utilisateurs. Le partage facultatif de pochettes musicales est décrit dans le [guide](README.md#activité-et-partage).
 
 ## Licences
 
-Les icônes proviennent de [Lucide](dist/assets/lucide-license.txt). La police principale est DM Sans. Les polices Nunito, Fraunces et Pixelify Sans et leurs licences sont livrées dans le [dossier des thèmes](dist/assets/themes). Les fichiers sont chargés localement.
+Les icônes proviennent de [Lucide](dist/assets/lucide-license.txt). La police principale est [DM Sans](dist/assets/dm-sans-license.txt). Les polices Nunito, Fraunces, Inter, Manrope, Quicksand et Grenze Gotisch sont accompagnées de leurs licences dans le [dossier des thèmes](dist/assets/themes). Les polices sont chargées localement.

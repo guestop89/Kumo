@@ -1,0 +1,190 @@
+/* Le signal visuel reste distinct des alertes bloquantes. */
+.kv-flash {
+  --flash: var(--accent);
+  position: fixed;
+  z-index: 300;
+  bottom: max(86px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(380px, 90vw);
+  padding: 10px 15px;
+  color: var(--white);
+  background: color-mix(in srgb, var(--flash) 8%, var(--main));
+  border: 1px solid color-mix(in srgb, var(--flash) 38%, var(--line));
+  border-radius: 22px;
+  box-shadow: 0 5px 25px #0003;
+  font-size: 0.86rem;
+  font-weight: 620;
+  pointer-events: none;
+  animation: kv-arrive 2.2s ease both;
+}
+.kv-flash.kv-self {
+  --flash: var(--mint);
+}
+.kv-flash.kv-leave {
+  --flash: #ed9999;
+}
+.kv-flash.kv-sound {
+  --flash: #bb9bfd;
+}
+.kv-flash > svg {
+  color: var(--flash);
+}
+.kv-flash i {
+  width: 3px;
+  height: 11px;
+  margin-left: -4px;
+  background: var(--flash);
+  border-radius: 3px;
+  animation: kv-wave 0.5s ease-in-out alternate 4;
+}
+.kv-flash i:nth-last-child(2) {
+  animation-delay: 0.18s;
+  height: 16px;
+}
+.kv-flash i:last-child {
+  animation-delay: 0.28s;
+}
+@keyframes kv-arrive {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  12%,
+  86% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes kv-wave {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kv-flash,
+  .kv-flash i {
+    animation: none;
+  }
+}
+body.opt-reducedMotion .kv-flash,
+body.opt-reducedMotion .kv-flash i {
+  animation: none;
+}
+#kv-peer .sp-choice b {
+  margin-left: auto;
+  font-size: 0.87rem;
+  color: var(--sub);
+}
+#kv-peer .sp-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+#kv-peer .sp-choice[aria-pressed='true'] b {
+  color: var(--accent);
+}
+#kv-peer input[type='range'],
+.ks-modal input[type='range'] {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+  min-height: 28px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  appearance: auto;
+}
+.ks-modal output,
+#kv-peer output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.ks-modal .kg-section,
+.ks-sound {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ks-modal .kg-section {
+  margin-top: 18px;
+  margin-bottom: 8px;
+  color: var(--white);
+}
+.ks-modal .kg-section .secondary {
+  font-size: 0.85rem;
+  min-height: 34px;
+  padding-inline: 10px;
+}
+.ks-modal .hint,
+.ks-modal small {
+  color: var(--sub);
+  line-height: 1.5;
+}
+.ks-sound {
+  margin: 5px 0;
+  padding: 4px 6px;
+  background: color-mix(in srgb, var(--main) 74%, var(--raised));
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+}
+.ks-sound [data-send] {
+  min-width: 0;
+  flex: 1;
+  gap: 8px;
+  justify-content: flex-start;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 5px 8px;
+  border-radius: calc(var(--corner) * 0.75);
+}
+.ks-sound [data-send]:not(:disabled):hover {
+  background: var(--selected);
+}
+.ks-sound [data-send] svg {
+  color: var(--accent);
+}
+.ks-sound small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ks-confirm {
+  font-size: 0.81rem;
+}
+.ks-file {
+  display: block;
+  padding: 12px;
+  background: var(--main);
+  border-radius: var(--corner);
+  color: var(--soft);
+  margin: 15px 0 6px;
+}
+.ks-file input {
+  display: block;
+  margin-top: 6px;
+  max-width: 100%;
+  background: none;
+  padding: 0;
+  border: 0;
+  min-height: 30px;
+}
+.ks-file input::file-selector-button {
+  background: var(--selected);
+  color: var(--accent);
+  border-radius: 6px;
+  border: 0;
+  font-weight: 650;
+  padding: 8px;
+  cursor: pointer;
+}
+#call:not(:empty) .icon {
+  width: 29px;
+}
+#call [data-kv-board] {
+  color: var(--accent);
+}

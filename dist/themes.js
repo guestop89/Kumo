@@ -2,151 +2,318 @@
 
 window.KumoThemes = (() => {
   const themes = new Map([
-    ['nuit', 'Galaxy'],
-    ['graphite', 'Graphite'],
-    ['creme', 'Crème'],
-    ['aurore', 'Aurore'],
-    ['kawaii', 'Neko'],
-    ['pixel', 'Pixel'],
+    ['galaxy', ['Galaxy', 'Ciel étoilé · DM Sans']],
+    ['liquid', ['Liquid Frutiger', 'Verre et bulles · Quicksand']],
+    ['dark-matter', ['Dark Matter', 'Trou noir · Grenze Gotisch']],
+    ['light', ['Light', 'Gris perle · Inter']],
+    ['save', ['Save', 'Sans effets · Système']],
+    ['neko', ['Neko', 'Chats au crépuscule · Nunito']],
+    ['perso', ['Perso', 'Ton image, tes couleurs et tes polices']],
   ]);
-  const logo = (id) => (id === 'nuit' ? 'assets/kumo.svg' : 'assets/themes/' + id + '.svg');
+  const fonts = [
+    'DM Sans',
+    'Quicksand',
+    'Manrope',
+    'Inter',
+    'Nunito',
+    'Fraunces',
+    'Grenze Gotisch',
+    'Système',
+  ];
+  const defaults = {
+    base: '#000000',
+    accent: '#f7bba2',
+    second: '#c3a7fa',
+    radius: 13,
+    type: 'DM Sans',
+    display: 'Fraunces',
+    image: '',
+  };
+  const logo = (id) => (id === 'galaxy' ? 'assets/kumo.svg' : 'assets/themes/' + id + '.svg');
   const root = document.documentElement;
   const last = 'kumo.theme.last';
   let account = null;
   let changedOnLogin = false;
-  let dialog;
-  let saved = read(last) || { id: 'nuit', level: 50 };
+  const loginTheme = () => read(last) || { id: 'galaxy', level: 55, own: { ...defaults } };
+  let saved = loginTheme();
 
-  // La préférence est propre à l'appareil. Un stockage bloqué n'empêche pas de changer de thème.
   function read(key) {
     try {
       const value = JSON.parse(localStorage.getItem(key));
-      if (themes.has(value?.id) && Number.isInteger(value.level) && value.level >= 0 && value.level <= 100) {
-        return { id: value.id, level: value.level };
-      }
-    } catch {}
-    return null;
+      const id = value?.id === 'kawaii' ? 'neko' : value?.id;
+      if (!themes.has(id) || !Number.isInteger(value.level) || value.level < 0 || value.level > 100)
+        return null;
+      const own = { ...defaults },
+        custom = value.own || {};
+      for (const k of ['base', 'accent', 'second']) if (/^#[0-9a-f]{6}$/i.test(custom[k])) own[k] = custom[k];
+      for (const k of ['type', 'display']) if (fonts.includes(custom[k])) own[k] = custom[k];
+      if (Number.isInteger(custom.radius) && custom.radius >= 0 && custom.radius <= 22)
+        own.radius = custom.radius;
+      if (key !== last && /^data:image\/webp;base64,[a-z0-9+/=]+$/i.test(custom.image))
+        own.image = custom.image;
+      return { id, level: value.level, own };
+    } catch {
+      return null;
+    }
   }
 
-  function store() {
-    try {
-      const value = JSON.stringify(saved);
-      if (account) localStorage.setItem(account, value);
-      localStorage.setItem(last, value);
-    } catch {}
+  function store(value) {
+    // Une photo de compte ne doit jamais être rendue publique sur l'écran de connexion.
+    localStorage.setItem(
+      account || last,
+      JSON.stringify(account ? value : { ...value, own: { ...value.own, image: '' } }),
+    );
+    if (account && value.id !== 'perso') {
+      const own = read(last)?.own;
+      try {
+        localStorage.setItem(last, JSON.stringify({ ...value, own }));
+      } catch {}
+    }
   }
 
-  function user(id) {
-    account = id == null ? null : 'kumo.theme.account.' + id;
-    if (account && !changedOnLogin) saved = read(account) || saved;
+  function user(id, createdAt) {
+    const key = id == null ? null : 'kumo.theme.account.' + id + '.' + (createdAt || 0);
+    if (account && key !== account) saved = loginTheme();
+    account = key;
+    const previous = read(account || last);
+    if (previous && !changedOnLogin) saved = previous;
+    else if (account && saved.id !== 'perso') saved.own = previous?.own || { ...defaults };
+    else if (previous && !saved.own.image) saved.own.image = previous.own.image;
     changedOnLogin = false;
     apply(saved);
-    store();
+    try {
+      store(saved);
+    } catch {}
   }
 
   function updateLogos() {
     const src = logo(root.dataset.theme);
-    for (const img of document.querySelectorAll('.brand img, .dm-title img, .tile.home img, .st-brand img')) {
+    for (const img of document.querySelectorAll(
+      '.brand img, .dm-title img, .tile.home img, .st-brand img, #kumo-start img',
+    ))
       if (img.getAttribute('src') !== src) img.src = src;
-    }
   }
 
-  function apply({ id, level }) {
+  // Contraste relatif des couleurs sRGB, y compris pour les boutons dégradés.
+  function luminance(hex) {
+    const [r, g, b] = hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => {
+        const v = parseInt(pair, 16) / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  }
+  const font = (name) => (name === 'Système' ? 'system-ui, sans-serif' : '"' + name + '", sans-serif');
+  function apply({ id, level, own }) {
+    const light = luminance(own.base) > 0.179;
+    const button = luminance(own.accent) > 0.179;
+    const vars = {
+      base: own.base,
+      accent: own.accent,
+      second: own.second,
+      radius: own.radius + 'px',
+      type: font(own.type),
+      display: font(own.display),
+      mode: light ? 'light' : 'dark',
+      ink: light ? '#08090c' : '#ffffff',
+      button: button ? '#050508' : '#ffffff',
+      image: own.image ? 'url("' + own.image + '")' : '',
+    };
+    for (const [key, val] of Object.entries(vars)) root.style.setProperty('--own-' + key, val);
     root.style.setProperty('--decor', level / 100);
-    if (root.dataset.theme === id) return;
-    root.dataset.theme = id;
-    root.style.setProperty('--theme-name', JSON.stringify(themes.get(id)));
-    updateLogos();
-    document.querySelector('link[rel="icon"]').href = logo(id);
-    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root)
-      .getPropertyValue('--rail')
-      .trim();
+    if (root.dataset.theme !== id) {
+      root.dataset.theme = id;
+      root.style.setProperty('--theme-name', JSON.stringify(themes.get(id)[0]));
+      updateLogos();
+      document.querySelector('link[rel="icon"]').href = logo(id);
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    meta.content = id === 'perso' ? own.base : getComputedStyle(root).getPropertyValue('--rail').trim();
   }
 
-  function choice([id, name]) {
+  function symbol(name, size = 17) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
+  }
+
+  function choice([id, [name, description]]) {
     return `<label class="theme-choice">
-      <input type="radio" name="palette" value="${id}">
+      <input type="radio" name="palette" aria-label="${name}" value="${id}">
       <span class="theme-card" data-palette="${id}">
-        <span class="theme-art"><img alt="" width="34" height="34" src="${logo(id)}"></span>
-        <span class="theme-label">${name}<span aria-hidden="true" class="theme-dots"></span></span>
+        <span class="theme-art"><img alt="" width="42" height="42" src="${logo(id)}"></span>
+        <span class="theme-label"><strong>${name}</strong><small>${description}</small></span>
+        <span class="theme-dots" aria-hidden="true"></span>
       </span>
       <span class="theme-check" aria-hidden="true">${symbol('Check', 15)}</span>
     </label>`;
   }
 
-  function symbol(name, size) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
+  function editor() {
+    const choices = fonts.map((f) => '<option>' + f + '</option>').join('');
+    return `<section class="theme-studio" hidden>
+      <div class="theme-sample">
+        <div class="theme-photo"></div>
+        <div class="theme-message"><img alt="" width="45" height="45" src="${logo('perso')}">
+          <div><h3>Kumo</h3><p>Bienvenue dans ton espace !</p></div></div>
+        <div class="theme-compose">Écris un message…<i>${symbol('Send')}</i></div>
+      </div>
+      <div class="theme-controls">
+        <div class="theme-pick">
+          <button type="button" class="secondary" data-upload>${symbol('Image')} Choisir un fond</button>
+          <input type="file" id="theme-file" accept="image/jpeg,image/png,image/webp" hidden>
+          <button class="icon" data-remove aria-label="Retirer l’image">${symbol('Trash2')}</button>
+        </div>
+        <small>JPEG, PNG ou WebP · 8 Mo maximum. ${account ? 'Sur cet appareil uniquement.' : 'L’image reste temporaire jusqu’à la connexion.'}</small>
+        <div class="theme-swatches">
+          <label>Fond<input type="color" name="base"></label>
+          <label>Accent<input type="color" name="accent"></label>
+          <label>Nuance<input type="color" name="second"></label>
+        </div>
+        <label>Texte<select name="type">${choices}</select></label>
+        <label>Titres<select name="display">${choices}</select></label>
+        <label>Arrondi<input type="range" min="0" max="22" name="radius"></label>
+        <button class="link" data-reset>Réinitialiser Perso</button>
+      </div>
+    </section>`;
   }
 
-  function createDialog() {
+  function open() {
+    if (document.getElementById('appearance')) return;
     const el = document.createElement('dialog');
     el.id = 'appearance';
     el.setAttribute('aria-labelledby', 'appearance-title');
     el.innerHTML = `
       <div class="modal-head">
         <h2 id="appearance-title">Apparence</h2>
-        <button type="button" class="icon" data-cancel aria-label="Fermer">${symbol('X', 20)}</button>
+        <button class="icon" data-cancel aria-label="Fermer">${symbol('X', 20)}</button>
       </div>
-      <div class="theme-grid" role="radiogroup" aria-label="Thème de Kumo">
-        ${Array.from(themes, choice).join('')}
-      </div>
-      <div class="theme-level">
-        <label for="decor-level">Décor des discussions</label>
-        <output for="decor-level"></output>
-        <input id="decor-level" type="range" min="0" max="100" step="5">
+      <div class="theme-scroll scroll">
+        <div class="theme-grid" role="radiogroup" aria-label="Thème de Kumo">
+          ${Array.from(themes, choice).join('')}
+          <button type="button" class="secondary" data-edit>Personnaliser ${symbol('ChevronRight')}</button>
+        </div>
+        ${editor()}
+        <div class="theme-level">
+          <label for="decor-level">Décor des discussions</label>
+          <input id="decor-level" type="range" min="0" max="100" step="5">
+          <output for="decor-level"></output>
+        </div>
+        <p class="error" role="alert"></p>
       </div>
       <div class="form-actions">
+        <button type="button" class="link" data-back hidden>Retour aux thèmes</button>
         <button type="button" class="secondary" data-cancel>Annuler</button>
-        <button type="button" class="primary" data-save>${symbol('Check', 17)}Appliquer</button>
+        <button type="button" class="primary" data-save>${symbol('Check')}Appliquer</button>
       </div>`;
     document.body.append(el);
-    const range = el.querySelector('input[type=range]');
-    const selected = () => ({ id: el.querySelector(':checked').value, level: range.valueAsNumber });
+    const get = (selector) => el.querySelector(selector);
+    const range = get('#decor-level');
+    const error = get('.error');
+    const setRadio = (id) => (get('input[value="' + id + '"]').checked = true);
+    const own = { ...saved.own };
+    const selected = () => ({ id: get('[name=palette]:checked').value, level: range.valueAsNumber, own });
     const preview = () => {
       const value = selected();
-      el.querySelector('output').value = value.level + ' %';
+      get('output').value = value.level + ' %';
+      range.disabled = value.id === 'save';
+      if (range.disabled) get('output').value = 'Désactivé';
+      get('[data-remove]').hidden = !own.image;
       apply(value);
     };
-    el.addEventListener('input', preview);
-    el.addEventListener('close', () => apply(saved));
+    const loadFields = () => {
+      for (const key of ['type', 'display', 'base', 'accent', 'second', 'radius'])
+        get('[name=' + key + ']').value = own[key];
+    };
+    function edit(active) {
+      get('.theme-grid').hidden = active;
+      get('.theme-studio').hidden = get('[data-back]').hidden = !active;
+      get('#appearance-title').textContent = active ? 'Thème Perso' : 'Apparence';
+      setRadio('perso');
+      preview();
+      get('.theme-scroll').scrollTop = 0;
+      get(active ? '[data-upload]' : '[data-edit]').focus();
+    }
+    el.addEventListener('input', (e) => {
+      const key = e.target.name;
+      if (Object.hasOwn(own, key)) own[key] = key === 'radius' ? e.target.valueAsNumber : e.target.value;
+      preview();
+    });
+    get('#theme-file').onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      let bmp;
+      error.textContent = '';
+      get('[data-save]').disabled = get('[data-upload]').disabled = true;
+      try {
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8388608) throw Error();
+        bmp = await createImageBitmap(file);
+        if (!el.open) return;
+        const canvas = document.createElement('canvas');
+        const ratio = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+        canvas.width = Math.max(1, Math.round(bmp.width * ratio));
+        canvas.height = Math.max(1, Math.round(bmp.height * ratio));
+        canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        own.image = canvas.toDataURL('image/webp', 0.81);
+        preview();
+      } catch {
+        error.textContent = 'Choisis une image JPEG, PNG ou WebP valide de 8 Mo maximum.';
+        error.scrollIntoView({ block: 'nearest' });
+      } finally {
+        bmp?.close();
+        get('[data-save]').disabled = get('[data-upload]').disabled = false;
+      }
+    };
+    el.addEventListener('close', () => {
+      el.remove();
+      apply(saved);
+    });
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-save]')) {
-        saved = selected();
+        const value = selected();
+        try {
+          store(value);
+        } catch {
+          error.textContent =
+            'Stockage plein ou bloqué. Retire l’image ou libère de la place sur cet appareil.';
+          error.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        saved = value;
         changedOnLogin = !account;
-        store();
         el.close();
       } else if (e.target.closest('[data-cancel]')) el.close();
-      else if (e.target === el) {
+      else if (e.target.closest('[data-upload]')) get('#theme-file').click();
+      else if (e.target.closest('[data-back]')) edit(false);
+      else if (e.target.closest('[data-edit]')) edit(true);
+      else if (e.target.closest('[data-remove],[data-reset]')) {
+        if (e.target.closest('[data-reset]')) Object.assign(own, defaults);
+        own.image = '';
+        error.textContent = '';
+        loadFields();
+        preview();
+      } else if (e.target === el) {
         const r = el.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
           el.close();
       }
     });
-    // Les raccourcis du chat et du profil ne doivent pas agir derrière cette fenêtre.
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      if (e.key === 'Enter' && e.target.matches('[type=radio],[type=range]')) {
         e.preventDefault();
-        el.querySelector('[data-save]').click();
+        get('[data-save]').click();
       }
     });
-    return () => {
-      if (el.open) return;
-      const radio = el.querySelector('input[value="' + saved.id + '"]');
-      radio.checked = true;
-      range.value = saved.level;
-      preview();
-      el.showModal();
-      radio.focus({ preventScroll: true });
-    };
+    setRadio(saved.id);
+    range.value = saved.level;
+    loadFields();
+    preview();
+    el.showModal();
+    get('[name=palette]:checked').focus({ preventScroll: true });
   }
-
-  function open() {
-    if (!dialog) dialog = createDialog();
-    dialog();
-  }
-
   function makeButton(onLogin) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -173,5 +340,50 @@ window.KumoThemes = (() => {
   observer.observe(rail, { childList: true });
   observer.observe(document.getElementById('server'), { childList: true });
   refresh();
-  return Object.freeze({ user, open });
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = () =>
+    root.dataset.theme !== 'save' &&
+    !reduced.matches &&
+    !document.body.classList.contains('opt-reducedMotion');
+  function enterServer() {
+    if (!motion()) return;
+    document.querySelector('#app main').animate(
+      [
+        { transform: 'translateX(-12px)', opacity: 0.5 },
+        { transform: 'translateX(0)', opacity: 1 },
+      ],
+      { duration: 225, easing: 'cubic-bezier(.2,.8,.25,1)' },
+    );
+  }
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!motion() || e.button !== 0 || !e.target.closest('button:not(:disabled), .theme-choice')) return;
+      const ripple = document.createElement('i');
+      ripple.className = 'kumo-ripple';
+      ripple.setAttribute('aria-hidden', 'true');
+      ripple.style.left = e.clientX + 'px';
+      ripple.style.top = e.clientY + 'px';
+      (e.target.closest('dialog') || document.body).append(ripple);
+      setTimeout(() => ripple.remove(), 370);
+    },
+    { passive: true, capture: true },
+  );
+
+  // Le démarrage suit l'état réel de la vérification de version et de la reprise de session.
+  const start = document.getElementById('kumo-start');
+  if (start) {
+    start.style.setProperty('--dance', ['hop', 'sway', 'twist'][Math.floor(Math.random() * 3)]);
+    start.classList.add('loading');
+    const gate = document.getElementById('gate');
+    const ready = new MutationObserver(() => {
+      if (gate.inert && !gate.hidden) return;
+      ready.disconnect();
+      if (motion()) start.classList.add('leaving');
+      else start.remove();
+      setTimeout(() => start.remove(), 390);
+    });
+    ready.observe(gate, { attributes: true, attributeFilter: ['inert', 'hidden'] });
+  }
+  return Object.freeze({ user, open, motion, enterServer });
 })();

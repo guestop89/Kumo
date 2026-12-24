@@ -400,9 +400,6 @@
   padding: 8px;
   font-size: 0.95rem;
 }
-[data-theme='pixel'] :is(.kf-row-actions .icon, .kf-total) {
-  border-radius: var(--corner);
-}
 @media (max-width: 930px) {
   #top .kf-group-create {
     padding: 0;
@@ -645,3 +642,21 @@ body.opt-largeText .kf-row .username {
     height: 32px;
   }
 }
+
+.kumo-online {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  margin:12px auto;
+  padding:10px 14px;
+  color:var(--accent);
+  font-weight:690;
+  font-size:.94rem;
+  text-decoration:none;
+  text-align:center;
+  border-radius:12px;
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+}
+.kumo-online:hover { background:color-mix(in srgb,var(--accent) 18%,transparent) }
+#gate .kumo-online + .signup { margin-top:12px }

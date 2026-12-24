@@ -172,6 +172,64 @@ const KumoSpacesModel = (() => {
     );
     return [...new Set(values)];
   };
+  // Les anciennes installations ne stockaient qu’un groupe numérique.
+  // La catégorie est désormais indépendante du type vocal ou textuel du salon.
+  const categoryNames = ['Informations', 'Salons textuels', 'Salons vocaux'];
+  const categories = (s) => s.categories ?? categoryNames.map((name, i) => ({ id: String(i), name }));
+  const categoryOf = (c) => c.category ?? String(c.group);
+  function color(value) {
+    valid(typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value), 'Couleur invalide.');
+    return value;
+  }
+  function placement(s, category, group) {
+    valid([0, 1, 2].includes(group), 'Type de salon inconnu.');
+    const id = category === undefined ? String(group) : category;
+    valid(
+      categories(s).some((c) => c.id === id),
+      'Cette catégorie n’existe plus.',
+    );
+    return { category: id, group: group === 2 ? 2 : id === '0' && group === 0 ? 0 : 1 };
+  }
+  function manageCategory(s, op) {
+    const list = categories(s);
+    const index = list.findIndex((c) => c.id === op.id);
+    const current = list[index];
+    if (op.id != null || op.type !== 'space-category') valid(current, 'Cette catégorie n’existe plus.');
+    if (op.type === 'space-delete-category') {
+      valid(
+        !s.channels.some((c) => categoryOf(c) === op.id),
+        'Déplace d’abord les salons de cette catégorie.',
+      );
+      list.splice(index, 1);
+    } else if (op.type === 'space-rank-category') {
+      const other = index + op.delta;
+      valid([-1, 1].includes(op.delta) && list[other], 'Déplacement impossible.');
+      [list[index], list[other]] = [list[other], current];
+    } else {
+      const name = typeof op.name === 'string' ? op.name.normalize('NFKC').trim() : '';
+      valid(
+        name &&
+          name.length <= 32 &&
+          !/[\u0000-\u001f]/u.test(name) &&
+          !list.some((c) => c !== current && c.name.toLowerCase() === name.toLowerCase()),
+        'Choisis un nom de catégorie unique de 1 à 32 caractères.',
+      );
+      valid(current || list.length < 40, 'Limite de 40 catégories atteinte.');
+      const values = { name, color: color(op.color) };
+      if (current) Object.assign(current, values);
+      else list.push({ ...values, id: crypto.randomUUID() });
+    }
+    s.categories = list;
+  }
+  const voiceLimits = (s, user) => s?.voiceLimits?.[user] || {};
+  function canSilence(s, who, member) {
+    return (
+      can(s, who, 'admin') &&
+      member !== who &&
+      s.members.includes(member) &&
+      (s.owner === who || !can(s, member, 'admin'))
+    );
+  }
   function manage(s, who, op) {
     valid(can(s, who, 'admin'), 'Administration du serveur requise.');
     const owner = s.owner === who;
@@ -180,6 +238,23 @@ const KumoSpacesModel = (() => {
     const protectedRole = (r) => r.permissions.includes('admin');
     const editable = (r) => owner || !protectedRole(r);
     switch (op.type) {
+      case 'space-category':
+      case 'space-delete-category':
+      case 'space-rank-category':
+        return manageCategory(s, op);
+      case 'space-voice': {
+        valid(canSilence(s, who, op.member), 'Ce membre est protégé ou absent.');
+        valid(
+          ['mute', 'deaf'].includes(op.limit) && typeof op.enabled === 'boolean',
+          'Restriction vocale invalide.',
+        );
+        const limits = { ...voiceLimits(s, op.member) };
+        if (op.enabled) limits[op.limit] = true;
+        else delete limits[op.limit];
+        if (limits.mute || limits.deaf) (s.voiceLimits ||= {})[op.member] = limits;
+        else if (s.voiceLimits) delete s.voiceLimits[op.member];
+        break;
+      }
       case 'space-everyone':
         s.everyone = checked(op.permissions, defaults);
         break;
@@ -234,17 +309,18 @@ const KumoSpacesModel = (() => {
       }
       case 'space-move': {
         const c = s.channels.find((item) => item.id === op.id);
-        const group = op.group;
+        const destination = placement(s, op.category, op.group ?? c?.group);
+        const { category, group } = destination;
         valid(
           c && [0, 1, 2].includes(group) && (group === 2) === (c.group === 2),
-          'Déplace le salon vers une catégorie du même type.',
+          'Le type du salon ne peut pas changer pendant un déplacement.',
         );
         const rest = s.channels.filter((item) => item !== c);
         valid(
-          group === c.group ||
+          category === categoryOf(c) ||
             !rest.some(
               (x) =>
-                x.group === group &&
+                categoryOf(x) === category &&
                 x.name.normalize('NFKC').toLowerCase() === c.name.normalize('NFKC').toLowerCase(),
             ),
           'Un salon porte déjà ce nom dans cette catégorie.',
@@ -254,9 +330,11 @@ const KumoSpacesModel = (() => {
           'Conserve un salon textuel ouvert à tous.',
         );
         const at =
-          op.before == null ? rest.length : rest.findIndex((x) => x.id === op.before && x.group === group);
+          op.before == null
+            ? rest.length
+            : rest.findIndex((x) => x.id === op.before && categoryOf(x) === category);
         valid(at >= 0, 'Ce salon a changé de place. Réessaie.');
-        c.group = group;
+        Object.assign(c, destination);
         rest.splice(at, 0, c);
         s.channels = rest;
         break;
@@ -352,6 +430,10 @@ const KumoSpacesModel = (() => {
   // Exclusion explicite, départ volontaire et transfert de propriété ont des effets différents.
   function depart(state, server, member, removed) {
     if (server.kind === 'group') return;
+    if (server.voiceLimits) delete server.voiceLimits[member];
+    // Un nouveau propriétaire doit pouvoir reprendre la gestion du vocal.
+    if (server.owner === member && server.voiceLimits)
+      delete server.voiceLimits[server.members.find((id) => id !== member)];
     for (const role of server.roles || []) role.members = role.members.filter((id) => id !== member);
     if (state.spaceLastJoin?.[member] === server.id) delete state.spaceLastJoin[member];
     if (server.owner === member && state.spaceInvites) {
@@ -388,6 +470,13 @@ const KumoSpacesModel = (() => {
     }
   }
   return {
+    categories,
+    categoryOf,
+    categoryNames,
+    color,
+    placement,
+    voiceLimits,
+    canSilence,
     templates,
     channels,
     directory,

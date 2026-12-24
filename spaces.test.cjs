@@ -6,6 +6,7 @@ const { templates } = require('./dist/spaces-model.js');
 
 function fixture() {
   const state = initialState();
+  state.founderVerified = true;
   for (const name of ['Orion', 'Opale', 'Plume', 'Nuage']) addUser(state, name);
   const server = crypto.randomUUID();
   const send = (who, type, fields = {}) => apply(state, who, { type, server, ...fields });
@@ -312,4 +313,69 @@ test('Modération par rôle et hiérarchie des exclusions', () => {
   send(3, 'remove-member', { member: 2 });
   assert(!s.members.includes(2));
   assert(!s.roles.some((r) => r.members.includes(2)));
+});
+
+test('Catégories mixtes : ordre, couleurs, accès, historique et suppression à vide', () => {
+  const { s, send, state, read } = staff();
+  const [main, room] = s.channels;
+  const voice = s.channels.find((c) => c.group === 2);
+  const fields = { name: 'Jeux du soir', color: '#bd9aff' };
+  const categories = require('./dist/spaces-model.js').categories;
+  assert.equal(categories(s).length, 3);
+  assert.throws(() => send(2, 'space-category', fields));
+  assert.throws(() => send(1, 'space-category', { ...fields, color: 'var(--bad)' }));
+  send(1, 'space-category', fields);
+  const id = s.categories.at(-1).id;
+  assert.throws(() => send(1, 'space-category', fields));
+  send(1, 'space-rank-category', { id, delta: -1 });
+  assert.equal(s.categories[2].id, id);
+  send(1, 'space-category', { id, name: 'Équipe', color: '#663399' });
+  assert.equal(s.categories[2].color, '#663399');
+  send(1, 'post', { channel: room.id, text: 'Qui joue ce soir ?' });
+  send(1, 'edit-channel', { id: room.id, name: 'inscriptions', category: id, color: '#abcdef', access: [] });
+  assert(!JSON.stringify(read(2)).includes('Équipe'));
+  assert.equal(room.color, '#abcdef');
+  assert.equal(room.group, 1);
+  assert.equal(read(2).messages.length, 0);
+  assert.equal(read(1).messages.length, 1);
+  send(1, 'space-move', { id: voice.id, category: id, before: room.id });
+  assert(mayRead(state, 2, voice.id, true));
+  assert(!mayRead(state, 2, voice.id, false));
+  assert.deepEqual(
+    s.channels.filter((c) => c.category === id),
+    [voice, room],
+  );
+  assert.throws(() => send(1, 'space-delete-category', { id }));
+  assert.throws(() => send(1, 'edit-channel', { id: main.id, name: 'test', color: 'red' }));
+  assert.throws(() => send(1, 'space-move', { id: main.id, category: 'absent' }));
+  send(1, 'space-move', { id: room.id, category: '1' });
+  send(1, 'space-move', { id: voice.id, category: '2' });
+  send(1, 'space-delete-category', { id });
+  assert(!s.categories.some((c) => c.id === id));
+  assert.equal(read(1).messages[0].channel, room.id);
+});
+
+test('Vocal : seuls les administrateurs locaux modèrent, les restrictions sont indépendantes', () => {
+  const { s, send, role, assign, read } = staff();
+  const manage = (who, member, limit, enabled) => send(who, 'space-voice', { member, limit, enabled });
+  const lead = role('Direction', ['admin']);
+  assign(2, lead);
+  assert.throws(() => manage(0, 3, 'mute', true));
+  assert.throws(() => manage(2, 1, 'mute', true));
+  assert.throws(() => manage(2, 2, 'mute', true));
+  assert.throws(() => manage(2, 0, 'deaf', true));
+  assert.throws(() => manage(2, 3, 'mute', 'true'));
+  assert.throws(() => manage(2, 3, 'autre', true));
+  manage(2, 3, 'mute', true);
+  manage(2, 3, 'deaf', true);
+  assert.throws(() => manage(3, 3, 'deaf', false));
+  assert.deepEqual(read(3).servers.find((x) => x.id === s.id).voiceLimits[3], { mute: true, deaf: true });
+  assert.equal(read(3).servers.find((x) => x.id === 'home-3').voiceLimits, undefined);
+  manage(1, 3, 'deaf', false);
+  assert.deepEqual(s.voiceLimits[3], { mute: true });
+  manage(2, 3, 'mute', false);
+  assert.equal(s.voiceLimits[3], undefined);
+  manage(1, 2, 'deaf', true);
+  send(1, 'leave-space', { nextOwner: 2 });
+  assert.equal(s.voiceLimits[2], undefined);
 });

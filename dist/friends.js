@@ -167,7 +167,7 @@ const KumoFriends = (() => {
                   : '';
             return `<button class="user-row kf-thread ${active ? 'active' : ''} ${kind === 'groups' ? 'kg-group' : ''}"
             aria-pressed="${active}" data-act="${kind === 'groups' ? 'kg-open' : 'dm'}" data-id="${esc(item.id)}" title="${esc(item.name)} · ${esc(item.description)}">
-          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut" ${kind === 'groups' ? '' : 'data-now-playing="' + item.id + '"'}>${esc(item.description)}</small></span>${trailing}
+          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut" ${kind === 'groups' ? '' : KumoActivity.attrs(person(item.id))}>${esc(item.description)}</small></span>${trailing}
         </button>`;
           })
           .join('')
@@ -242,8 +242,9 @@ const KumoFriends = (() => {
             <button class="secondary compact kf-stars-only" data-act="kf-stars" aria-label="Filtrer les favoris" title="Filtrer les favoris">${icon('Star', 17)}<span>Favoris</span></button>
           </div>
         </div>
+        <a class="kumo-online" href="https://kumo-entre-amis.topsiren2.chatgpt.site/" target="_blank" rel="noopener noreferrer">${icon('RadioTower',17)} Kumo Internet · Retrouver des amis à distance ↗</a>
         <div id="kf-results"></div>
-        ${desktop && who === 0 ? `<button class="sharing" data-act="network">${icon('RadioTower', 17)}Partage sur le réseau local</button>` : ''}
+        ${desktop && !!data.moderation ? `<button class="sharing" data-act="network">${icon('RadioTower', 17)}Partage sur le réseau local</button>` : ''}
       </div>`;
     }
     if (previousTab !== friendTab) {
@@ -322,7 +323,7 @@ const KumoFriends = (() => {
       return `<div class="friend-row kf-row" role="group" aria-label="${esc(p.name)}">
         <button class="friend-bio" data-act="member" data-id="${p.id}" title="Voir le profil de ${esc(p.name)}">
           ${face(p, 42, friends)}<span class="user-text">
-            <span class="user-line">${username(p)}</span><small class="cut" ${friends ? 'data-now-playing="' + p.id + '"' : ''}>${esc(label)}</small>
+            <span class="user-line">${username(p)}</span><small class="cut" ${friends ? KumoActivity.attrs(p) : ''}>${esc(label)}</small>
           </span>
         </button>
         ${buttons(p, true)}

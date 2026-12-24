@@ -34,7 +34,7 @@ test('Présence · consentement, identité serveur, aucun historique et diffusio
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kumo5-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'test.json');
-  const service = createService(file, { enabled: () => false });
+  const service = createService(file, { enabled: () => false }, () => true);
   const events = [[], [], []];
   for (const [i, name] of ['Verte', 'Bleu', 'Rose'].entries()) {
     await service.request(i, 'register', {
@@ -63,6 +63,28 @@ test('Présence · consentement, identité serveur, aucun historique et diffusio
   assert.equal(events[2].length, 0);
   assert(!fs.readFileSync(file, 'utf8').includes('Jazz'));
   await assert.rejects(signal('a'.repeat(121)), /invalide/);
+  await service.request(1, 'signal', {
+    type: 'activity',
+    text: 'Test de jeu',
+    game: 'Factorio',
+    hue: 140,
+    song: { title: 'Ballade', cover: 'file:///private' },
+    secret: 'x',
+  });
+  assert.equal(events[0].at(-1).game, 'Factorio');
+  assert.equal(events[0].at(-1).song.title, 'Ballade');
+  assert.equal(events[0].at(-1).song.cover, undefined);
+  assert.equal(events[0].at(-1).secret, undefined);
+  assert.equal(events[2].length, 0);
+  const allow = (value) =>
+    op(0, { type: 'moderate', action: 'permission', key: 'activity', member: 1, value });
+  await allow(false);
+  assert.equal(events[0].at(-1).text, '');
+  assert.equal(service.canShareActivity(1), false);
+  await assert.rejects(signal('Jazz'), /désactivé/);
+  await allow(true);
+  assert.equal(service.canShareActivity(1), true);
+  assert(!fs.readFileSync(file, 'utf8').includes('Ballade'));
   await op(1, { type: 'preferences', values: { showOnline: false } });
   assert.equal(events[0].at(-1).text, '');
   await assert.rejects(signal('Jazz'), /désactivé/);
@@ -72,4 +94,50 @@ test('Présence · consentement, identité serveur, aucun historique et diffusio
   assert.equal(events[0].at(-1).text, '');
   service.logout(1);
   assert(!service.canShareActivity(1));
+});
+test('Jeux · seuls les noms reconnus sont émis et aucune ligne de commande ne sert à la détection', async () => {
+  const { currentGame } = require('./media.cjs');
+  if (process.getuid) {
+    assert.equal(
+      await currentGame('linux', async (cmd, args) => {
+        assert.deepEqual(args.slice(-2), ['comm=', '--sort=-start_time']);
+        return 'ps\nsteam\ncs2\n';
+      }),
+      'Counter-Strike 2',
+    );
+    assert.equal(await currentGame('linux', async () => 'firefox\njava\nnode\n'), '');
+  }
+  assert.equal(
+    await currentGame('win32', async () => '"explorer.exe","1"\r\n"RocketLeague.EXE","2"\r\n'),
+    'Rocket League',
+  );
+  assert.equal(
+    await currentGame('win32', async () => {
+      throw Error('Indisponible');
+    }),
+    '',
+  );
+});
+test('Pochettes · le lecteur ne transmet jamais une URL, une liste de processus ni un chemin au client', async () => {
+  const { albumURL } = require('./media.cjs');
+  const id = 'a'.repeat(40);
+  assert.equal(albumURL('https://open.spotify.com/image/' + id), 'https://i.scdn.co/image/' + id);
+  for (const url of [
+    'file:///tmp/x',
+    'https://i.scdn.co.example.test/image/' + id,
+    'http://127.0.0.1/',
+    'https://i.scdn.co/image/' + id + '?q=x',
+  ])
+    assert.equal(albumURL(url), '');
+  assert.deepEqual(
+    await nowPlaying('linux', async () => 'Playing\tTitre\tArtiste\tDémo\tfile:///private\n', {}),
+    { title: 'Titre', artist: 'Artiste', album: 'Démo' },
+  );
+});
+test('Jeux personnalisés · une association locale ne modifie pas le catalogue commun', async () => {
+  const { currentGame } = require('./media.cjs');
+  const call = async () => '"demo.exe","42"';
+  assert.equal(await currentGame('win32', call, [{ executable: 'DEMO.exe', title: 'Démo' }]), 'Démo');
+  assert.equal(await currentGame('win32', call, [{ executable: 'folder/demo.exe', title: 'Démo' }]), '');
+  assert.equal(await currentGame('win32', call), '');
 });

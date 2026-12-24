@@ -183,22 +183,9 @@ function userRow(p, kind = 'member') {
   return `<button data-act="${kind}" data-id="${p.id}" class="user-row ${active ? 'active' : ''} ${p.status === 'offline' ? 'faded' : ''}" title="${esc(p.name)} · ${statuses[p.status]}">
     ${face(p, 36, true)}
     <span class="user-text"><span class="user-line">${username(p, !direct)}</span>
-    <span class="activity"><span data-now-playing="${p.id}">${esc(activity || statuses[p.status])}</span></span></span>
+    <span class="activity"><span ${KumoActivity.attrs(p)}>${esc(activity || statuses[p.status])}</span></span></span>
     ${n ? `<span class="count">${n}</span>` : ''}
     </button>`;
-}
-function voiceRows(c) {
-  const live = Voice.room === c.id;
-  const peers = live ? [{ user: who, muted: Voice.muted || Voice.deaf }, ...Voice.peers.values()] : [];
-  return peers
-    .filter((x) => person(x.user))
-    .map(
-      (v) => `
-    <button class="in-voice" data-act="member" data-id="${v.user}" title="${esc(person(v.user).name)}">
-      ${face(person(v.user), 23)} <span>${esc(person(v.user).name)}</span> ${v.muted ? icon('MicOff', 14) : ''}
-    </button>`,
-    )
-    .join('');
 }
 function drawSidebar() {
   rail();
@@ -208,30 +195,6 @@ function drawSidebar() {
   } else {
     $('#server').innerHTML =
       `<button class="banner ${s.logo || 'personal'}" data-act="server-menu" aria-label="Menu de ${esc(s.name)}"><span>${esc(s.name)}</span>${icon('ChevronDown', 20)}</button>`;
-    $('#channels').innerHTML = groups
-      .map((label, g) => {
-        const list = s.channels.filter((c) => c.group === g);
-        if (!list.length && (g === 0 || !KumoSpacesModel.can(s, who, 'admin'))) return '';
-        const closed = folded.has(s.id + g);
-        return `<section class="group"><div class="category">
-        <button data-act="collapse" data-id="${g}" aria-expanded="${!closed}">${icon(closed ? 'ChevronRight' : 'ChevronDown', 15)}${label}</button>
-        ${KumoSpacesModel.can(s, who, 'admin') ? button('add-channel', 'Plus', 'Créer un salon · ' + label, g, '', 17) : ''}</div>
-        ${list
-          .filter((c) => !closed || cid === c.id || Voice.room === c.id)
-          .map((c) => {
-            const count = unread(c.id),
-              active = cid === c.id,
-              audio = c.group === 2;
-            return `<button class="channel ${active ? 'active' : ''} ${count ? 'unread' : ''} ${Voice.room === c.id ? 'connected' : ''}" data-act="${audio ? 'voice' : 'channel'}" data-id="${c.id}" aria-pressed="${active || Voice.room === c.id}">
-            ${icon(c.icon, 20)}<span class="cut">${esc(c.name)}</span>
-            ${count > 1 ? '<span class="count">' + count + '</span>' : count ? '<span class="new-dot"></span>' : muted[profileKey(c.id)] ? icon('BellOff', 15) : ''}
-          </button>${audio ? voiceRows(c) : ''}`;
-          })
-          .join('')}
-        ${!closed && !list.length ? '<button class="add-first" data-act="add-channel" data-id="' + g + '">' + icon('Plus', 16) + 'Créer un salon</button>' : ''}
-      </section>`;
-      })
-      .join('');
     KumoSpaces.sidebar(s);
   }
   const inCall = !!Voice.room;
@@ -244,7 +207,7 @@ function drawSidebar() {
       : '';
   $('#account').innerHTML =
     `<button class="my-profile" data-act="member" data-id="${who}" title="Mon profil">${face(me(), 38, true)}
-    <span class="user-text"><strong class="cut">${esc(me().name)}</strong><small>${statuses[me().status]}</small></span></button>
+    <span class="user-text"><strong class="cut">${esc(me().name)}</strong><small class="cut" ${KumoActivity.attrs(me())}>${esc(KumoActivity.label(me()) || statuses[me().status])}</small></span></button>
     ${button('mic', Voice.muted || Voice.deaf ? 'MicOff' : 'Mic', Voice.muted ? 'Activer le micro' : 'Couper le micro', '', Voice.muted || Voice.deaf ? 'danger' : '', 19)}
     ${button('sound', Voice.deaf ? 'HeadphoneOff' : 'Headphones', Voice.deaf ? 'Activer le son' : 'Couper le son', '', Voice.deaf ? 'danger' : '', 19)}
     ${button('profile', 'Settings', 'Paramètres', '', '', 19)}`;
@@ -453,6 +416,8 @@ function clearContext() {
   drawComposer();
 }
 function go(s, c) {
+  const entering = s && sid !== s;
+  KumoCelebrate.dismiss();
   KumoActivity.close();
   if (!editId) drafts[profileKey(cid)] = draft.value;
   setTyping(false);
@@ -466,11 +431,15 @@ function go(s, c) {
   hideDrawers();
   closePop();
   render(true);
+  if (entering && !KumoGroups.isGroup()) KumoThemes.enterServer();
 }
 function visitServer(id) {
   const s = data.servers.find((s) => s.id === id);
   if (!s?.members.includes(who)) return;
-  const c = s.channels.find((c) => c.id === recent[id]) || s.channels.find((c) => c.group === 1);
+  const c =
+    s.channels.find((c) => c.id === recent[id]) ||
+    s.channels.find((c) => c.group === 1) ||
+    s.channels.find((c) => c.group !== 2);
   if (!c) return notify('Aucun salon textuel accessible.');
   go(id, c.id);
   if (mobile.matches) app.classList.add('left-open');
@@ -511,6 +480,7 @@ async function send(e) {
   const sent = await commit(op);
   sending = false;
   if (sent && active === cid) {
+    if (!editing && text === '/sana') KumoCelebrate.play();
     if (!editing && text === draft.value.trim()) delete drafts[profileKey(cid)];
     else if (!editing) drafts[profileKey(cid)] = draft.value;
     markRead(cid);
@@ -560,7 +530,8 @@ function enter(next) {
     return;
   }
   if (KumoRelease.blocked()) return;
-  KumoThemes.user(next.who);
+  const themeUser = next.people.find((p) => p.id === next.who);
+  KumoThemes.user(next.who, themeUser?.createdAt || themeUser?.trackedAt);
   data = next;
   who = data.who;
   sid = '';
@@ -651,13 +622,11 @@ function searchResults() {
 }
 function modal(title, body, cls = '') {
   closePop();
-  const sideCard = cls === 'pf-modal' && !document.querySelector('#settings[open]');
-  if (dialog.open && dialog.matches(':modal') === sideCard) dialog.close();
   dialog.className = cls;
   dialog.innerHTML = `<div class="modal-head"><h2>${esc(title)}</h2>${button('close', 'X', 'Fermer')}</div>${body}`;
-  if (!dialog.open) sideCard ? dialog.show() : dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
-  dialog.querySelector('input:not([type=hidden],[type=radio]),select')?.focus();
+  if (cls !== 'pf-modal') dialog.querySelector('input:not([type=hidden],[type=radio]),select')?.focus();
 }
 function form(title, kind, fields, label, extra = '') {
   modal(
@@ -831,7 +800,7 @@ document.addEventListener('click', async (e) => {
       KumoSettings.open('personnaliser');
       break;
     case 'admin':
-      if (data.moderation) KumoSettings.open('admin');
+      if (data.moderation) KumoSettings.terminal();
       break;
     case 'activity':
       KumoActivity.open();
@@ -859,7 +828,8 @@ document.addEventListener('click', async (e) => {
       popup(
         target,
         (KumoSpacesModel.can(server(), who, 'admin')
-          ? option('add-channel', 'Plus', 'Créer un salon', '1')
+          ? option('add-channel', 'Plus', 'Créer un salon', '1') +
+            option('add-category', 'Plus', 'Créer une catégorie')
           : '') +
           (KumoSpacesModel.can(server(), who, 'invite')
             ? option('add-member', 'UserRoundPlus', 'Ajouter un membre')
@@ -879,8 +849,11 @@ document.addEventListener('click', async (e) => {
     case 'invite-code':
       KumoSpaces.join();
       break;
+    case 'add-category':
+      KumoSpaces.editCategory();
+      break;
     case 'add-channel':
-      KumoSpaces.editChannel(null, Number(id));
+      KumoSpaces.editChannel(null, id);
       break;
     case 'add-member':
       if (KumoGroups.isGroup()) KumoGroups.invite();
@@ -967,6 +940,7 @@ document.addEventListener('click', async (e) => {
       showProfile(other);
       break;
     case 'mic':
+      if (Voice.locked('mic')) break;
       if (Voice.deaf) {
         Voice.deaf = false;
         Voice.muted = false;
@@ -977,6 +951,7 @@ document.addEventListener('click', async (e) => {
       );
       break;
     case 'sound':
+      if (Voice.locked('sound')) break;
       Voice.deaf = !Voice.deaf;
       Voice.update();
       notify(Voice.deaf ? 'Son et micro coupés' : 'Son activé');
@@ -1212,6 +1187,7 @@ KumoStore.on(async (msg) => {
     return;
   }
   if (msg.type === 'disconnected') {
+    Voice.stop();
     notify('Connexion interrompue. Nouvelle tentative en cours…');
     return;
   }
@@ -1232,6 +1208,18 @@ KumoStore.on(async (msg) => {
       const scroll = atEnd(),
         last = next.messages.at(-1);
       const fresh = last && !findMsg(last.id);
+      const celebrate = next.messages
+        .slice(-12)
+        .some(
+          (m) =>
+            m.channel === cid &&
+            m.text === '/sana' &&
+            !m.edited &&
+            m.author !== who &&
+            !next.settings.blocked.includes(m.author) &&
+            !findMsg(m.id) &&
+            m.time >= Date.now() - 12000,
+        );
       data = next;
       if (KumoGroups.reconcile()) return;
       if (!home() && !sid && !allDms().some((p) => dm(who, p.id) === cid)) {
@@ -1270,6 +1258,7 @@ KumoStore.on(async (msg) => {
       markRead(cid);
       if ((editId || replyId) && !findMsg(editId || replyId)) clearContext();
       render(scroll);
+      if (celebrate) KumoCelebrate.play();
       if (dialog.open && $('#query')) searchResults();
     } catch {
       notify('Synchronisation interrompue.');

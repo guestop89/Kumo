@@ -147,31 +147,9 @@ const KumoLayout = (() => {
     },
     { passive: false },
   );
-  // Une fiche latérale reste indépendante du fil. Un clic extérieur rend immédiatement la main au chat.
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (dialog.matches('.pf-modal[open]:not(:modal)') && !dialog.contains(e.target)) dialog.close();
-    },
-    true,
-  );
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Escape' && dialog.matches('.pf-modal[open]:not(:modal)')) {
-        e.stopImmediatePropagation();
-        dialog.close();
-      }
-    },
-    true,
-  );
   function admin() {
     return data?.moderation
-      ? '<button data-act="admin" class="nav-admin" title="Administration" aria-label="Administration">' +
-          icon('ShieldCheck', 17) +
-          '<span>Administration</span>' +
-          icon('ChevronRight', 14) +
-          '</button>'
+      ? '<button data-act="admin" class="nav-admin" title="Administration" aria-label="Administration">&gt;_</button>'
       : '';
   }
   return { sync, choices, wallpaper, admin, offset, rail };

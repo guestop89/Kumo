@@ -17,6 +17,7 @@ const provider = { enabled: () => false };
 const account = (name) => ({ name, email: name + '@example.test', password: randomUUID(), langue: 'fr' });
 function init() {
   const s = initialState();
+  s.founderVerified = true;
   for (const name of ['Sora', 'Yuki', 'Nami']) addUser(s, name);
   return s;
 }
@@ -43,7 +44,7 @@ test('Inscription avec langue et e-mail. Aucun accès au chat avant régularisat
   await revived.request('x', 'email-change', user);
   const next = await revived.request('x', 'state');
   assert.equal(next.data.people[0].createdAt, null);
-  assert(next.data.people[0].trackedAt && next.data.moderation);
+  assert(next.data.people[0].trackedAt && !next.data.moderation);
 });
 test('ID et date immuables, rôle protégé, notes et préférences privées, visibilité de présence', () => {
   const s = init();
@@ -101,31 +102,38 @@ test('Les favoris suivent les amitiés et le blocage coupe les demandes dans les
   apply(s, 1, { type: 'preferences', values: { friendRequests: false } });
   assert.throws(() => apply(s, 0, { type: 'request', name: 'Yuki' }));
 });
-test('Délégation contrôlée des rôles et badges décoratifs, révocation, journal et interdiction de bannir le fondateur', () => {
+test('Aucune délégation ADMIN, même par le fondateur, et badges décoratifs sans pouvoir', () => {
   const s = init();
   const moderate = (who, action, values) => apply(s, who, { type: 'moderate', action, ...values });
-  assert.throws(() => moderate(1, 'role', { member: 1, value: true }));
-  moderate(0, 'role', { member: 1, value: true });
-  assert(snapshot(s, 1).moderation);
-  assert.throws(() => moderate(1, 'role', { member: 2, value: true }));
-  assert.throws(() => moderate(1, 'ban', { member: 0 }));
-  assert.throws(() => moderate(1, 'badge-create', { name: 'ADMIN', color: '#ffffff' }));
-  moderate(1, 'badge-create', { name: 'Testeur', color: '#5577ee' });
-  moderate(1, 'assign', { member: 2, value: true, badge: s.badges[0].id });
-  assert.equal(s.people[2].badges.length, 1);
-  assert(!snapshot(s, 2).moderation);
-  moderate(1, 'badge-delete', { badge: s.badges[0].id });
-  assert.equal(s.people[2].badges.length, 0);
-  moderate(0, 'role', { member: 1, value: false });
-  assert.throws(() => moderate(1, 'kick', { member: 2 }));
-  assert(!snapshot(s, 1).moderation);
-  assert.equal(snapshot(s, 0).moderation.history.length, 5);
+  for (const who of [0,1]) assert.throws(() => moderate(who,'role',{ member:1, value:true }));
+  assert.throws(() => moderate(0,'badge-create',{ name:'ADMIN', color:'#ffffff' }));
+  moderate(0,'badge-create',{name:'Testeur',color:'#5577ee'});
+  moderate(0,'assign',{member:2,value:true,badge:s.badges[0].id});
+  assert.equal(s.people[2].badges.length,1);
+  assert(!snapshot(s,2).moderation);
+  moderate(0,'badge-delete',{badge:s.badges[0].id});
+  assert.equal(s.people[2].badges.length,0);
+  assert.equal(snapshot(s,0).moderation.history.length,3);
+});
+test('Une installation neuve ou ancienne ne confère aucun privilège au premier inscrit', async (t) => {
+  const file = path.join(temp(t),'db'), a = account('Lune');
+  const service = createService(file,provider);
+  const {data} = await service.request('a','register',{...a,admin:true,founderVerified:true});
+  assert(!data.moderation && !data.people[0].admin && !service.isFounder('a'));
+  const old = JSON.parse(fs.readFileSync(file));
+  old.state.people[0].admin = old.state.founderVerified = true;
+  fs.writeFileSync(file,JSON.stringify(old));
+  fs.writeFileSync(file+'.owner', 'invalid');
+  const again = createService(file,provider);
+  const view = await again.request('a','login',a);
+  assert(!view.data.moderation && !view.data.people[0].admin && !again.isFounder('a'));
+  await assert.rejects(again.request('a','state',{op:{type:'moderate',action:'policy',key:'posting',value:false}}));
 });
 test('Bannissement durable et déconnexion immédiate. Le changement de mot de passe coupe les autres sessions', async (t) => {
   const file = path.join(temp(t), 'db'),
     a = account('Aube'),
     b = account('Lune');
-  const svc = createService(file, provider);
+  const svc = createService(file, provider, () => true);
   await svc.request('a', 'register', a);
   await svc.request('b', 'register', b);
   await svc.request('c', 'login', b);
@@ -136,7 +144,7 @@ test('Bannissement durable et déconnexion immédiate. Le changement de mot de p
   await svc.request('c', 'login', b);
   await svc.request('a', 'state', { op: { type: 'moderate', action: 'ban', member: 1 } });
   assert(!svc.has('b') && !svc.has('c'));
-  const next = createService(file, provider);
+  const next = createService(file, provider, () => true);
   await assert.rejects(next.request('b', 'login', b), /banni/);
   await assert.rejects(next.request('d', 'register', { ...b, name: 'Autre' }));
   await next.request('a', 'login', a);
@@ -173,12 +181,12 @@ test('Les règles globales ferment les inscriptions, persistent et préservent l
   const file = path.join(temp(t), 'db');
   const founder = account('Gris');
   const guest = account('Vert');
-  const host = createService(file, provider);
+  const host = createService(file, provider, () => true);
   await host.request('root', 'register', founder);
   await host.request('root', 'state', {
     op: { type: 'moderate', action: 'policy', key: 'registrations', value: false },
   });
-  const next = createService(file, provider);
+  const next = createService(file, provider, () => true);
   await assert.rejects(next.request('guest', 'registration-code', guest), /inscriptions sont fermées/);
   await assert.rejects(next.request('guest', 'register', guest), /inscriptions sont fermées/);
   const own = (await next.request('root', 'login', founder)).data;
@@ -245,11 +253,9 @@ test('La suspension temporaire bloque uniquement les échanges écrits et protè
   s.timeouts[1] = Date.now() - 10;
   apply(s, 1, post);
   timeout(1, 10);
-  apply(s, 0, { type: 'moderate', action: 'role', member: 1, value: true });
-  assert.throws(() => timeout(1, 10));
+  assert.throws(() => timeout(0, 10));
   assert.throws(() => apply(s, 1, { type: 'moderate', action: 'language', member: 0, langue: 'en' }));
-  assert(!s.timeouts[1]);
-  assert(!JSON.stringify(snapshot(s, 0)).includes('privée'));
+  assert(s.timeouts[1]);
 });
 
 test('Gestion d’un espace sans accès supplémentaire aux codes, aux salons ou aux messages', () => {
@@ -272,4 +278,219 @@ test('Gestion d’un espace sans accès supplémentaire aux codes, aux salons ou
   apply(s, 2, { ...post, channel: 'home-2-main' });
   moderate('read-only', false);
   apply(s, 1, post);
+});
+
+const achievements = require('./dist/badges.js');
+const community = require('./dist/community.js');
+
+test('Ancienneté précise aux fins de mois, années bissextiles et anciens comptes', () => {
+  const age = (first, now) => achievements.ageInfo({ createdAt: Date.parse(first) }, Date.parse(now));
+  const monthEnd = age('2024-01-31T12:00Z', '2024-03-01T12:00Z');
+  assert.equal(monthEnd.duration, '1 mois · 1 jour');
+  const leap = age('2024-02-29T12:00Z', '2025-02-28T12:00Z');
+  assert.equal(leap.duration, '1 an · 0 mois · 0 jours');
+  assert.equal(leap.progress, 0);
+  assert.equal(age('2024-02-29T12:00Z', '2025-02-28T11:59Z').years, 0);
+  const old = { trackedAt: Date.parse('2023-12-01'), langue: 'fr', badges: [] };
+  assert.match(achievements.ageInfo(old).duration, /^Au moins/);
+  const unknown = achievements.catalog(old, [], community.languages);
+  assert(!unknown[0].at && !unknown[1].at);
+});
+
+test('Les badges proviennent des opérations réussies, sans compter les messages privés ni publier les compteurs', () => {
+  const s = init();
+  const post = { type: 'post', channel: 'home-1-main', text: 'Bonjour' };
+  const mockPhoto = 'data:image/png;base64,QQ==';
+  const user = s.people[1];
+  const begin = Date.now();
+  assert.throws(() => apply(s, 1, { ...post, text: '' }));
+  achievements.record(user, { type: 'post', channel: 'dm-0-1' });
+  assert.equal(user.posts, undefined);
+  apply(s, 1, {
+    type: 'profile',
+    name: user.name,
+    avatar: user.avatar,
+    status: 'online',
+    langue: 'ja',
+    bio: 'Bonjour',
+    photo: mockPhoto,
+    banner: mockPhoto,
+    earned: { hundred: 42 },
+    posts: 99,
+    langueAt: 123,
+  });
+  assert(user.earned.portrait >= begin && !user.earned.hundred);
+  assert(user.langueAt >= begin);
+  const langueAt = user.langueAt;
+  apply(s, 1, { type: 'profile', name: user.name, avatar: user.avatar, status: 'online', langue: 'ja' });
+  assert.equal(user.langueAt, langueAt);
+  apply(s, 1, { type: 'space-create', id: randomUUID(), name: 'Salon fictif' });
+  apply(s, 1, { type: 'group', id: randomUUID(), name: 'Groupe fictif' });
+  apply(s, 1, { type: 'channel', group: 2, id: randomUUID(), server: 'home-1', name: 'Vocal' });
+  apply(s, 1, { type: 'poll', channel: post.channel, text: 'Thé ?', options: ['Oui', 'Non'] });
+  for (let n = 0; n < 10; n++) apply(s, 1, post);
+  const ten = user.earned.ten;
+  assert(ten && !user.earned.hundred);
+  const list = (p) => achievements.catalog(p, [], community.languages);
+  assert.equal(list(user).find((b) => b.id === 'hundred').progress, 0.1);
+  for (let n = 10; n < 103; n++) apply(s, 1, post);
+  assert.equal(ten, user.earned.ten);
+  assert.equal(user.posts, 100);
+  assert.equal(list(user).filter((b) => b.owned).length, 9);
+  apply(s, 0, { type: 'request', name: user.name });
+  apply(s, 1, { type: 'accept', member: 0 });
+  const guest = snapshot(s, 0).people.find((u) => u.id === 1);
+  assert.equal(guest.posts, undefined);
+  assert.equal(guest.earned.hundred, user.earned.hundred);
+  assert.equal(snapshot(s, 1).people.find((u) => u.id === 1).posts, 100);
+});
+
+test('Badges personnalisés et rôle Kumo conservent leur date jusqu’au retrait', () => {
+  const s = init();
+  const mod = (action, opts = {}) => apply(s, 0, { type: 'moderate', action, member: 1, ...opts });
+  const fields = { color: '#334577', description: 'Animation de la communauté' };
+  assert.throws(() => mod('badge-create', { ...fields, name: 'Architecte' }));
+  assert.throws(() => mod('badge-create', { ...fields, name: 'Mod', description: 'A'.repeat(161) }));
+  mod('badge-create', { ...fields, name: 'Accueil' });
+  const badge = s.badges[0].id,
+    p = s.people[1];
+  mod('assign', { badge, value: true });
+  const at = p.earned[badge];
+  assert(at);
+  mod('badge-edit', { badge, name: 'Bienvenue', color: fields.color });
+  mod('assign', { badge, value: true });
+  assert.equal(p.earned[badge], at);
+  assert.equal(s.badges[0].description, fields.description);
+  mod('assign', { badge, value: false });
+  assert(!p.earned[badge]);
+  mod('assign', { badge, value: true });
+  mod('badge-delete', { badge });
+  assert(!p.earned[badge]);
+  assert.throws(() => mod('role', { value: true }));
+  assert(!p.adminAt);
+});
+
+test('Restrictions individuelles et globales, présence, profil et mode lent local', () => {
+  const s = init();
+  const mod = (action, opts = {}) => apply(s, 0, { type: 'moderate', action, member: 1, ...opts });
+  const deny = (key, value = false) => mod('permission', { key, value });
+  const profile = { type: 'profile', status: 'online', avatar: 1, name: 'Yuki', bio: 'Bonjour' };
+  const post = { type: 'post', channel: 'home-1-main', text: 'Salut' };
+  apply(s, 1, profile);
+  apply(s, 1, post);
+  for (const [key, op] of [
+    ['profiles', { ...profile, bio: 'modifiée' }],
+    ['posting', post],
+    ['pins', { type: 'pin', id: s.messages[0].id }],
+    ['direct', { ...post, channel: 'dm-1-2' }],
+    ['sounds', { type: 'sound-add' }],
+    ['channels', { type: 'space-category' }],
+  ]) {
+    deny(key);
+    assert.throws(() => apply(s, 1, op), /désactivée par l’administration/);
+    if (key === 'profiles') apply(s, 1, { ...profile, status: 'offline' });
+    deny(key, true);
+  }
+  deny('activity');
+  assert.equal(snapshot(s, 1).activityAllowed, false);
+  assert.equal(snapshot(s, 2).activityAllowed, true);
+  mod('policy', { key: 'activity', value: false });
+  deny('activity', true);
+  assert.equal(snapshot(s, 1).activityAllowed, false);
+  assert.equal(snapshot(s, 0).activityAllowed, true);
+  mod('clear-field', { key: 'bio' });
+  assert.equal(s.people[1].bio, '');
+  assert.throws(() => mod('clear-field', { key: 'name' }));
+  assert.throws(() => deny('__proto__'));
+  assert.throws(() => mod('permission', { member: 0, key: 'posting', value: false }));
+  assert.throws(() => mod('space-slow', { server: 'home-1', value: 21 }));
+  mod('space-slow', { server: 'home-1', value: 15 });
+  apply(s, 1, post);
+  assert.throws(() => apply(s, 1, { ...post, channel: 'home-1-share' }), /Mode lent de cet espace/);
+  const server = randomUUID();
+  apply(s, 1, { type: 'group', id: server, name: 'Ailleurs' });
+  apply(s, 1, { ...post, channel: server + '-main' });
+  mod('space-slow', { server: 'home-1', value: 0 });
+  apply(s, 1, post);
+});
+
+test('Console Kumo strictement limitée aux opérations prévues, sans contournement de la révocation', () => {
+  const s = init();
+  const parse = (text, who = 0) => community.command(snapshot(s, who).moderation, text, who);
+  const run = (text, who = 0) => apply(s, who, { type: 'moderate', ...parse(text, who) });
+  assert.throws(() => run('/admin @yuki on'));
+  assert(!snapshot(s, 1).moderation);
+  assert.equal(parse('/compte K-000001').member, 1);
+  assert.throws(() => parse('/admin @Nami on', 1));
+  assert.throws(() => parse('/bannir @Sora', 1));
+  for (const bad of [
+    '/admin @Nami on extra',
+    '/admin @Nami 1',
+    '/bannir @Inconnue',
+    '/suspendre @Nami -1',
+    '/lent 180',
+    '/shell',
+    '/regle constructor off',
+    '/compte @Nami;',
+  ])
+    assert.throws(() => parse(bad));
+  run('/langue @Nami en');
+  assert.equal(s.people[2].langue, 'en');
+  run('/interdire @Nami activity');
+  assert.equal(snapshot(s, 2).activityAllowed, false);
+  run('/autoriser @Nami activity');
+  assert.equal(snapshot(s, 2).activityAllowed, true);
+  assert.throws(() => parse('/autoriser @Nami registrations'));
+  run('/regle posting off');
+  assert.equal(s.policy.posting, false);
+  run('/suspendre @Nami 10');
+  assert(s.timeouts[2] > Date.now());
+  const pending = parse('/bannir @Nami');
+  assert.throws(() => run('/admin K-000001 off'));
+  assert.throws(() => apply(s, 1, { type: 'moderate', ...pending }), /administration/);
+  assert(!s.banned?.[2]);
+});
+
+test('Identité et transfert de propriété sans adhésion implicite, avec révocation des codes et levée des limites vocales', () => {
+  const s = init(),
+    server = randomUUID();
+  apply(s, 1, { type: 'space-create', id: server, name: 'Avant' });
+  const room = s.servers.find((x) => x.id === server);
+  const moderate = (action, opts = {}, who = 0) =>
+    apply(s, who, { type: 'moderate', action, server, owner: 1, ...opts });
+  const fields = { name: 'Après', color: '#b3b4ff' };
+  assert.throws(() => moderate('space-identity', fields, 1));
+  assert.throws(() => moderate('space-identity', { ...fields, color: 'var(--accent)' }));
+  assert.throws(() => moderate('space-identity', { ...fields, name: 'x'.repeat(33) }));
+  assert.equal(room.name, 'Avant');
+  moderate('space-identity', fields);
+  assert.equal(room.name, fields.name);
+  assert.equal(room.color, fields.color);
+  assert(room.customName);
+  assert.equal(snapshot(s, 0).moderation.spaces.find((x) => x.id === server).color, fields.color);
+  assert.throws(() => moderate('space-transfer', { member: 2 }));
+  apply(s, 1, { type: 'space-invite', server });
+  apply(s, 2, { type: 'space-join', code: s.spaceInvites[0].code });
+  apply(s, 1, { type: 'space-voice', member: 2, server, limit: 'mute', enabled: true });
+  apply(s, 1, { type: 'space-voice', member: 2, server, limit: 'deaf', enabled: true });
+  apply(s, 1, { type: 'post', channel: server + '-main', text: 'Contenu confidentiel du serveur' });
+  assert.throws(() => moderate('space-transfer', { owner: 0, member: 2 }));
+  assert.throws(() => moderate('space-transfer', { server: 'home-1', member: 2 }), /personnel/);
+  assert.throws(() => moderate('role', { member: 2, value: true }));
+  assert.throws(() => moderate('space-transfer', { member: 2 }, 2));
+  assert.throws(() => moderate('role', { member: 2, value: false }));
+  moderate('space-transfer', { member: 2 });
+  assert.equal(room.owner, 2);
+  assert.deepEqual(room.members, [1, 2]);
+  assert(!room.voiceLimits[2]);
+  assert.equal(s.spaceInvites.length, 0);
+  const admin = snapshot(s, 0);
+  assert.equal(admin.moderation.history[0].target, 2);
+  assert.match(admin.moderation.history[0].description, /Transfert/);
+  assert(!admin.servers.some((x) => x.id === server));
+  assert(!JSON.stringify(admin).includes('Contenu confidentiel du serveur'));
+  assert.throws(() => moderate('space-identity', fields), /propriétaire a changé/);
+  assert.throws(() => moderate('role', { member: 1, value: true }));
+  assert.throws(() => moderate('role', { member: 2, value: true }));
+  assert.throws(() => moderate('space-identity', { ...fields, owner: 2 }, 1), /administration/);
 });

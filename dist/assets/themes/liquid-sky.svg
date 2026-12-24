@@ -1,0 +1,57 @@
+<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ocean" x2=".12" y2="1">
+      <stop stop-color="#034cd1"/><stop offset=".34" stop-color="#00bcef"/><stop offset=".66" stop-color="#b9ffef"/><stop offset="1" stop-color="#038989"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop stop-color="white"/><stop offset=".09" stop-color="#f8fff8"/><stop offset=".28" stop-color="#eaffef" stop-opacity=".6"/><stop offset="1" stop-color="#b1ffed" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="grass" x2=".08" y2="1">
+      <stop stop-color="#d9ff64"/><stop offset=".22" stop-color="#86da00"/><stop offset="1" stop-color="#00a594"/>
+    </linearGradient>
+    <linearGradient id="wave" x2=".27" y2="1">
+      <stop stop-color="#fafff1"/><stop offset=".16" stop-color="#5feeee"/><stop offset=".66" stop-color="#0293fe"/><stop offset="1" stop-color="#0b46a9"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".08" y2="1">
+      <stop stop-color="#0afbe1"/><stop offset=".2" stop-color="#17d8eb"/><stop offset=".62" stop-color="#006bce"/><stop offset="1" stop-color="#182e94"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".46" cy=".4" r=".61">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".56" stop-color="#19abf4" stop-opacity=".16"/><stop offset=".75" stop-color="#053cd6" stop-opacity=".32"/><stop offset=".88" stop-color="#00e8ff" stop-opacity=".37"/><stop offset="1" stop-color="#fff" stop-opacity=".84"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" x2=".36" y2="1">
+      <stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <g id="bubble">
+      <circle r="100" fill="url(#glass)" stroke="#fff" stroke-opacity=".7" stroke-width="1.4"/>
+      <ellipse cx="-3" cy="-55" rx="70" ry="38" transform="rotate(-16)" fill="url(#shine)"/>
+      <path d="M-65 59Q-6 114 63 58Q-4 126-65 59" fill="#fff" opacity=".8"/>
+      <ellipse cx="-47" cy="-73" rx="17" ry="6" transform="rotate(-34 -47 -73)" fill="#fff"/>
+      <circle cx="-65" cy="-54" r="4" fill="white"/>
+    </g>
+    <path id="spark" fill="white" d="M0-29Q2-2 23 0Q2 2 0 29Q-2 2-23 0Q-2-2 0-29"/>
+  </defs>
+  <rect width="1600" height="900" fill="url(#ocean)"/>
+  <path d="M0 50L390 279 150 0H280L390 279 440 0H490L390 279 920 0H1170L390 279 1600 222V240L390 279 1010 760H825L390 279 430 720H380L390 279 0 654V526L390 279 0 271V233L390 279 0 135Z" fill="#fff" opacity=".12"/>
+  <circle cx="390" cy="279" r="492" fill="url(#sun)"/>
+  <path d="M0 437Q182 508 860 491Q257 534 0 447M710 476Q1270 398 1600 311V310Q1317 410 710 476" fill="#fff" opacity=".7"/>
+  <path d="M0 563Q431 486 775 612T1600 399V900H0" fill="url(#grass)"/>
+  <path d="M0 726C646 671 974 416 1600 555V900H0" fill="url(#grass)"/>
+  <path d="M0 714Q242 620 637 690T1600 624V900H0" fill="url(#sea)"/>
+  <path d="M0 465Q508 812 1091 710Q1324 669 1600 604V900H0" fill="url(#wave)" fill-opacity=".72"/>
+  <path d="M0 549Q588 864 1130 738T1600 657V900H0" fill="url(#sea)" fill-opacity=".77"/>
+  <path fill="none" stroke="white" opacity=".7" stroke-width="3" d="M0 488Q726 940 1600 596M0 519Q742 982 1600 570M0 546Q686 900 1600 639"/>
+  <use href="#bubble" transform="translate(52 396) scale(.98)"/>
+  <use href="#bubble" transform="translate(610 313) scale(1.38)"/>
+  <use href="#bubble" transform="translate(765 427) scale(.44)"/>
+  <use href="#bubble" transform="translate(263 510) scale(.64)"/>
+  <use href="#bubble" transform="translate(179 635) scale(.28)"/>
+  <use href="#bubble" transform="translate(935 28) scale(1.72)"/>
+  <use href="#bubble" transform="translate(1500 515) scale(1.9)"/>
+  <use href="#bubble" transform="translate(1342 122) scale(.58)"/>
+  <use href="#bubble" transform="translate(772 133) scale(.23)"/>
+  <use href="#bubble" transform="translate(665 556) scale(.15)"/>
+  <use href="#spark" transform="translate(493 248)"/>
+  <use href="#spark" transform="translate(868 305) scale(.55)"/>
+  <use href="#spark" transform="translate(225 547) scale(.85)"/>
+  <use href="#spark" transform="translate(778 437) scale(.66)"/>
+</svg>

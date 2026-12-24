@@ -310,7 +310,7 @@ const emailFlow = (() => {
   async function settings() {
     const { enabled } = await call('mail-status');
     const { email, verified, hasRecovery } = data.account;
-    const owner = desktop && who === 0;
+    const owner = desktop && !!data.moderation;
     page(
       'E-mail et sécurité',
       box(

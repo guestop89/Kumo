@@ -4,7 +4,8 @@ const KumoModel = (() => {
   const boxes = typeof module === 'undefined' ? KumoDM : require('./e2ee.js');
   const community = typeof module === 'undefined' ? KumoCommunity : require('./community.js');
   const spaces = typeof module === 'undefined' ? KumoSpacesModel : require('./spaces-model.js');
-  const groups = ['Informations', 'Salons textuels', 'Salons vocaux'];
+  const sounds = typeof module === 'undefined' ? KumoSoundModel : require('./soundboard-model.js');
+  const groups = spaces.categoryNames;
   const emblems = ['UsersRound', 'Gamepad2', 'Music', 'BookOpen', 'Palette', 'MoonStar', 'Cloud', 'Sparkles'];
   const status = { online: 'En ligne', away: 'Absent', busy: 'Ne pas déranger', offline: 'Hors ligne' };
   const dm = (a, b) => 'dm-' + [a, b].sort().join('-');
@@ -26,6 +27,9 @@ const KumoModel = (() => {
     return state.relationships.some(
       (r) => r.accepted && ((r.from === a && r.to === b) || (r.from === b && r.to === a)),
     );
+  }
+  function channelColor(op) {
+    return op.color === undefined ? {} : { color: op.color === null ? null : spaces.color(op.color) };
   }
   function personal(id, owner, name) {
     return {
@@ -59,7 +63,8 @@ const KumoModel = (() => {
       avatar,
       langue: community.language(langue),
       createdAt: Date.now(),
-      admin: id === 0,
+      langueAt: Date.now(),
+      admin: false,
       color: palette[avatar],
       status: 'online',
       activity: '',
@@ -90,9 +95,16 @@ const KumoModel = (() => {
     const relationships = state.relationships.filter((r) => r.to === who || r.from === who);
     const servers = state.servers
       .filter((s) => s.members.includes(who))
-      .map((s) =>
-        s.kind === 'group' ? s : { ...s, channels: s.channels.filter((c) => spaces.can(s, who, 'read', c)) },
-      );
+      .map((s) => {
+        if (s.kind === 'group') return s;
+        const channels = s.channels.filter((c) => spaces.can(s, who, 'read', c));
+        const visible = { ...s, channels };
+        if (s.categories && !spaces.can(s, who, 'admin')) {
+          const included = new Set(channels.map(spaces.categoryOf));
+          visible.categories = s.categories.filter((c) => included.has(c.id));
+        }
+        return visible;
+      });
     const visible = new Set([
       who,
       ...community.settings(state, who).blocked,
@@ -116,6 +128,7 @@ const KumoModel = (() => {
       revision: state.revision,
       ...boxes.directory(state, who),
       ...spaces.directory(state, who),
+      sounds: sounds.directory(state, who, servers, typeof module === 'undefined'),
       ...community.directory(state, who),
       relationships,
       servers,
@@ -174,6 +187,14 @@ const KumoModel = (() => {
       case 'moderate':
         community.apply(state, who, op, spaces);
         break;
+      case 'sound-add':
+      case 'sound-delete':
+        sounds.apply(state, who, op, spaces);
+        break;
+      case 'space-category':
+      case 'space-delete-category':
+      case 'space-rank-category':
+      case 'space-voice':
       case 'space-everyone':
       case 'space-assign':
       case 'space-role':
@@ -318,7 +339,7 @@ const KumoModel = (() => {
           !state.people.some((p) => p.id !== who && p.name.toLowerCase() === name.toLowerCase()),
           'Ce pseudo est déjà utilisé.',
         );
-        const details = community.profile(op);
+        const details = community.profile(op, user);
         const home = state.servers.find((s) => s.id === 'home-' + who);
         if (home && !home.customName) home.name = 'Chez ' + name;
         Object.assign(user, {
@@ -377,7 +398,11 @@ const KumoModel = (() => {
           name && (op.emblem === '' || emblems.includes(op.emblem)),
           'Indique un nom et une icône.',
         );
-        if (server.kind !== 'group' && Object.hasOwn(op, 'photo')) server.photo = spaces.photo(op.photo);
+        if (server.kind !== 'group') {
+          const color = op.color === undefined ? server.color : spaces.color(op.color);
+          if (Object.hasOwn(op, 'photo')) server.photo = spaces.photo(op.photo);
+          if (color) server.color = color;
+        }
         if (server.name !== name) server.customName = true;
         server.name = name;
         server.emblem = op.emblem;
@@ -402,6 +427,7 @@ const KumoModel = (() => {
         if (!server.members.length) {
           const removed = new Set(server.channels.map((c) => c.id));
           state.messages = state.messages.filter((m) => !removed.has(m.channel));
+          if (state.sounds) state.sounds = state.sounds.filter((clip) => clip.server !== server.id);
           state.servers.splice(state.servers.indexOf(server), 1);
         } else if (server.owner === member) {
           server.owner = server.members[0];
@@ -423,14 +449,28 @@ const KumoModel = (() => {
           state.messages = state.messages.filter((m) => m.channel !== channel.id);
         } else {
           requireThat(name, 'Indique un nom de salon.');
+          const destination = spaces.placement(
+            server,
+            op.category ?? spaces.categoryOf(channel),
+            channel.group,
+          );
+          requireThat(
+            destination.group === 1 ||
+              channel.group !== 1 ||
+              server.channels.some((c) => c !== channel && c.group === 1 && c.access == null),
+            'Conserve un salon textuel ouvert à tous.',
+          );
           requireThat(
             !server.channels.some(
-              (c) => c !== channel && c.group === channel.group && key(c.name) === key(name),
+              (c) =>
+                c !== channel && spaces.categoryOf(c) === destination.category && key(c.name) === key(name),
             ),
             'Ce salon existe déjà.',
           );
           Object.assign(channel, {
+            ...destination,
             ...spaces.access(server, channel, op),
+            ...channelColor(op),
             name,
             topic: channel.group === 2 ? '' : clean(op.topic, 80),
           });
@@ -446,17 +486,21 @@ const KumoModel = (() => {
             /^[a-f0-9-]{36}$/.test(op.id) &&
             !state.servers.some((s) => s.channels.some((c) => c.id === op.id)),
         );
+        const destination = spaces.placement(server, op.category, op.group);
         requireThat(
-          !server.channels.some((c) => c.group === op.group && key(c.name) === key(name)),
+          !server.channels.some(
+            (c) => spaces.categoryOf(c) === destination.category && key(c.name) === key(name),
+          ),
           'Ce salon existe déjà.',
         );
         server.channels.push({
-          ...spaces.access(server, { group: op.group }, op),
+          ...spaces.access(server, destination, op),
+          ...destination,
+          ...channelColor(op),
           id: op.id,
           name,
           topic: clean(op.topic, 80),
           icon: op.group === 2 ? 'Volume2' : 'Hash',
-          group: op.group,
         });
         break;
       }
@@ -521,6 +565,8 @@ const KumoModel = (() => {
   }
   return {
     community,
+    sounds,
+    spaces,
     groups,
     emblems,
     status,

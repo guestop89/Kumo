@@ -2,14 +2,36 @@
 // Les comptes et la gestion des sessions restent dans le processus principal.
 const fs = require('node:fs');
 const model = require('./dist/model.js');
+const { presence } = require('./dist/activity-core.js');
 const accounts = require('./dist/accounts.js');
 
 const { mailer, createChallenges } = require('./mail.cjs');
-function createService(file, provider = mailer()) {
+// Le certificat reste sur le poste du fondateur, hors de la distribution.
+// Un ancien drapeau ADMIN ou une inscription en première position ne suffit jamais.
+function verifyFounder(file, db) {
+  try {
+    const p = db.state.people[0], email = db.credentials[0]?.email;
+    const since = p?.createdAt || p?.trackedAt;
+    if (!email || !since || p.id !== 0) return false;
+    const identity = Buffer.from(JSON.stringify(['kumo-local-owner-v1', email, since]));
+    return require('node:crypto').verify(null, identity,
+      fs.readFileSync(require('node:path').join(__dirname, 'release.pub')),
+      fs.readFileSync(file + '.owner'));
+  } catch {
+    return false;
+  }
+}
+function createService(file, provider = mailer(), verifyOwner = verifyFounder) {
   const codes = createChallenges(provider);
   let db = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : accounts.fresh();
   let migrated = accounts.migrate(db);
+  db.state.founderVerified = verifyOwner(file, db) === true;
+  for (const p of db.state.people) {
+    p.admin = p.id === 0 && db.state.founderVerified;
+    if (!p.admin) delete p.adminAt;
+  }
   const sessions = new Map();
+  const soundCooldown = new Map();
   let pending = Promise.resolve();
   function persist(next) {
     const temp = file + '.tmp';
@@ -31,14 +53,15 @@ function createService(file, provider = mailer()) {
   function canShareActivity(id) {
     const who = sessions.get(id)?.who;
     if (!model.community.active(db.state, who) || !db.credentials[who]?.email) return false;
+    if (!model.community.permitted(db.state, who, 'activity')) return false;
     const prefs = model.community.prefs(db.state, who);
     return (
       prefs.shareActivity === true && prefs.showOnline !== false && db.state.people[who].status !== 'offline'
     );
   }
-  function activity(id, text) {
+  function activity(id, text, details = {}) {
     const { who, client } = sessions.get(id);
-    push({ type: 'activity', who, from: client, text }, id, (p) => model.areFriends(db.state, who, p));
+    push({ type: 'activity', who, from: client, text, ...details }, id, (p) => model.areFriends(db.state, who, p));
   }
   function logout(id) {
     if (sessions.has(id)) activity(id, '');
@@ -169,14 +192,62 @@ function createService(file, provider = mailer()) {
         if (typeof input.text !== 'string' || input.text.length > 120) throw Error('Activité invalide.');
         const text = input.text.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
         if (text && !canShareActivity(id)) throw Error('Partage d’activité désactivé.');
-        activity(id, text);
+        activity(id, text, text ? presence(input) : {});
         return null;
       }
-      const voice = input.type === 'voice';
-      const room = voice ? input.room : input.cid;
-      const allowed = (p) => model.mayRead(db.state, p, room, voice);
-      if ((!voice && input.type !== 'typing') || !allowed(who)) throw Error('Salon indisponible.');
-      if (!voice && model.community.prefs(db.state, who).typing === false && input.active) return null;
+      if (input.type === 'soundboard') {
+        // Pré-écoute privée, sur demande. Le PCM ne voyage pas dans les instantanés.
+        return model.sounds.lookup(db.state, who, input.server, input.id);
+      }
+      if (input.type === 'voice') {
+        const { room, kind, to } = input;
+        const now = Date.now();
+        const allowed = (p) => model.mayRead(db.state, p, room, true);
+        const live = (s) => s.voiceRoom === room && s.voiceUntil > now;
+        if (!allowed(who)) throw Error('Salon indisponible.');
+        const space = db.state.servers.find((s) => s.channels.some((c) => c.id === room));
+        const limits = model.spaces.voiceLimits(space, who);
+        const deaf = !!limits.deaf || !!input.deaf;
+        const event = {
+          type: 'voice', kind, room, from: client, user: who, streaming: !!input.streaming,
+          muted: !!limits.mute || deaf || !!input.muted, deaf,
+        };
+        if (kind === 'ping') {
+          session.voiceRoom = room;
+          session.voiceUntil = now + 25000;
+          session.voiceMuted = !!input.muted || !!input.deaf;
+          session.voiceDeaf = !!input.deaf;
+        } else if (!live(session)) throw Error('Rejoins d’abord le vocal.');
+        if (kind === 'sound') {
+          if (limits.deaf || limits.mute || session.voiceMuted || db.state.timeouts?.[who] > now)
+            throw Error('Diffusion impossible en sourdine ou avec le micro coupé.');
+          const clip = model.sounds.lookup(db.state, who, space.id, input.id);
+          // Limiter sur le compte (toutes sessions) et le salon, y compris les sons personnels.
+          for (const [k, until] of soundCooldown) if (until <= now) soundCooldown.delete(k);
+          if (soundCooldown.has(who) || soundCooldown.has(room)) throw Error('Attends la fin du son et réessaie.');
+          soundCooldown.set(who, now + Math.max(3000, 1000 * clip.duration + 300));
+          soundCooldown.set(room, now + 1000 * clip.duration + 300);
+          event.clip = clip;
+        } else if (kind === 'leave') {
+          delete session.voiceRoom;
+        } else if (kind === 'ice' || kind === 'sdp') {
+          if (typeof to !== 'string') throw Error('Destinataire vocal manquant.');
+          if (kind === 'ice') event.candidate = input.candidate;
+          else event.sdp = input.sdp;
+        } else if (kind !== 'ping') throw Error('Signal vocal inconnu.');
+        if (kind !== 'sound' && to) event.to = to;
+        for (const [key, peer] of sessions) {
+          if (key === id || !peer.send || !live(peer) || (event.to && event.to !== peer.client)) continue;
+          if (!allowed(peer.who)) continue;
+          if (kind === 'sound' && (peer.voiceDeaf || model.spaces.voiceLimits(space, peer.who).deaf ||
+            model.community.blocked(db.state, who, peer.who))) continue;
+          peer.send(event);
+        }
+        return event.clip || null;
+      }
+      const allowed = (p) => model.mayRead(db.state, p, input.cid);
+      if (input.type !== 'typing' || !allowed(who)) throw Error('Salon indisponible.');
+      if (model.community.prefs(db.state, who).typing === false && input.active) return null;
       push({ ...input, from: client, user: who, who }, id, allowed);
       return null;
     }
@@ -185,7 +256,10 @@ function createService(file, provider = mailer()) {
       const next = structuredClone(db);
       model.apply(next.state, who, input.op);
       persist(next);
-      if (['profile', 'preferences'].includes(input.op.type) && !canShareActivity(id)) activity(id, '');
+      if (['profile', 'preferences', 'moderate'].includes(input.op.type)) {
+        for (const [key, peer] of sessions)
+          if ((input.op.type === 'moderate' || peer.who === who) && !canShareActivity(key)) activity(key, '');
+      }
       if (input.op.type === 'moderate' && ['kick', 'ban'].includes(input.op.action))
         invalidate(input.op.member);
       push({ type: 'refresh', presence: true }, id);
@@ -207,6 +281,7 @@ function createService(file, provider = mailer()) {
     expire,
     canShareActivity,
     has: (id) => sessions.has(id),
+    isFounder: (id) => model.community.admin(db.state, sessions.get(id)?.who),
     user: (id) => (db.credentials[sessions.get(id)?.who]?.email ? sessions.get(id)?.who : undefined),
   };
 }
