@@ -31,11 +31,16 @@ const KumoAlpha = (() => {
     const code = e.target.value;
     if (data && !(await commit(profile({ locale: code })))) return;
     KumoI18n.set(code);
+    tab();
     if (data) {
       render();
       KumoSettings.open('general');
     }
   });
+  const tab = () => {
+    if (!data) document.title = t('Kumo · Connexion');
+  };
+  tab();
   const brand = $('#gate .brand');
   brand.insertAdjacentHTML('beforeend', languageSettings());
   const maintenance = $('#alpha-pause');
@@ -136,98 +141,54 @@ const KumoAlpha = (() => {
     if (!state.welcomed) return wizard(0, KumoI18n.code, me().pronouns || '');
     if (KumoStore.online) openInvite();
   }
-  async function forgot() {
-    const { page, input, hint } = accountUi;
-    const status = await KumoStore.account('mail-status');
-    if (!status.links)
-      return page(
-        'Mot de passe oublié ?',
-        hint('L’envoi de liens de récupération n’est pas encore disponible. Aucun e-mail n’a été envoyé.'),
-      );
-    page(
-      'Mot de passe oublié ?',
-      hint('Demande un lien de réinitialisation valable 15 minutes.') +
-        input('Adresse e-mail', 'email', 'email', handle.value.includes('@') ? handle.value : ''),
-      {},
-      async (v) => {
-        await KumoStore.account('reset-request', { email: KumoAccounts.email(v.email) });
-        page(
-          'Vérifie ta messagerie',
-          hint('Si ce compte peut être récupéré, tu recevras un lien à usage unique.'),
-        );
-      },
-      'Envoyer le lien',
-    );
+  const donate = () => KumoDonate.open();
+  // Un serveur neuf attend son propriétaire : afficher le champ du code et l'inscription.
+  function setup(waiting) {
+    $('#owner-choice').hidden = !waiting;
+    $('#owner-choice').open = waiting;
+    $('#cloud-owner').required = waiting;
+    $('#owner-choice summary').textContent = 'Code du propriétaire';
+    $('#cloud-owner').placeholder = 'Affiché par le serveur';
+    if (waiting && !registering) $('#mode').click();
   }
-  function reset(token) {
+  function chooseServer(current = '') {
     const { page, input, hint } = accountUi;
     page(
-      'Nouveau mot de passe',
-      hint('Toutes les sessions seront fermées. La phrase secrète de tes messages privés reste la même.') +
-        input('Mot de passe', 'password', 'password', '', 'autocomplete="new-password"') +
-        input('Confirmation', 'confirm', 'password', '', 'autocomplete="new-password"'),
+      'Serveur Kumo',
+      hint('Indique l’adresse du serveur que tu partages avec tes amis.') +
+        input('Adresse', 'url', 'text', current, 'autocomplete="url" spellcheck="false" placeholder="kumo.exemple.fr"'),
       {},
-      async (v) => {
-        if (v.confirm !== v.password) throw Error('Les mots de passe ne correspondent pas.');
-        KumoAccounts.validatePassword(v.password);
-        await KumoStore.account('reset-confirm', { token, password: v.password });
-        page('Mot de passe modifié', hint('Tu peux te reconnecter avec ton nouveau mot de passe.'));
+      async ({ url }) => {
+        const result = await desktop.server(url);
+        if (result.error) throw Error(result.error);
+        dialog.close();
+        await connect();
       },
-      'Réinitialiser',
+      'Se connecter',
     );
   }
-  function donate() {
-    const { page, hint } = accountUi;
-    const enabled = data.donationsEnabled;
-    const balance =
-      data.moderation && Number.isSafeInteger(data.donatedCents)
-        ? '<p>Collecte brute · ' +
-          (data.donatedCents / 100).toFixed(2) +
-          ' €</p><a href="https://dashboard.stripe.com/balance" target="_blank" rel="noopener noreferrer">Solde et virements Stripe ↗</a>'
-        : '';
-    page(
-      'Soutenir Kumo',
-      '<section class="alpha-support"><b>♥</b><p>Un coup de pouce pour l’hébergement et le développement de Kumo.</p><div>' +
-        ['1 €', '10 €', '50 €']
-          .map((m, i) => '<span><strong>' + '♥'.repeat(i + 1) + '</strong>' + m + '</span>')
-          .join('') +
-        '</div>' +
-        hint('Les cœurs apparaissent près de ton pseudo selon le total de tes dons en euros.') +
-        balance +
-        '</section>' +
-        (enabled
-          ? '<label class="field">Montant en euros<input name="amount" type="number" min="1" max="500" step="1" value="5" required></label>'
-          : hint('Les dons ne sont pas ouverts pour le moment.')),
-      {},
-      enabled
-        ? async (v) => {
-            const { url } = await KumoStore.account('donate', { amount: Number(v.amount) * 100 });
-            if (new URL(url).origin !== 'https://checkout.stripe.com') throw Error('Lien indisponible.');
-            page(
-              'Soutenir Kumo',
-              '<a class="primary wide" rel="noopener noreferrer" target="_blank" href="' +
-                esc(url) +
-                '">Continuer sur Stripe ↗</a>',
-            );
-          }
-        : null,
-      'Préparer le don',
-    );
-  }
-  if (KumoStore.online) {
-    gate(true);
-    const token = new URLSearchParams(location.hash.slice(1)).get('reset');
-    if (token && !desktop) {
-      history.replaceState(null, '', '/app');
-      reset(token);
+  async function connect() {
+    if (desktop) {
+      const { url } = await desktop.server();
+      const button = $('#choose-server');
+      button.hidden = false;
+      button.textContent = url ? 'Changer de serveur' : 'Choisir le serveur';
+      button.onclick = () => chooseServer(url);
+      if (!url) {
+        $('#location').textContent = 'Aucun serveur choisi';
+        if (!document.querySelector('dialog[open]')) chooseServer();
+        return;
+      }
+      $('#location').textContent = new URL(url).host;
     }
-    KumoStore.account('mail-status')
-      .then((v) => {
-        if (v.maintenance === false) gate(false);
-      })
-      .catch(() => {
-        $('#location').textContent = 'Connexion indisponible';
-      });
+    try {
+      const status = await KumoStore.account('mail-status');
+      gate(status.maintenance === true);
+      if (!status.maintenance) setup(status.setup === true);
+    } catch {
+      $('#location').textContent = 'Serveur injoignable';
+    }
   }
-  return { start, donate, languageSettings, forgot };
+  if (KumoStore.online) connect();
+  return { start, donate, languageSettings };
 })();

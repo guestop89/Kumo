@@ -67,7 +67,7 @@ const KumoSoundModel = (() => {
     }
     const list = sounds.filter((c) => (scope ? c.server === scope : c.owner === who));
     const limit = scope ? maxServer : maxPersonal;
-    requireThat(list.length < limit, 'Limite de ' + limit + ' sons atteinte.');
+    requireThat(list.length < limit, 'Limite de {n} sons atteinte.'.replace('{n}', limit));
     const name = typeof op.name === 'string' ? op.name.normalize('NFKC').trim() : '';
     requireThat(
       name &&

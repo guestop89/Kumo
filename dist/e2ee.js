@@ -1,6 +1,8 @@
 'use strict';
-// Kumo MP v1. Le modèle ne voit que les enveloppes. La phrase du coffre reste sur le client.
+// Kumo MP v1. Le modèle ne voit que les enveloppes. Le secret du coffre reste sur le client.
+// Coffre v2 : clé tirée du mot de passe (voir keys.js). Coffre v1 : ancienne phrase secrète.
 const KumoDM = (() => {
+  const medias = () => (typeof module === 'undefined' ? KumoMediaModel : require('./medias-model.js'));
   const curve = { name: 'ECDH', namedCurve: 'P-256' };
   const aes = { name: 'AES-GCM', length: 256 };
   const subtle = globalThis.isSecureContext === false ? null : globalThis.crypto?.subtle;
@@ -43,9 +45,9 @@ const KumoDM = (() => {
     // Point P-256 non compressé. WebCrypto vérifiera le point lors de son import.
     return binary(value, 88) && value.endsWith('=') && !value.endsWith('==') && decode(value)[0] === 4;
   }
-  function checkParams(value) {
+  function checkParams(value, versions = [1]) {
     ensure(
-      value?.v === 1 &&
+      versions.includes(value?.v) &&
         binary(value.salt, 24) &&
         value.salt.endsWith('==') &&
         binary(value.iv, 16) &&
@@ -53,7 +55,7 @@ const KumoDM = (() => {
     );
   }
   function checkVault(vault) {
-    checkParams(vault);
+    checkParams(vault, [1, 2]);
     const { v, pub, salt, iv, wrapped } = vault;
     ensure(validPub(pub) && binary(wrapped, 128, 512));
     return { v, pub, salt, iv, wrapped };
@@ -86,6 +88,12 @@ const KumoDM = (() => {
       'Le coffre a changé. Actualise Kumo.',
     );
     state.dmKeys[who] = checkVault(vault);
+  }
+  // Nouvelles clés, en une seule opération : le compte ne reste jamais sans coffre.
+  function renew(state, who, vault) {
+    const verified = checkVault(vault);
+    ensure(state.dmKeys?.[who]?.pub !== verified.pub);
+    (state.dmKeys ||= {})[who] = verified;
   }
   function drop(state, who) {
     if (state.dmKeys) delete state.dmKeys[who];
@@ -124,7 +132,7 @@ const KumoDM = (() => {
     return box;
   }
 
-  // Partie client. La clé de déverrouillage est indépendante du mot de passe de connexion.
+  // Partie client. Le secret est une clé HKDF (coffre v2) ou l'ancienne phrase (coffre v1).
   const gcm = (params, additionalData) => ({
     name: 'AES-GCM',
     iv: decode(params.iv),
@@ -134,8 +142,18 @@ const KumoDM = (() => {
   function vaultParams(who, vault) {
     return gcm(vault, encode('Kumo vault', vault.v, who, vault.pub, vault.salt));
   }
-  async function wrappingKey(phrase, salt) {
+  async function wrappingKey(phrase, { v, salt }) {
     ensure(subtle, insecure);
+    if (v === 2) {
+      ensure(phrase && typeof phrase === 'object', 'Saisis ton mot de passe pour ouvrir tes messages privés.');
+      return subtle.deriveKey(
+        { name: 'HKDF', hash: 'SHA-256', salt: decode(salt), info: encode('Kumo coffre', v) },
+        phrase,
+        aes,
+        false,
+        ['wrapKey', 'unwrapKey'],
+      );
+    }
     ensure(
       typeof phrase === 'string' && phrase.trim().length >= 12 && phrase.length <= 256,
       'Choisis une phrase secrète de 12 à 256 caractères.',
@@ -150,8 +168,8 @@ const KumoDM = (() => {
     );
   }
   async function wrap(who, pub, privateKey, phrase) {
-    const vault = { v: 1, pub, salt: random(16), iv: random(12) };
-    const key = await wrappingKey(phrase, vault.salt);
+    const vault = { v: typeof phrase === 'string' ? 1 : 2, pub, salt: random(16), iv: random(12) };
+    const key = await wrappingKey(phrase, vault);
     vault.wrapped = base64(await subtle.wrapKey('pkcs8', privateKey, key, vaultParams(who, vault)));
     return { vault, key };
   }
@@ -167,12 +185,16 @@ const KumoDM = (() => {
         ['deriveBits'],
       );
     } catch {
-      throw Error('Phrase secrète incorrecte ou coffre endommagé.');
+      throw Error(
+        vault.v === 2
+          ? 'Ce mot de passe n’ouvre pas tes messages privés.'
+          : 'Phrase secrète incorrecte ou coffre endommagé.',
+      );
     }
   }
   async function rewrap({ who, vault }, current, next) {
     checkVault(vault);
-    const key = await unwrap(who, vault, await wrappingKey(current, vault.salt), true);
+    const key = await unwrap(who, vault, await wrappingKey(current, vault), true);
     return (await wrap(who, vault.pub, key, next)).vault;
   }
   async function fingerprint(...parts) {
@@ -223,10 +245,13 @@ const KumoDM = (() => {
       box.iv,
     ]);
   }
-  function content(text, image) {
+  function content(text, image, files, emojis) {
+    files = medias().sealedFiles(files);
+    emojis = medias().used(emojis, () => true);
+    const more = { ...(files.length ? { files } : {}), ...(emojis ? { emojis } : {}) };
     text = typeof text === 'string' ? text.trim().slice(0, 2000) : '';
-    ensure(text || image, 'Ton message est vide.');
-    if (!image) return { text, image: null };
+    ensure(text || image || files.length, 'Ton message est vide.');
+    if (!image) return { text, image: null, ...more };
     ensure(
       typeof image.url === 'string' &&
         image.url.length <= 4200000 &&
@@ -234,10 +259,10 @@ const KumoDM = (() => {
       'Image invalide ou trop lourde.',
     );
     const name = typeof image.name === 'string' ? image.name.trim().slice(0, 120) : '';
-    return { text, image: { url: image.url, name } };
+    return { text, image: { url: image.url, name }, ...more };
   }
   function hidden(message, text = 'Message verrouillé') {
-    return { ...message, encrypted: true, locked: true, text: '🔒 ' + text, image: null };
+    return { ...message, encrypted: true, locked: true, text: '🔒 ' + (typeof KumoI18n === 'undefined' ? text : KumoI18n.t(text)), image: null, files: [], emojis: null };
   }
   async function read(session, m, peer, cache) {
     if (!isDM(m.channel)) return m;
@@ -254,11 +279,12 @@ const KumoDM = (() => {
         const key = await messageKey(session, outgoing ? box.to : box.from, box, m.channel);
         const clear = await subtle.decrypt(gcm(box, utf8(aad)), key, decode(box.body));
         const payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(clear));
-        hit = { aad, body: box.body, payload: content(payload.text, payload.image) };
+        hit = { aad, body: box.body, payload: content(payload.text, payload.image, payload.files, payload.emojis) };
       }
       cache.set(m.id, hit);
-      const { text, image } = hit.payload;
-      return { ...m, encrypted: true, locked: false, text, image: image && { ...image } };
+      const { text, image, files = [], emojis = null } = hit.payload;
+      // Un fichier annoncé en clair mais absent de la charge chiffrée n'est jamais montré.
+      return { ...m, encrypted: true, locked: false, text, image: image && { ...image }, files, emojis };
     } catch {
       return hidden(m, 'Impossible de vérifier ce message');
     }
@@ -314,7 +340,7 @@ const KumoDM = (() => {
         key;
       if (vault) {
         checkVault(vault);
-        key = await wrappingKey(phrase, vault.salt);
+        key = await wrappingKey(phrase, vault);
       } else {
         const pair = await subtle.generateKey(curve, true, ['deriveBits']);
         const pub = base64(await subtle.exportKey('raw', pair.publicKey));
@@ -334,6 +360,21 @@ const KumoDM = (() => {
       };
       return data.vault ? null : vault;
     }
+    // Clé non exportable conservée sur cet appareil. Elle ne sert que si elle correspond au coffre.
+    const keep = () =>
+      session && { who: session.who, pub: session.pub, privateKey: session.privateKey };
+    function restore(data, saved) {
+      if (!subtle || !saved?.privateKey || saved.who !== data.who || saved.pub !== data.vault?.pub) return false;
+      lock();
+      session = {
+        ...saved,
+        wrapped: data.vault.wrapped,
+        pending: false,
+        secrets: new Map(),
+        cache: new Map(),
+      };
+      return true;
+    }
     function status(channel, keysOnly = false) {
       const entry = channels.get(channel);
       const setup = !view?.vault,
@@ -343,21 +384,22 @@ const KumoDM = (() => {
       const waiting = !!channel && !!entry && !entry.pub;
       let reason = '';
       if (!subtle) reason = insecure;
-      else if (setup) reason = 'Active le chiffrement des messages privés.';
-      else if (locked) reason = 'Déverrouille tes messages privés.';
-      else if (waiting) reason = 'Ton ami doit aussi activer les messages privés.';
+      else if (setup) reason = 'Saisis ton mot de passe pour activer tes messages privés.';
+      else if (locked)
+        reason =
+          view?.vault?.v === 1
+            ? 'Déverrouille tes messages privés une dernière fois avec ta phrase secrète.'
+            : 'Déverrouille tes messages privés avec ton mot de passe.';
+      else if (waiting) reason = 'Ton ami doit se connecter une fois pour recevoir des messages chiffrés.';
       else if (channel && !entry?.fingerprint) reason = 'Clé de contact indisponible.';
-      else if (changed) reason = 'La clé de ton ami a changé. Vérifiez la nouvelle empreinte ensemble.';
+      else if (changed) reason = 'La clé de sécurité de ton ami a changé.';
       const plain = !!entry?.plainId && entry.privacy === 'plain';
-      const ask = entry?.privacy === 'ask';
-      if (!keysOnly) {
-        if (ask) reason = 'Chiffrement de bout en bout ?';
-        if (plain)
-          reason = confirmed.has(entry.plainId) ? '' : 'Confirme le mode sans chiffrement sur cet appareil.';
-      }
+      // Chiffré par défaut : une amitié sans choix enregistré ne pose plus de question.
+      if (!keysOnly && plain)
+        reason = confirmed.has(entry.plainId) ? '' : 'Confirme le mode sans chiffrement sur cet appareil.';
       return {
         plain,
-        ask,
+        old: view?.vault?.v === 1,
         requestId: entry?.requestId,
         requestedBy: entry?.requestedBy,
         plainId: entry?.plainId,
@@ -389,10 +431,11 @@ const KumoDM = (() => {
         if (
           session.who !== data.who ||
           session.pub !== data.vault?.pub ||
-          session.wrapped !== data.vault?.wrapped
+          // Un coffre v2 réemballé garde la même clé : les sessions à fermer le sont par le serveur.
+          (session.wrapped !== data.vault?.wrapped && data.vault?.v !== 2)
         )
           lock();
-        else session.pending = false;
+        else Object.assign(session, { pending: false, wrapped: data.vault.wrapped });
       }
       const stamp = generation,
         active = publishing ? null : session;
@@ -477,7 +520,13 @@ const KumoDM = (() => {
         ensure(!m.box || m.box.to === peer.pub, 'La clé de ton ami a changé. Écris un nouveau message.');
       }
       ensure(!op.poll, 'Sondage indisponible en message privé.');
-      const payload = content(op.text, editing ? m.image : op.image);
+      const payload = content(
+        op.text,
+        editing ? m.image : op.image,
+        editing ? m.files : op.files,
+        op.emojis,
+      );
+      const files = editing ? [] : (payload.files || []).map(({ id }) => ({ id }));
       const reply = (editing ? m.reply : op.reply) || null;
       const box = {
         v: 1,
@@ -494,10 +543,13 @@ const KumoDM = (() => {
         session === active && channels.get(channel)?.pub === peer.pub && status(channel).ready,
         'La conversation a changé. Réessaie.',
       );
-      return editing ? { type: 'edit', id: m.id, box } : { type: 'post', channel, reply, box };
+      return editing ? { type: 'edit', id: m.id, box } : { type: 'post', channel, reply, box, ...(files.length ? { files } : {}) };
     }
-    return { open, unlock, lock, seal, status, trust, rewrap, confirmPlain };
+    // Coffres créés par Kumo 0.7.4 : phrase tirée automatiquement du mot de passe.
+    const accountPhrase = async (password) =>
+      'Kumo DM v1 · ' + base64(await subtle.digest('SHA-256', utf8(password)));
+    return { open, unlock, lock, keep, restore, seal, status, trust, rewrap, confirmPlain, accountPhrase };
   }
-  return { directory, publish, replace, drop, checkBox, create };
+  return { directory, publish, replace, renew, drop, checkVault, checkBox, create };
 })();
 if (typeof module !== 'undefined') module.exports = KumoDM;

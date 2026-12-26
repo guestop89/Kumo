@@ -10,6 +10,7 @@ const { randomUUID, X509Certificate } = require('node:crypto');
 const { makeServer } = require('./server.cjs');
 const { createService } = require('./service.cjs');
 const DM = require('./dist/e2ee.js');
+const keys = require('./dist/keys.js');
 
 const host = '127.0.0.1';
 async function listen(t, service, invite) {
@@ -114,12 +115,13 @@ test('MP chiffrés sur le serveur HTTPS, clés et texte absents en clair de la b
   const { api } = await listen(t, service, randomUUID());
   async function create(index) {
     const dm = DM.create();
-    const password = randomUUID();
+    const { auth } = await keys.fresh(randomUUID());
+    const { proof } = auth;
     const res = await api('register', {
       name: 'Compte' + index,
       langue: 'fr',
       email: 'compte' + index + '@example.test',
-      password,
+      auth,
     });
     const { token, data } = res.body;
     const phrase = randomUUID();
@@ -130,7 +132,7 @@ test('MP chiffrés sur le serveur HTTPS, clés et texte absents en clair de la b
       return dm.open(next.body.data);
     };
     await state({ type: 'publish-keys', vault });
-    return { state, token, dm, phrase, password };
+    return { state, token, dm, phrase, proof };
   }
   const a = await create(0),
     b = await create(1);
@@ -148,13 +150,15 @@ test('MP chiffrés sur le serveur HTTPS, clés et texte absents en clair de la b
     nextPhrase = randomUUID();
   const vault = await a.dm.rewrap(before, a.phrase, nextPhrase);
   const change = { expected: before.vault.wrapped, vault };
-  assert.equal((await api('vault-change', { ...change, password: 'incorrect' }, a.token)).status, 400);
-  assert.equal((await api('vault-change', { ...change, password: a.password }, a.token)).status, 200);
-  assert.equal((await api('vault-change', { ...change, password: a.password }, a.token)).status, 400);
+  assert.equal((await api('vault-change', { ...change, proof: b.proof }, a.token)).status, 400);
+  assert.equal((await api('vault-change', { ...change, proof: a.proof }, a.token)).status, 200);
+  assert.equal((await api('vault-change', { ...change, proof: a.proof }, a.token)).status, 400);
   assert((await a.state()).messages[0].locked);
-  const { key } = (await api('recovery-key', { password: a.password }, a.token)).body.data;
-  const login = { name: 'Compte0', password: randomUUID() };
-  assert.equal((await api('reset-key', { ...login, key })).status, 200);
+  const rescue = await keys.newRescue();
+  assert.equal((await api('recovery-key', { proof: a.proof, recovery: { proof: rescue.proof } }, a.token)).status, 200);
+  const { auth } = await keys.fresh(randomUUID());
+  const login = { name: 'Compte0', proof: auth.proof };
+  assert.equal((await api('reset-key', { name: 'Compte0', proof: rescue.proof, auth })).status, 200);
   assert.equal((await api('state', {}, a.token)).status, 401);
   const restored = (await api('login', login)).body.data,
     fresh = DM.create();

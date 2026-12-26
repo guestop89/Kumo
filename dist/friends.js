@@ -10,7 +10,7 @@ const KumoFriends = (() => {
   const names = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
   const sortByName = (a, b) => names.compare(a.name, b.name);
   const online = (p) => p.status !== 'offline';
-  const subtitle = (p) => (online(p) && KumoActivity.label(p)) || statuses[p.status] || 'Hors ligne';
+  const subtitle = (p) => (online(p) && KumoActivity.label(p)) || T(statuses[p.status] || 'Hors ligne');
   const blocked = (id) => data.settings?.blocked?.includes(id) || false;
   const starred = (id) => data.settings?.favorites?.includes(id) || false;
   const count = (n) => (n ? `<span class="count">${n > 99 ? '99+' : n}</span>` : '');
@@ -19,13 +19,16 @@ const KumoFriends = (() => {
   const fold = new Set();
   const previous = new WeakMap();
   let current,
+    spoken,
     previousTab,
     favoritesOnly = false,
     unreadOnly = false;
 
   function reset() {
-    if (current === who) return;
+    // Le cadre fixe de la page est reconstruit aussi au changement de langue.
+    if (current === who && spoken === KumoI18n.code) return;
     current = who;
+    spoken = KumoI18n.code;
     previousTab = null;
     favoritesOnly = unreadOnly = false;
     fold.clear();
@@ -106,7 +109,7 @@ const KumoFriends = (() => {
     const query = clean($('#kf-side-search').value);
     const filter = $('.kf-unread');
     filter.setAttribute('aria-pressed', String(unreadOnly));
-    filter.title = unreadOnly ? 'Voir toutes les conversations' : 'Conversations non lues';
+    filter.title = T(unreadOnly ? 'Voir toutes les conversations' : 'Conversations non lues');
     const hot = lastActivity();
     const rows = { stars: [], groups: [], direct: [] };
     function add(kind, id, name, channel, avatar, description) {
@@ -124,7 +127,7 @@ const KumoFriends = (() => {
         s.name,
         s.channels[0].id,
         `<span class="kg-symbol">${KumoGroups.symbol(s)}</span>`,
-        s.members.length + (s.members.length > 1 ? ' membres' : ' membre'),
+        TR(s.members.length > 1 ? '{n} membres' : '{n} membre', { n: s.members.length }),
       );
     }
     const filtering = query || unreadOnly;
@@ -165,9 +168,10 @@ const KumoFriends = (() => {
                 : item.time
                   ? `<time title="${dateLabel(item.time)} · ${clock(item.time)}">${dayTime(item.time)}</time>`
                   : '';
+            const badge = kind === 'groups' ? KumoMessages.badge(item.channel) : '';
             return `<button class="user-row kf-thread ${active ? 'active' : ''} ${kind === 'groups' ? 'kg-group' : ''}"
             aria-pressed="${active}" data-act="${kind === 'groups' ? 'kg-open' : 'dm'}" data-id="${esc(item.id)}" title="${esc(item.name)} · ${esc(item.description)}">
-          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut" ${kind === 'groups' ? '' : KumoActivity.attrs(person(item.id))}>${esc(item.description)}</small></span>${trailing}
+          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut" ${kind === 'groups' ? '' : KumoActivity.attrs(person(item.id))}>${esc(item.description)}</small></span>${badge}${trailing}
         </button>`;
           })
           .join('')
@@ -192,7 +196,7 @@ const KumoFriends = (() => {
     const d = new Date(t);
     return d.toDateString() === new Date().toDateString()
       ? clock(t)
-      : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+      : d.toLocaleDateString(KumoBadges.locale(), { day: '2-digit', month: '2-digit' });
   }
 
   function favoriteButton(p) {
@@ -321,15 +325,15 @@ const KumoFriends = (() => {
     const row = (p) => {
       const label = request
         ? friendTab === 'sent'
-          ? 'Demande envoyée'
-          : 'Demande reçue'
+          ? T('Demande envoyée')
+          : T('Demande reçue')
         : friends
           ? subtitle(p)
-          : 'Compte bloqué';
+          : T('Compte bloqué');
       return `<div class="friend-row kf-row" role="group" aria-label="${esc(p.name)}">
-        <button class="friend-bio" data-act="member" data-id="${p.id}" title="Voir le profil de ${esc(p.name)}">
+        <button class="friend-bio" data-act="member" data-id="${p.id}" title="${esc(TR('Voir le profil de {nom}', { nom: p.name }))}">
           ${face(p, 42, friends)}<span class="user-text">
-            <span class="user-line">${username(p)}</span><small class="cut" ${friends ? KumoActivity.attrs(p) : ''}>${esc(label)}</small>
+            <span class="user-line">${username(p)}${friends ? KumoProfile.pill(p) : ''}</span><small class="cut" ${friends ? KumoActivity.attrs(p) : ''}>${esc(label)}</small>
           </span>
         </button>
         ${buttons(p, true)}
@@ -365,7 +369,7 @@ const KumoFriends = (() => {
           </div>
           <button class="kf-portrait" data-act="member" data-id="${who}" title="Voir mon profil" aria-label="Voir mon profil">${face(me(), 66)}</button>
         </div>
-        <h2>Bienvenue, ${esc(me().name)} !</h2>
+        <h2>${esc(TR('Bienvenue, {nom} !', { nom: me().name }))}</h2>
         <p>Envoie une demande d’ami pour démarrer une conversation.</p>
         <form id="kf-quick">
           ${icon('AtSign', 18)}
@@ -452,8 +456,8 @@ const KumoFriends = (() => {
       case 'kf-block':
         if (!p || blocked(p.id)) return;
         modal(
-          'Bloquer ' + p.name + ' ?',
-          `<p class="hint">${relation(p.id)?.accepted ? 'Cette action retire ' + esc(p.name) + ' de tes amis et masque votre conversation privée.' : 'Ce compte ne pourra plus t’envoyer de demande d’ami.'} Tu pourras le débloquer dans l’onglet Bloqués.</p>
+          TR('Bloquer {nom} ?', { nom: p.name }),
+          `<p class="hint">${esc(relation(p.id)?.accepted ? TR('Cette action retire {nom} de tes amis et masque votre conversation privée.', { nom: p.name }) : T('Ce compte ne pourra plus t’envoyer de demande d’ami.'))} ${esc(T('Tu pourras le débloquer dans l’onglet Bloqués.'))}</p>
           <p id="form-error" role="alert"></p>
           <div class="form-actions"><button class="secondary" data-act="close">Annuler</button>
           <button class="primary" data-act="kf-confirm-block" data-id="${p.id}">Bloquer</button></div>`,
@@ -514,7 +518,7 @@ const KumoFriends = (() => {
       return;
     const side = e.target.id === 'kf-side-search';
     const main = e.target.id === 'kf-main-search';
-    if (!KumoActivity.active && home() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    if (!KumoActivity.active && home() && KumoShortcuts.is('search', e)) {
       const input =
         app.classList.contains('left-open') || ($('.kf-toolbar')?.hidden && !mobile.matches)
           ? $('#kf-side-search')

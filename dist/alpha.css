@@ -65,6 +65,10 @@
   color: var(--text);
   font-weight: 550;
 }
+.alpha-locale span {
+  flex: none;
+  white-space: nowrap;
+}
 .alpha-locale select {
   cursor: pointer;
   padding: 9px 16px;

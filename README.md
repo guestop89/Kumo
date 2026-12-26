@@ -6,23 +6,23 @@ Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes 
 > <u>On travaille dessus, appli non disponible pour le moment :)</u>
 > L’installation est ouverte. Les connexions publiques et les inscriptions sont suspendues.
 
-[Site officiel](https://kumo-entre-amis.topsiren2.chatgpt.site/) · [Téléchargements et empreintes SHA-256](https://github.com/guestop89/Kumo/releases/latest) · [Chiffrement](CHIFFREMENT.md)
+[Installer ton serveur](serveur/LISEZ-MOI.md) · [Téléchargements et empreintes SHA-256](https://github.com/guestop89/Kumo/releases/latest) · [Chiffrement](CHIFFREMENT.md)
 
 ## Installer Kumo
 
 Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-- **Windows x64** · Lance `Kumo-0.7.0-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
-- **Linux x64** · Rends `Kumo-0.7.0-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.7.0-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
+- **Windows x64** · Lance `Kumo-0.8.0-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.8.0-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.0-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
 ## À la réouverture
 
 1. Crée ton compte avec un pseudo, un e-mail et un mot de passe. Conserve tes identifiants. Le service d’envoi des liens de récupération est en attente de configuration.
 2. Choisis la langue de l’interface et, si tu le souhaites, tes pronoms. Modifie-les dans les paramètres. Certaines commandes et explications restent en français.
 3. Depuis **Amis**, indique le pseudo de ton ami ou partage ton lien. Les invitations sont dans **Demandes**.
-4. Dans un message privé, décide avec ton ami si vous activez le chiffrement. Le mode en clair exige un double accord. Les échanges en clair restent lisibles sur le serveur.
+4. Les messages privés sont chiffrés de bout en bout automatiquement, avec ton mot de passe. Crée une clé de secours pour pouvoir les retrouver en cas d’oubli.
 
-L’hébergement fonctionne indépendamment du PC du créateur du salon. Les comptes locaux des anciennes installations restent sur leur appareil. Les appels directs dépendent du réseau des participants. Aucun relais TURN n’est fourni.
+L’hébergement fonctionne indépendamment du PC du créateur du salon. Les comptes locaux des anciennes installations restent sur leur appareil. Les appels directs dépendent du réseau des participants. Le serveur public de `serveur/` fournit un relais STUN/TURN. Le partage local n’en utilise pas.
 
 ## Conversations
 
@@ -51,25 +51,52 @@ Ouvre **Activité** avec l’icône des ondes près du logo. Choisis 7 jours, 30
 
 - **Paramètres → Profil** permet de choisir une photo, une bannière, une couleur, un nom, une bio, une activité, un statut et un badge de langue. Les images sont recadrées et redimensionnées sur ton appareil. L’identifiant K reste fixe quand tu changes de nom. Le choix de langue est un badge public. Le choix de langue de l’interface est indépendant du badge.
 - Survole le badge d’ancienneté ou sélectionne-le au clavier pour connaître le nombre d’années révolues et la date d’inscription. Pour les comptes antérieurs à la 0.4.0, la date d’origine n’était pas enregistrée. Kumo indique une ancienneté minimale à partir du premier message conservé ou du début du suivi.
+- Ton propre profil s’ouvre sur **Personnaliser** : bulle du jour (elle disparaît après 24 heures), deux couleurs, cadres gratuits et jeux favoris.
 - Clique sur un profil pour enregistrer une note personnelle. Seul ton compte reçoit cette note via l’application. Les notes ne sont pas chiffrées de bout en bout et restent lisibles dans les fichiers de l’hôte.
 - **Ctrl + ,** ouvre les paramètres. Tu peux modifier la confidentialité, l’apparence, la taille du texte, le contraste, les animations, les notifications, l’envoi au clavier, le volume et le traitement du micro. Les options de la page Voix et son précisent quand elles prennent effet.
 - Dans **Amis**, recherche un pseudo, affiche les personnes en ligne, les demandes reçues ou envoyées et les comptes bloqués. Utilise l’étoile pour placer une conversation en favori. Le blocage met fin à l’amitié et empêche les demandes dans les deux sens. Les salons partagés restent communs.
+
+## Gérer un serveur ou toute la messagerie
+
+- La **roue** près du nom d’un serveur ouvre ses réglages en plein écran : profil, salons, rôles, membres, invitations, exclusions, journal et zone de danger. La petite roue de chaque salon règle son nom, sa catégorie, ses accès, sa couleur et, en vocal, le nombre maximal de participants. Le serveur refuse une place en trop.
+- La **couronne** ouvre le panneau du fondateur. Il gère les comptes, les serveurs, les badges, les politiques et le lien de dons. Écris `/` dans sa recherche pour voir les commandes au clavier. Les 400 dernières actions sont conservées dans le journal.
+- Le fondateur peut nommer des **modérateurs**. Ils peuvent bannir, suspendre, exclure d’un serveur, supprimer un message et gérer les rôles, jamais contre le fondateur ou un autre modérateur. Ils ne lèvent pas une sanction du fondateur.
+- Le fondateur peut lire les messages des salons de serveur. Les modérateurs lisent seulement les salons sans accès limité. **Les messages privés et les groupes ne sont jamais consultables depuis ce panneau**, et aucun mot de passe n’y apparaît.
+- **Soutenir Kumo** affiche le domaine choisi par le fondateur, puis l’ouvre dans le navigateur. Kumo n’encaisse aucun paiement. Les cœurs de donateur sont attribués à la main.
 
 ## Choisir une apparence
 
 Clique sur **Apparence**, essaie un thème, règle la visibilité du décor et choisis **Appliquer**. **Annuler** restaure le choix précédent. Kumo retient les préférences par compte sur l’appareil. La page de connexion affiche le dernier thème appliqué. Le thème Galaxy initial n’est remplacé qu’après un choix.
 
-**Galaxy** garde le ciel étoilé historique et des tons bleu nuit. **Liquid Frutiger** propose des bulles et du verre translucide, **Dark Matter** un trou noir animé, **Light** une palette gris perle et **Neko** des chats au crépuscule. **Save** coupe les effets et privilégie la police système. **Perso** permet de choisir une image locale, des couleurs, les polices et les arrondis. L’image personnelle d’un compte reste sur cet appareil.
+**Galaxy** garde le ciel étoilé historique et des tons bleu nuit. **Liquid Frutiger** propose des bulles et du verre translucide, **Dark Matter** un trou noir animé, **Light** une palette gris perle et **Neko** des chats au crépuscule. **Nuit** se limite à des gris neutres, sans décor, flou ni animation. **Save** coupe les effets et privilégie la police système. Chaque thème, sauf Galaxy et Perso, propose une option qui lui est propre sous la grille. **Perso** permet de choisir une image locale, des couleurs, les polices et les arrondis, de partir d’une palette prête, puis d’exporter ou d’importer le résultat. L’image personnelle d’un compte reste sur cet appareil.
 
-Au démarrage, la mascotte change de chorégraphie. Envoie `/sana` seul dans une discussion pour lancer une pluie d’étoiles sur les écrans qui consultent le fil. L’effet respecte les animations réduites, le thème Save, le mode occupé et les salons silencieux. Il s’interrompt avec **Échap** ou **Passer**. Il ne se rejoue pas à la lecture de l’historique.
+Au démarrage, la mascotte change de chorégraphie. Envoie `/sana` seul dans une discussion pour lancer une ronde de nuages, d’étoiles et de planètes, relançable sans attente, sur les écrans qui consultent le fil. L’effet respecte les animations réduites, le thème Save, le mode occupé et les salons silencieux. Il s’interrompt avec **Échap** ou **Passer**. Il ne se rejoue pas à la lecture de l’historique.
 
 ## Mises à jour
 
 Clique sur **Mises à jour** à l’écran de connexion ou sur l’icône circulaire de la barre de navigation. À partir de la version 0.4.0, Kumo consulte son canal au démarrage, au retour au premier plan et toutes les minutes. La détection d’une version plus récente avec signature valide bloque l’interface et le partage. L’installation se lance par un clic et redémarre Kumo. Le paquet validé est conservé pour permettre l’installation hors ligne. Si le canal est inaccessible ou absent, une version encore inconnue ne peut pas être détectée. Les comptes sont stockés séparément.
 
-Le fichier signé se trouve par défaut dans `~/.local/share/kumo/releases/latest.json` sous Linux ou `%LOCALAPPDATA%\kumo\releases\latest.json` sous Windows. Le projet peut produire de nouvelles versions via `node release.cjs`. Avant une publication, augmente la version dans `package.json`, `dist/version.json` et `dist/entry.js`, puis exécute `node --test`. Le premier lancement de l’outil de publication a créé une clé Ed25519 privée dans le dossier de configuration utilisateur `kumo-release`. Elle reste sur le poste de publication. La clé publique `release.pub` est distribuée avec l’application.
+Le fichier signé se trouve par défaut dans `~/.local/share/kumo/releases/latest.json` sous Linux ou `%LOCALAPPDATA%\kumo\releases\latest.json` sous Windows. Quand un serveur Kumo est choisi, l’application prend les paquets signés sur ce serveur : voir [Publier une mise à jour](serveur/LISEZ-MOI.md). Le projet peut produire de nouvelles versions via `node release.cjs`. Avant une publication, augmente la version dans `package.json`, `dist/version.json` et `dist/entry.js`, puis exécute `node --test`. Le premier lancement de l’outil de publication a créé une clé Ed25519 privée dans le dossier de configuration utilisateur `kumo-release`. Elle reste sur le poste de publication. La clé publique `release.pub` est distribuée avec l’application.
 
 Pour utiliser un canal distant, l’éditeur peut héberger le même fichier signé et fournir son URL HTTPS via la variable d’environnement `KUMO_UPDATE_URL`. Aucun canal Internet public n’est configuré par défaut. Les mises à jour concernent les fichiers de Kumo. Le moteur Electron est installé séparément. Dans le navigateur, le bouton consulte la version du serveur et exige un rechargement en cas de version plus récente. Le serveur refuse les requêtes des anciens clients.
+
+## Nouveautés de la 0.8
+
+Refonte de Kumo 0.7.4, en gardant ses comptes, ses niveaux et ses serveurs.
+
+- **Messages** : titres `#`, mise en forme, spoilers, citations, dates comme sur Discord, « en train d’écrire », mentions @ (et @everyone sous permission), fils de discussion, notifications système, raccourcis modifiables, `/sana` sans attente.
+- **Médias** : fichiers de tout type, téléchargement des images, recherche de GIF (clé à configurer sur le serveur), stickers et émojis de serveur, animés ou non.
+- **Progression** : niveaux plus durs avec emblèmes, quêtes du jour, flamme quotidienne, succès, badges ronds avec drapeaux, badge Nouvel An 2027 (1er janvier, 00:00 à 00:10, heure de Paris).
+- **Administration** : panneau Fondateur séparé, rôle Modérateur, dons vers une cagnotte choisie par le Fondateur, réglages de serveur et de salon refaits.
+- **Apparence** : thèmes retravaillés (Galaxy inchangé), nouveau thème sombre « Nuit », page de profil, couleurs de profil, bulle du jour, boutique et inventaire de cadres gratuits.
+- **Compte et voix** : rester connecté, messages privés chiffrés sans phrase à retenir, mises à jour servies par ton serveur Kumo, sons +20 %, réglages de qualité vocale, effets d’appel. Les appels privés et la vue du salon vocal de la 0.7.4 sont conservés.
+- **Serveur** : beaucoup plus rapide (seules les différences sont envoyées), installable sur ta propre machine (`serveur/`).
+
+À la première connexion d’un compte 0.7.4, ses niveaux, sa flamme, son statut, ses cadres et ses messages privés sont repris automatiquement.
+
+## Serveur public
+
+Le dossier [`serveur/`](serveur/LISEZ-MOI.md) installe un serveur Kumo indépendant sur ta propre machine, avec HTTPS, relais vocal et sauvegardes. Le client de bureau demande l’adresse du serveur à la première connexion. Pour la fournir d’avance à tes amis, renseigne `dist/server.json` avant de préparer l’application.
 
 ## Développement
 

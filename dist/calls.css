@@ -1,0 +1,15 @@
+#top .tools .dm-call{display:inline-flex;color:var(--accent);flex-shrink:0}
+dialog.kc-call{width:min(360px,calc(100vw - 28px));text-align:center;padding:32px 16px 20px;overflow:visible;border-radius:26px;margin:auto;background:var(--panel,#15213b);color:var(--text,#fff);border:1px solid #879ff74d;box-shadow:0 24px 96px #0006}
+.kc-call::backdrop{background:#02091cb0;backdrop-filter:blur(8px)}
+.kc-call strong{display:block;font-size:1.45rem;overflow-wrap:anywhere}
+.kc-call p{opacity:.78;margin:6px 0 24px}
+.kc-call>div:last-child{display:flex;justify-content:center;gap:12px}
+.kc-call button{min-height:48px;display:inline-flex;align-items:center;gap:6px;padding:0 13px}
+.kc-call [data-end]{background:#df44522e;color:#ff8592}
+.kc-avatar{width:72px;margin:6px auto 23px;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+ .kc-avatar{animation:kcWave 1.65s ease-out infinite}
+ .kc-call[open]{animation:kcUp .24s ease-out}
+ @keyframes kcWave{0%{box-shadow:0 0 0 2px #629fff9c}100%{box-shadow:0 0 0 19px #629fff00}}
+ @keyframes kcUp{from{transform:translateY(12px);opacity:0}}
+}

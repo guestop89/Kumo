@@ -1,21 +1,25 @@
 'use strict';
 // Accès depuis la liste des participants et depuis les réglages des membres.
 const KumoVoiceControls = (() => {
+  const tr = (text) => KumoI18n.t(text);
   function effect(kind, member, name = '') {
+    if (data?.settings?.callEffects === false) return;
     const leaving = kind === 'leave';
     const self = member === who;
     const label =
       name ||
       (self
         ? leaving
-          ? 'Tu as quitté le vocal'
-          : 'Tu as rejoint le vocal'
-        : (person(member)?.name || 'Un membre') + (leaving ? ' a quitté le vocal' : ' a rejoint le vocal'));
+          ? tr('Tu as quitté le vocal')
+          : tr('Tu as rejoint le vocal')
+        : (person(member)?.name || tr('Un membre')) +
+          ' ' +
+          tr(leaving ? 'a quitté le vocal' : 'a rejoint le vocal'));
     const node = document.createElement('div');
     node.className = 'kv-flash kv-' + kind + (self ? ' kv-self' : '');
     node.setAttribute('role', 'status');
     node.innerHTML =
-      icon(name ? 'Music' : leaving ? 'PhoneOff' : self ? 'Headphones' : 'UserRoundPlus', 17) +
+      icon(kind==='mute'?'MicOff':kind==='deaf'?'Headphones':name ? 'Music' : leaving ? 'PhoneOff' : self ? 'Headphones' : 'UserRoundPlus', 17) +
       '<span class="cut">' +
       esc(label) +
       '</span><i></i><i></i><i></i>';
@@ -43,7 +47,7 @@ const KumoVoiceControls = (() => {
               : muted
                 ? 'Micro coupé'
                 : '';
-        const title = [user.name, label, id === who ? 'Mon profil' : 'Réglages vocaux']
+        const title = [user.name, label && tr(label), tr(id === who ? 'Mon profil' : 'Réglages vocaux')]
           .filter(Boolean)
           .join(' · ');
         return `<button class="in-voice" ${id === who ? 'data-act="member" data-id="' + id + '"' : 'data-kv-user="' + id + '"'}
@@ -76,7 +80,9 @@ const KumoVoiceControls = (() => {
       <p class="hint">À 0 %, tu n’entends plus sa voix ni ses sons. Ce réglage reste local pendant cette session.</p>
       ${
         editable
-          ? '<h3>Pour tout le serveur · ' +
+          ? '<h3>' +
+            tr('Pour tout le serveur') +
+            ' · ' +
             esc(s.name) +
             '</h3>' +
             toggle('mute', 'Bloquer le micro', 'Empêche de parler et de diffuser des sons.', 'MicOff') +

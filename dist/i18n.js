@@ -312,11 +312,46 @@ Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.|Check the Kumo 
     .split('\n')
     .map((line) => line.split('|'));
   const entries = new Map(rows.map((row) => [row[0], row]));
+  // Lignes « fr|en|es|ru|zh|ja » apportées par les fichiers de dist/lang.
+  function add(text) {
+    for (const line of text.trim().split('\n')) {
+      const row = line.trim().split('|');
+      if (row.length === locales.length) entries.set(row[0], row);
+    }
+    if (current) scan(document.body);
+  }
+  // Messages contenant une valeur : « {n} » et « {liste} » n'acceptent que des nombres, « {libelle} »
+  // qu'un libellé du dictionnaire. Un texte saisi par un membre ne peut donc pas être reconnu.
+  const models = [];
+  const shapes = { n: '(\\d+)', liste: '([\\d, ]+)', libelle: '([^·]+)' };
+  function addMessages(list) {
+    for (const model of list) {
+      const names = [];
+      const pattern = model.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (_, name) => {
+        names.push(name);
+        return shapes[name];
+      });
+      models.push({ model, names, pattern: new RegExp('^' + pattern + '$') });
+    }
+  }
   let current = 0;
   try {
     current = Math.max(0, locales.indexOf(localStorage.getItem('kumo.locale')));
   } catch {}
   const t = (french) => entries.get(french)?.[current] || french;
+  // Message d'erreur du serveur ou de l'interface, au moment de l'affichage.
+  function message(text) {
+    if (!current || entries.has(text)) return t(text);
+    for (const { model, names, pattern } of models) {
+      const values = pattern.exec(text)?.slice(1);
+      if (!values || names.some((name, i) => name === 'libelle' && !entries.has(values[i]))) continue;
+      return t(model).replace(/\{(\w+)\}/g, (_, name) => {
+        const value = values[names.indexOf(name)];
+        return name === 'libelle' ? t(value) : value;
+      });
+    }
+    return text;
+  }
   // Liste blanche de libellés, jamais de traduction globale du contenu du document.
   const textTargets = [
     '#gate :is(h1,h2,u,label,summary,button,a,p,.alpha-light,#location,#ask,.alpha-locale span)',
@@ -371,9 +406,29 @@ Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.|Check the Kumo 
     '[data-ka-key] span',
     '[data-ka-privacy]',
     '.ka-toggle strong',
+    '.sp-check',
+    '.option:is([data-act^=th-],[data-act=reply],[data-act=pin],[data-act=copy],[data-act=edit],[data-act=delete])',
+    '#settings [data-keys-reset]',
+    '#toast',
+    '#form-error',
+    '#gate .kc-remember :is(span,small)',
+    '#kv-peer :is(h3,p,strong,small,b,button)',
+    '#modal :is(p.hint,button.wide,.release strong)',
+    '#upgrade h2',
+    '#ka-start-screen',
+    '#members .category',
+    '.add-first',
+    '#call > small',
+    '#popover > :is(h3,p.hint)',
+    '.kf-side-empty',
+    '.kf-side-empty button',
+    '#modal #results p.hint',
+    '.kf-section > h2',
+    '.theme-login span',
   ].join(',');
   const attrTargets = [
     '#gate',
+    '#timeline',
     '#upgrade',
     '#settings',
     '#sidebar',
@@ -382,11 +437,15 @@ Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.|Check the Kumo 
     'input[placeholder]',
     'textarea[placeholder]',
     'button.icon:not([data-act=server])',
+    '#kv-peer input',
+    '#ka-viewer select',
     'button.tile:not([data-act=server])',
     '.send',
+    '.th-send',
     '.my-profile',
     '.pf-status-menu summary',
     'button:is([data-act=kg-new],[data-act=search],[data-act=add-friend],[data-act=accept])',
+    '.kf-tabs,.kf-requests-kind,.kf-stars-only,.kf-portrait,#kf-quick button,.theme-login',
   ].join(',');
   const ignore =
     'script,style,svg,[data-locale],[data-alpha-locale],.username,.pf-bio,.pf-pronouns,.user-text,.pf-presence,.pf-local-roles,.sp-cover,.ad-event,.reference,.result,#messages,.friend-bio,[contenteditable=true],[translate=no]';
@@ -394,16 +453,10 @@ Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.|Check the Kumo 
   function translate(source, node, key) {
     const clean = source.trim();
     if (!current || !clean) return source;
-    let value = t(clean);
+    let value = node.matches('#toast,#form-error,#auth-error') ? message(clean) : t(clean);
     const authError = 'Identifiant ou mot de passe incorrect.';
     if (node.id === 'auth-error' && clean.startsWith(authError + ' ')) {
       value = t(authError) + ' ' + t(clean.slice(authError.length + 1));
-    } else if (node.matches('.kf-welcome > h2') && clean.startsWith('Bienvenue, ')) {
-      value = t('Bienvenue') + clean.slice('Bienvenue'.length);
-    } else if (node.id === 'draft' && key === 'placeholder') {
-      for (const prefix of ['Envoyer un message à @', 'Envoyer un message dans #', 'Écrire dans']) {
-        if (clean.startsWith(prefix)) value = t(prefix) + clean.slice(prefix.length);
-      }
     } else if (node.matches('#pf-langue option,#langue option')) {
       const [name, code] = clean.split(' · ');
       if (code) value = t(name) + ' · ' + code;
@@ -474,6 +527,9 @@ Vérifie que tu es sur le bon serveur Kumo ou essaie ton pseudo.|Check the Kumo 
   }
   return {
     set,
+    add,
+    addMessages,
+    message,
     t,
     get code() {
       return locales[current];

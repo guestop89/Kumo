@@ -3,7 +3,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('kumoDesktop', {
   online: process.argv.includes('--kumo-online'),
   switchMode: () => ipcRenderer.invoke('kumo:mode'),
+  focus: () => ipcRenderer.invoke('kumo:focus'),
+  server: (url) => ipcRenderer.invoke('kumo:server', url),
   request: (action, input) => ipcRenderer.invoke('kumo:request', action, input),
+  part: (file, offset, bytes) => ipcRenderer.invoke('kumo:part', file, offset, bytes),
   onEvent: (handler) => ipcRenderer.on('kumo:event', (_, event) => handler(event)),
   nowPlaying: (art) => ipcRenderer.invoke('kumo:now-playing', art === true),
   currentGame: (titles) => ipcRenderer.invoke('kumo:current-game', titles),

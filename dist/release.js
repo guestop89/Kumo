@@ -28,7 +28,9 @@ const KumoRelease = (() => {
       icon('CloudDownload', 38) +
       '<h2>Mise à jour requise</h2><p class="hint">Kumo ' +
       esc(release.version) +
-      ' est disponible. Mets à jour pour continuer.</p></div><p class="hint">' +
+      ' ' +
+      KumoI18n.t('est disponible. Mets à jour pour continuer.') +
+      '</p></div><p class="hint">' +
       esc(release.notes || '') +
       '</p><p class="error" role="alert"></p><button class="primary wide">' +
       (desktop ? 'Installer et redémarrer' : 'Actualiser Kumo') +
@@ -76,13 +78,11 @@ const KumoRelease = (() => {
     $('#gate').inert = true;
     await poll();
     if (required) return;
-    const next = await KumoStore.resume();
+    const next = await KumoCompte.resume();
     if (!required) {
       $('#gate').inert = false;
-      if (next) {
-        enter(next);
-        KumoAlpha.start(next);
-      }
+      if (next) KumoCompte.arrive(next);
+      else KumoCompte.retry(KumoCompte.arrive);
     }
     setInterval(poll, 60000);
     window.addEventListener('focus', poll);

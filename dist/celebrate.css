@@ -8,60 +8,48 @@
   opacity: 0.88;
   border-radius: 20px;
 }
+/* La scène laisse passer les clics : on peut écrire et relancer /sana pendant qu'elle joue. */
 #kumo-festival {
   position: fixed;
   inset: 0;
   isolation: isolate;
   overflow: hidden;
   z-index: 9999;
-  pointer-events: auto;
+  pointer-events: none;
   color: #fff4ef;
-  background: radial-gradient(ellipse at 50% 70%, #854fbcda, #372765e8 45%, #101237f7);
+  background: radial-gradient(ellipse at 50% 50%, #3d2a78e0, #372765a8 42%, #10123766);
   display: grid;
   place-items: center;
-  animation: nova-fade 5.3s both;
+  contain: strict;
+  animation: nova-in 0.25s both;
 }
 #kumo-festival button {
   position: absolute;
-  top: 24px;
-  right: 24px;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 10px 18px;
   pointer-events: auto;
   color: white;
-  background: #181139ad;
-  border: 1px solid #fff4;
+  background: #181139e6;
+  border: 1px solid #fff6;
   border-radius: 22px;
   font-size: 14px;
 }
-#kumo-festival .nova-shine {
-  position: absolute;
-  width: 155vmax;
-  height: 155vmax;
-  background: repeating-conic-gradient(from 25deg, #fbd4ff00 0deg, #ffe6bc26 9deg, #0000 10deg, #0000 20deg);
-  mask-image: radial-gradient(closest-side, black 10%, transparent 73%);
-  animation: nova-rotate 16s linear infinite;
-}
-.nova-trail {
+.nova-sky,
+.nova-sky img {
   position: absolute;
   inset: 0;
-  overflow: hidden;
 }
-.nova-trail i {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--nova-size);
-  height: var(--nova-size);
-  margin: calc(-0.5 * var(--nova-size));
-}
-.nova-trail b {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: url(assets/stellar.webp) 0 0/800% 400% no-repeat;
+.nova-sky img {
+  right: auto;
+  bottom: auto;
+  max-width: none;
+  will-change: transform, opacity;
 }
 .nova-announce {
   text-align: center;
@@ -76,46 +64,27 @@
 .nova-announce div {
   font-weight: 770;
   font-size: clamp(20px, 5vmin, 64px);
-  animation: nova-pop 0.7s 0.1s both;
 }
 .nova-announce strong {
   display: block;
   font-weight: 900;
   letter-spacing: -0.065em;
   font-size: clamp(42px, 12vmin, 160px);
-  animation: nova-pop 0.7s 0.58s both;
 }
 .nova-announce em {
   display: inline-block;
   color: #ffde84;
-  animation: nova-pop 0.8s 0.9s both;
 }
-@keyframes nova-pop {
-  0% {
+.nova-combo {
+  position: absolute;
+  right: -0.4em;
+  bottom: -1.1em;
+  font-size: clamp(22px, 6vmin, 70px);
+  font-weight: 900;
+  color: #a9e6ff;
+}
+@keyframes nova-in {
+  from {
     opacity: 0;
-    transform: translateY(0.6em) scale(0.82);
-  }
-  65% {
-    opacity: 1;
-    transform: translateY(-0.1em) scale(1.05);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes nova-rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes nova-fade {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  9%,
-  88% {
-    opacity: 1;
   }
 }

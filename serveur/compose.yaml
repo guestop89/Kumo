@@ -1,0 +1,75 @@
+name: kumo
+services:
+  kumo:
+    build:
+      context: ..
+      dockerfile: serveur/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      KUMO_URL: https://${KUMO_DOMAIN:?Lance installer.sh}
+      TURN_HOST: ${KUMO_DOMAIN}
+      TURN_SECRET: ${TURN_SECRET:?Lance installer.sh}
+      KUMO_SMTP_HOST: ${KUMO_SMTP_HOST:-}
+      KUMO_SMTP_PORT: ${KUMO_SMTP_PORT:-465}
+      KUMO_SMTP_USER: ${KUMO_SMTP_USER:-}
+      KUMO_SMTP_PASSWORD: ${KUMO_SMTP_PASSWORD:-}
+      KUMO_SMTP_FROM: ${KUMO_SMTP_FROM:-}
+      KUMO_FICHIER_MO: ${KUMO_FICHIER_MO:-50}
+      KUMO_QUOTA_COMPTE_MO: ${KUMO_QUOTA_COMPTE_MO:-1024}
+      KUMO_QUOTA_TOTAL_MO: ${KUMO_QUOTA_TOTAL_MO:-10240}
+      KUMO_GIF_PROVIDER: ${KUMO_GIF_PROVIDER:-klipy}
+      KUMO_GIF_KEY: ${KUMO_GIF_KEY:-}
+      KUMO_GIF_CACHE: ${KUMO_GIF_CACHE:-1}
+    volumes: ['donnees:/data']
+  # HTTPS automatique. Kumo n'est joignable qu'à travers ce proxy.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [kumo]
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      KUMO_DOMAIN: ${KUMO_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificats:/data
+      - caddy:/config
+  # Relais des appels vocaux quand deux box ne peuvent pas se joindre directement.
+  vocal:
+    image: coturn/coturn:4-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      DETECT_EXTERNAL_IP: 'yes'
+    command:
+      - -n
+      - --log-file=stdout
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --realm=${KUMO_DOMAIN}
+      - --fingerprint
+      - --min-port=49160
+      - --max-port=49360
+      - --user-quota=24
+      - --total-quota=200
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      # Le relais ne doit jamais donner accès au réseau interne de la machine.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+volumes:
+  donnees:
+  certificats:
+  caddy:

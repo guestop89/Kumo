@@ -1,0 +1,17 @@
+*
+!package.json
+!cloud.cjs
+!server.cjs
+!service.cjs
+!journal.cjs
+!reprise074.cjs
+!fichiers.cjs
+!gifs.cjs
+!progression.cjs
+!mail.cjs
+!sessions.cjs
+!release.cjs
+!update.cjs
+!release.pub
+!dist
+!vendor

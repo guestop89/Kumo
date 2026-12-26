@@ -1,6 +1,8 @@
 'use strict';
 // WebRTC entre les onglets ouverts. Les signaux traversent le même bus que la saisie.
 const Voice = (() => {
+  const engine = typeof KumoVoiceAudio === 'undefined' ? null : KumoVoiceAudio;
+  let joinedAt = 0;
   let room,
     user,
     stream,
@@ -13,6 +15,8 @@ const Voice = (() => {
     onChange = () => {},
     warn = () => {},
     joining = false;
+  // Fournis par un serveur public pour traverser les box Internet. Vide en réseau local.
+  let ice = [];
   const peers = new Map();
   const levels = new Map();
   let localMute = false,
@@ -21,6 +25,7 @@ const Voice = (() => {
     activeSpace;
   const level = (id) => levels.get(id) ?? 100;
   const effect = (kind, member) => {
+    KumoSounds.call(kind, member === user);
     if (typeof KumoVoiceControls !== 'undefined') KumoVoiceControls.effect(kind, member);
   };
   const api = {
@@ -43,6 +48,16 @@ const Voice = (() => {
       return true;
     },
     level,
+    isSpeaking(id) {
+      return engine?.isSpeaking(id) || false;
+    },
+    openSettings() {
+      engine?.openSettings();
+    },
+    watch,
+    get joinedAt() {
+      return joinedAt;
+    },
     setLevel(id, value) {
       levels.set(id, Math.max(0, Math.min(100, value)));
       mix();
@@ -69,6 +84,7 @@ const Voice = (() => {
       room,
       user,
       streaming: api.streaming,
+      watching: watched?.id || '',
       muted: api.muted || api.deaf,
       deaf: api.deaf,
       ...fields,
@@ -79,28 +95,39 @@ const Voice = (() => {
     const action = (id, name, glyph, cls = '') =>
       `<button type="button" class="icon ${cls}" data-ka-screen="${id}" title="${name}" aria-label="${name}">${icon(glyph, 19)}</button>`;
     return (
-      '<button type="button" class="icon" data-kv-board title="Soundboard" aria-label="Soundboard">' +
-      icon('Music', 19) +
-      '</button>' +
+      KumoVoiceQuality.badge() +
+      (activeSpace
+        ? '<button type="button" class="icon" data-kv-board title="Soundboard" aria-label="Soundboard">' +
+          icon('Music', 19) +
+          '</button>'
+        : '') +
       (anyStream() ? action('watch', 'Voir les streams', 'TvMinimalPlay') : '') +
-      action('share', share, 'Monitor', api.streaming ? 'ka-broadcast' : '')
+      (navigator.mediaDevices?.getDisplayMedia
+        ? action('share', share, 'Monitor', api.streaming ? 'ka-broadcast' : '')
+        : '')
     );
   }
   function anyStream() {
     return Array.from(peers.values()).some((p) => p.streaming && p.track?.readyState === 'live');
   }
-  function hideViewer() {
+  function hideViewer(signal = true) {
     if (viewer) {
       viewer.querySelector('video').srcObject = null;
       viewer.close();
       viewer.remove();
       viewer = watched = null;
+      if (signal && room) emit('ping');
     }
   }
-  function watch() {
-    hideViewer();
+  function watch(member) {
+    hideViewer(false);
     const available = Array.from(peers.values()).filter((p) => p.streaming && p.track?.readyState === 'live');
-    if (!available.length) return;
+    const index = member == null ? 0 : available.findIndex((p) => p.user === member);
+    if (!available[index]) {
+      if (room) emit('ping');
+      warn('Ce partage n’est pas encore disponible.');
+      return;
+    }
     const node = (viewer = document.createElement('dialog'));
     node.id = 'ka-viewer';
     node.setAttribute('aria-label', 'Partages d’écran du salon');
@@ -113,6 +140,7 @@ const Voice = (() => {
     const select = node.querySelector('select'),
       video = node.querySelector('video');
     available.forEach((p, i) => select.add(new Option(person(p.user)?.name || 'Membre', String(i))));
+    select.selectedIndex = index;
     select.onchange = () => {
       watched = available[Number(select.value)];
       if (
@@ -122,6 +150,7 @@ const Voice = (() => {
       )
         return hideViewer();
       video.srcObject = new MediaStream([watched.track]);
+      emit('ping');
     };
     node.querySelector('button').onclick = () => video.requestFullscreen?.().catch(() => {});
     node.querySelector('button:last-child').onclick = hideViewer;
@@ -135,7 +164,8 @@ const Voice = (() => {
   function sendDisplay(peer) {
     // Une piste vidéo réservée dès l’offre permet de changer de source sans renégocier l’audio.
     if (!peer.video) return;
-    return peer.video.sender.replaceTrack(screenTrack).catch(() => {
+    const source = peer.subscribed ? screenTrack : null;
+    return peer.video.sender.replaceTrack(source).catch(() => {
       if (screenTrack) warn('Partage indisponible pour un membre du salon.');
     });
   }
@@ -182,14 +212,17 @@ const Voice = (() => {
     if (action === 'watch') return watch();
     if (screenTrack) return stopDisplay();
     const current = generation;
+    const returnToRoom = !!e.target.closest('[data-kr-panel]');
     modal(
       'Partager mon écran',
-      `<p class="hint">Les participants actuels du vocal et ceux qui le rejoindront verront la fenêtre ou l’écran choisi. Le son du système reste privé. Ferme les contenus sensibles avant de continuer.</p>
+      `<p class="hint">Les participants actuels du vocal et ceux qui le rejoindront pourront regarder la fenêtre ou l’écran choisi. Le son du système reste privé. Ferme les contenus sensibles avant de continuer.</p>
     <div class="form-actions"><button class="secondary" data-act="close">Annuler</button><button class="primary" id="ka-start-screen">Choisir une source</button></div>`,
     );
     document.getElementById('ka-start-screen').onclick = () => {
       dialog.close();
-      if (current === generation) capture();
+      if (current === generation) capture().finally(()=>{
+        if (returnToRoom && current === generation && room && !dialog.open && typeof KumoRoom !== 'undefined') KumoRoom.open(room);
+      });
     };
   });
   function remove(id, redraw = true) {
@@ -197,6 +230,7 @@ const Voice = (() => {
     if (!entry) return;
     peers.delete(id);
     if (watched === entry) hideViewer();
+    engine?.forget(id);
     entry.pc.close();
     entry.audio.srcObject = null;
     if (room && ![...peers.values()].some((p) => p.user === entry.user)) effect('leave', entry.user);
@@ -204,7 +238,8 @@ const Voice = (() => {
   }
   function stop() {
     generation++;
-    hideViewer();
+    joinedAt = 0;
+    hideViewer(false);
     if (room) {
       emit('leave');
       effect('leave', user);
@@ -216,6 +251,7 @@ const Voice = (() => {
     stopDisplay();
     changed();
     clearInterval(heartbeat);
+    engine?.stop();
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     for (const id of peers.keys()) remove(id);
@@ -225,6 +261,7 @@ const Voice = (() => {
     for (const peer of peers.values()) {
       const restriction = activeSpace?.voiceLimits?.[peer.user] || {};
       peer.audio.muted = api.deaf || !!restriction.mute || !!restriction.deaf || level(peer.user) === 0;
+      engine?.mute(peer.id, !!restriction.mute || !!restriction.deaf || !!peer.muted || !!peer.deaf);
       peer.audio.volume = (api.config.volume * level(peer.user)) / 10000;
       if (!peer.audio.muted && peer.audio.srcObject) peer.audio.play().catch(() => {});
       // La coupure de réception est aussi appliquée à la source chez les autres
@@ -239,6 +276,7 @@ const Voice = (() => {
     if (typeof KumoSoundboard !== 'undefined') KumoSoundboard.mix();
   }
   function applyAudio() {
+    engine?.enable(!api.muted && !api.deaf);
     stream?.getAudioTracks().forEach((t) => (t.enabled = !api.muted && !api.deaf));
     mix();
   }
@@ -267,6 +305,16 @@ const Voice = (() => {
     if (room) emit('ping');
     onChange();
   }
+  function privateMember(id) {
+    return (
+      id !== user &&
+      KumoModel.dm(user, id) === room &&
+      !data.settings?.blocked?.includes(id) &&
+      data.relationships.some(
+        (r) => r.accepted && ((r.from === id && r.to === user) || (r.from === user && r.to === id)),
+      )
+    );
+  }
   async function join(roomId, who) {
     if (joining || room === roomId) return;
     stop();
@@ -278,9 +326,14 @@ const Voice = (() => {
       if (typeof KumoSoundboard !== 'undefined') KumoSoundboard.unlock();
       const cfg = api.config;
       if (cfg.muteJoin) api.muted = true;
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: cfg.echo, noiseSuppression: cfg.noise, autoGainControl: cfg.gain },
-      });
+      stream = engine
+        ? await engine.begin(who, cfg)
+        : await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: cfg.echo, noiseSuppression: cfg.noise, autoGainControl: cfg.gain },
+          });
+      ice = KumoStore.online
+        ? await KumoStore.account('signal', { type: 'ice' }).catch(() => [])
+        : [];
       if (joiningGeneration !== generation) {
         stop();
         return;
@@ -288,37 +341,79 @@ const Voice = (() => {
       if (user != null && user !== who) levels.clear();
       user = who;
       room = roomId;
+      joinedAt = Date.now();
       if (typeof data !== 'undefined') {
         const space = data?.servers.find((s) => s.channels.some((c) => c.id === room && c.group === 2));
-        if (!space) return stop();
+        if (!space && !data.people?.some((p) => privateMember(p.id))) return stop();
         sync(space);
       }
       effect('join', user);
       changed();
-      stream.getAudioTracks()[0].onended = stop;
+      const ended = () => {
+        if (generation === joiningGeneration) stop();
+      };
+      stream.getAudioTracks()[0].onended = ended;
+      engine?.onEnd(ended);
       update();
       heartbeat = setInterval(() => {
         for (const [id, p] of peers) if (Date.now() - p.seen > 25000) remove(id);
         emit('ping', { muted: api.muted || api.deaf });
       }, 6000);
-    } catch {
+    } catch (e) {
+      if (generation !== joiningGeneration) return;
       stop();
-      warn('Micro indisponible. Autorise son accès pour rejoindre le vocal.');
+      warn(
+        e.message === 'gate'
+          ? 'Filtre audio indisponible. Désactive-le dans les réglages du micro.'
+          : e.name === 'OverconstrainedError'
+            ? 'Micro introuvable. Choisis le micro par défaut.'
+            : 'Micro indisponible. Autorise son accès pour rejoindre le vocal.',
+      );
     } finally {
       joining = false;
       onChange();
     }
   }
+  // Changer de micro ou de préréglage pendant l'appel, sans renégocier ni quitter le salon.
+  let capturing = Promise.resolve();
+  function recapture() {
+    return (capturing = capturing.then(async () => {
+      const started = generation;
+      if (!room || !stream) return;
+      try {
+        const fresh = await KumoVoiceQuality.open(api.config);
+        if (started !== generation || !stream) return fresh.getTracks().forEach((t) => t.stop());
+        const old = stream,
+          [track] = fresh.getAudioTracks();
+        old.getAudioTracks().forEach((t) => (t.onended = null));
+        stream = fresh;
+        track.onended = stop;
+        applyAudio();
+        for (const peer of peers.values()) {
+          if (!peer.suspended) await peer.sender.replaceTrack(track).catch(() => {});
+          KumoVoiceQuality.limit(peer, peers.size);
+        }
+        old.getTracks().forEach((t) => t.stop());
+      } catch {
+        warn('Ce micro est indisponible. Le précédent reste utilisé.');
+      }
+    }));
+  }
   function makePeer(msg) {
-    const pc = new RTCPeerConnection({ iceServers: [] });
+    // Relais du serveur Kumo s'il est configuré, sinon un serveur STUN public.
+    const iceServers = ice.length ? ice : KumoStore.online ? [{ urls: 'stun:stun.cloudflare.com:3478' }] : [];
+    const pc = new RTCPeerConnection({ iceServers });
     const audio = new Audio();
     audio.muted = api.deaf;
     audio.volume = api.config.volume / 100;
+    KumoVoiceQuality.speaker(audio);
     const peer = {
       pc,
       audio,
       user: msg.user,
       seen: Date.now(),
+      joinedAt: Date.now(),
+      subscribed: msg.watching === KumoStore.id,
       queue: [],
       muted: msg.muted,
       deaf: msg.deaf,
@@ -332,6 +427,7 @@ const Voice = (() => {
     peer.sender = pc.addTrack(stream.getAudioTracks()[0], stream);
     mix();
     pc.ontrack = (e) => {
+      if (peers.get(msg.from) !== peer) return;
       if (e.track.kind === 'video') {
         peer.track = e.track;
         e.track.onended = () => {
@@ -341,7 +437,9 @@ const Voice = (() => {
         onChange();
         return;
       }
-      audio.srcObject = e.streams[0] || new MediaStream([e.track]);
+      audio.srcObject = new MediaStream([e.track]);
+      engine?.observe(peer.id, peer.user, e.track);
+      mix();
       audio.play().catch(() => warn('Active le son avec le bouton casque.'));
     };
     pc.onicecandidate = (e) => {
@@ -350,8 +448,11 @@ const Voice = (() => {
     };
     pc.onconnectionstatechange = () => {
       if (peers.get(msg.from) !== peer) return;
-      if (pc.connectionState === 'failed') remove(msg.from);
-      else onChange();
+      if (pc.connectionState === 'connected') KumoVoiceQuality.limit(peer, peers.size);
+      if (pc.connectionState === 'failed') {
+        remove(msg.from);
+        warn('Liaison vocale interrompue. Nouvelle tentative en cours…');
+      } else onChange();
     };
     onChange();
     return peer;
@@ -359,6 +460,8 @@ const Voice = (() => {
   KumoStore.on(async (msg) => {
     if (msg.type !== 'voice' || !room || msg.room !== room || (msg.to && msg.to !== KumoStore.id)) return;
     const id = msg.from;
+    if (id === KumoStore.id || (!activeSpace && typeof data !== 'undefined' && !privateMember(msg.user)))
+      return;
     if (msg.kind === 'leave') return remove(id);
     if (
       activeSpace &&
@@ -382,11 +485,16 @@ const Voice = (() => {
       const { pc, queue } = peer;
       peer.seen = Date.now();
       if (msg.kind === 'ping') {
+        if (peer.subscribed !== (msg.watching === KumoStore.id)) {
+          peer.subscribed = msg.watching === KumoStore.id;
+          sendDisplay(peer);
+        }
         if (peer.muted !== msg.muted || peer.deaf !== msg.deaf || peer.streaming !== !!msg.streaming) {
           peer.streaming = !!msg.streaming;
           if (!peer.streaming && watched === peer) hideViewer();
           peer.muted = msg.muted;
           peer.deaf = msg.deaf;
+          mix();
           onChange();
         }
         if (!known) emit('ping', { to: id, muted: api.muted || api.deaf });
@@ -395,7 +503,7 @@ const Voice = (() => {
           peer.offering = true;
           peer.video = pc.addTransceiver('video', { direction: 'sendrecv' });
           await sendDisplay(peer);
-          await pc.setLocalDescription(await pc.createOffer());
+          await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createOffer()));
           if (peers.get(id) !== peer) return;
           emit('sdp', { to: id, sdp: pc.localDescription.toJSON() });
         }
@@ -403,14 +511,14 @@ const Voice = (() => {
         if (pc.remoteDescription) await pc.addIceCandidate(msg.candidate);
         else queue.push(msg.candidate);
       } else if (msg.kind === 'sdp') {
-        await pc.setRemoteDescription(msg.sdp);
+        await pc.setRemoteDescription(KumoVoiceQuality.tune(msg.sdp));
         if (msg.sdp.type === 'offer') {
           peer.video = pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
           if (peer.video) {
             peer.video.direction = 'sendrecv';
             await sendDisplay(peer);
           }
-          await pc.setLocalDescription(await pc.createAnswer());
+          await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createAnswer()));
           if (peers.get(id) !== peer) return;
           emit('sdp', { to: id, sdp: pc.localDescription.toJSON() });
         }
@@ -421,8 +529,16 @@ const Voice = (() => {
     }
   });
   window.addEventListener('pagehide', stop);
+  window.addEventListener('pointerdown', () => {
+    if (!room) return;
+    engine?.resume();
+    for (const p of peers.values()) {
+      if (p.audio.paused && !p.audio.muted && p.audio.srcObject) p.audio.play().catch(() => {});
+    }
+  });
   return Object.assign(api, {
     join,
+    recapture,
     sync,
     tools,
     remove,

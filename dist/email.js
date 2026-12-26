@@ -1,10 +1,11 @@
 'use strict';
 // Dialogues de compte. Les secrets ne sont conservés que le temps de l'opération.
 const accountUi = (() => {
-  const hint = (text) => '<p class="hint">' + esc(text) + '</p>';
+  const t = (text) => KumoI18n.t(text);
+  const hint = (text) => '<p class="hint">' + esc(t(text)) + '</p>';
   const input = (label, name, type = 'text', value = '', opts = '') =>
     '<label class="field">' +
-    esc(label) +
+    esc(t(label)) +
     '<input required type="' +
     type +
     '" name="' +
@@ -15,13 +16,13 @@ const accountUi = (() => {
     opts +
     '></label>';
   const link = (name, label) =>
-    '<button class="link" data-account="' + name + '" type="button">' + esc(label) + '</button>';
+    '<button class="link" data-account="' + name + '" type="button">' + esc(t(label)) + '</button>';
   const item = (name, glyph, label) =>
     '<button type="button" class="option" data-account="' +
     name +
     '">' +
     icon(glyph, 19) +
-    esc(label) +
+    esc(t(label)) +
     '</button>';
   const box = (glyph, label, text, ok = false) =>
     '<div class="mail-banner ' +
@@ -29,9 +30,9 @@ const accountUi = (() => {
     '">' +
     icon(glyph, 23) +
     '<div class="user-text"><strong class="cut">' +
-    esc(label) +
+    esc(t(label)) +
     '</strong><small>' +
-    esc(text) +
+    esc(t(text)) +
     '</small></div></div>';
   function page(title, body, actions = {}, submit = null, label = 'Continuer') {
     const form = submit ? '<form id="account-form" autocomplete="off">' : '';
@@ -83,8 +84,19 @@ const emailFlow = (() => {
     input('Confirmation', 'confirm', 'password', '', 'minlength="8" autocomplete="new-password"');
   const note = () =>
     hint(
-      'Réinitialiser le mot de passe ferme tes sessions. La phrase secrète de tes messages privés reste la même.',
+      'Ce changement ferme toutes tes sessions.',
     );
+  // Sans l'ancien mot de passe ni clé de secours, le coffre ne peut être ouvert par personne.
+  const loss = () =>
+    box(
+      'AlertCircle',
+      'Tes anciens messages privés seront illisibles',
+      'Kumo créera de nouvelles clés. Pour les conserver, annule et utilise ta clé de secours.',
+    ) + risk();
+  const risk = () =>
+    '<label class="risk"><input type="checkbox" required> <span>' +
+    esc(KumoI18n.t('Je comprends que je perdrai l’accès à mes anciens messages privés.')) +
+    '</span></label>';
   const check = (values) => {
     KumoAccounts.validatePassword(values.password);
     if (values.password !== values.confirm) throw Error('Les mots de passe ne correspondent pas.');
@@ -107,7 +119,7 @@ const emailFlow = (() => {
           'pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" class="code"',
         ) +
         link('resend', 'Renvoyer le code') +
-        (reset ? passwords() + note() : ''),
+        (reset ? passwords() + note() + loss() : ''),
       {
         resend: async () => {
           await send();
@@ -120,25 +132,30 @@ const emailFlow = (() => {
     );
   }
   async function register(input) {
-    const { email, name } = input;
-    const send = () => call('registration-code', { email, name });
+    const { email, name, activation } = input;
+    const send = () => call('registration-code', { email, name, activation });
     await send();
     challenge(email, send, async ({ code }) => {
-      const next = await KumoStore.login('register', { ...input, code });
+      const next = await KumoCompte.signIn('register', { ...input, code });
       dialog.close();
-      auth.reset();
-      enter(next);
-      KumoAlpha.start(next);
+      KumoCompte.arrive(next);
     });
   }
-  function recovered(identity) {
+  function recovered(identity, messages) {
     auth.reset();
     handle.value = identity;
     page(
       'Mot de passe modifié',
       box('ShieldCheck', 'Compte récupéré', 'Connecte-toi avec ton nouveau mot de passe.', true) +
+        hint(
+          messages
+            ? 'Tes messages privés sont restaurés. Ils s’ouvriront à la connexion.'
+            : 'De nouvelles clés protégeront tes prochains messages privés.',
+        ) +
         hint('Ta clé de secours précédente est désactivée. Pense à en créer une nouvelle.') +
-        '<button class="primary wide" data-act="close">Se connecter</button>',
+        '<button class="primary wide" data-act="close">' +
+        esc(KumoI18n.t('Se connecter')) +
+        '</button>',
     );
   }
   function backup(enabled) {
@@ -157,14 +174,21 @@ const emailFlow = (() => {
       { mail: forgot },
       async (v) => {
         check(v);
-        await call('reset-key', { name: v.name, key: v.key, password: v.password });
-        recovered(v.name);
+        const result = await KumoCompte.rescue(v.name, v.key, v.password);
+        if (result !== 'lost') return recovered(v.name, result);
+        // Clé créée avant le coffre automatique : elle ouvre le compte, pas les messages.
+        page(
+          'Clé de secours sans messages',
+          loss(),
+          {},
+          async () => recovered(v.name, await KumoCompte.rescue(v.name, v.key, v.password, true)),
+          'Réinitialiser',
+        );
       },
       'Réinitialiser',
     );
   }
   async function forgot() {
-    if (KumoStore.online) return KumoAlpha.forgot();
     if (!(await call('mail-status')).enabled) return backup(false);
     page(
       'Mot de passe oublié',
@@ -181,7 +205,8 @@ const emailFlow = (() => {
           send,
           async (values) => {
             check(values);
-            await call('reset-confirm', { email, code: values.code, password: values.password });
+            const { auth } = await KumoKeys.fresh(values.password);
+            await call('reset-confirm', { email, code: values.code, auth });
             recovered(email);
           },
           true,
@@ -203,20 +228,20 @@ const emailFlow = (() => {
       {},
       async (v) => {
         const email = KumoAccounts.email(v.email);
+        const own = await KumoCompte.prove(v.password);
         const save = async ({ code } = {}) => {
-          const res = await call('email-change', { ...v, email, code });
+          const res = await call('email-change', { proof: own.proof, email, code });
           if (required) {
-            const next = await KumoStore.login('state');
+            const next = await KumoCompte.prepare(await KumoStore.login('state'), own);
             dialog.close();
-            enter(next);
-            KumoAlpha.start(next);
+            KumoCompte.arrive(next);
             return;
           }
           data.account = res.account;
           await settings();
         };
         if (!enabled) return save();
-        const send = () => call('email-code', { ...v, email });
+        const send = () => call('email-code', { proof: own.proof, email });
         await send();
         challenge(email, send, save);
       },
@@ -227,17 +252,21 @@ const emailFlow = (() => {
     page(
       'Clé de secours',
       hint(
-        'Cette clé à usage unique permet de changer ton mot de passe sans e-mail. Une nouvelle clé invalide la précédente. Elle ne déverrouille pas les messages privés.',
+        'Cette clé à usage unique remplace un mot de passe oublié et restaure tes messages privés. Une nouvelle clé invalide la précédente.',
       ) + current(),
       {},
       async (v) => {
-        const { key, account } = await call('recovery-key', v);
-        data.account = account;
+        const { key, messages } = await KumoCompte.rescueKey(v.password);
         page(
           'Garde cette clé en lieu sûr',
           hint(
             'Elle ne sera affichée qu’une fois. Conserve-la dans ton gestionnaire de mots de passe et ne la partage jamais.',
           ) +
+            (messages
+              ? ''
+              : hint(
+                  'Tes messages privés utilisent encore une phrase secrète. Cette clé ne les restaure pas : crée-la de nouveau après les avoir déverrouillés.',
+                )) +
             '<code class="key">' +
             esc(key) +
             '</code><div class="mail-menu">' +
@@ -323,11 +352,9 @@ const emailFlow = (() => {
         verified,
       ) +
         hint(
-          KumoStore.online
-            ? 'Le lien de récupération est envoyé à cette adresse si le service d’envoi est actif.'
-            : enabled
-              ? 'Les codes par e-mail sont disponibles pour les adresses vérifiées.'
-              : 'Envoi d’e-mails désactivé. Crée une clé de secours pour pouvoir récupérer ton compte.',
+          enabled
+            ? 'Les codes par e-mail sont disponibles pour les adresses vérifiées.'
+            : 'Envoi d’e-mails désactivé. Crée une clé de secours pour pouvoir récupérer ton compte.',
         ) +
         '<div class="mail-menu">' +
         (verified && !enabled
@@ -341,9 +368,7 @@ const emailFlow = (() => {
                   ? 'Vérifier ou modifier l’adresse'
                   : 'Modifier l’adresse',
             )) +
-        (KumoStore.online
-          ? ''
-          : item('key', 'KeyRound', (hasRecovery ? 'Renouveler' : 'Créer') + ' une clé de secours')) +
+        item('key', 'KeyRound', hasRecovery ? 'Renouveler une clé de secours' : 'Créer une clé de secours') +
         (owner
           ? item('smtp', 'Settings', enabled ? 'Gérer le serveur d’envoi' : 'Configurer l’envoi d’e-mails')
           : '') +
@@ -355,7 +380,7 @@ const emailFlow = (() => {
   async function complete() {
     change((await call('mail-status')).enabled, true);
   }
-  return { register, settings, forgot, complete };
+  return { register, settings, forgot, complete, createKey };
 })();
 const registrationCode = emailFlow.register,
   emailSettings = emailFlow.settings;

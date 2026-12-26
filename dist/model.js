@@ -3,8 +3,12 @@
 const KumoModel = (() => {
   const boxes = typeof module === 'undefined' ? KumoDM : require('./e2ee.js');
   const community = typeof module === 'undefined' ? KumoCommunity : require('./community.js');
+  const extras = typeof module === 'undefined' ? KumoProfileModel : require('./profile-model.js');
   const spaces = typeof module === 'undefined' ? KumoSpacesModel : require('./spaces-model.js');
   const sounds = typeof module === 'undefined' ? KumoSoundModel : require('./soundboard-model.js');
+  const messaging = typeof module === 'undefined' ? KumoMessagesModel : require('./messages-model.js');
+  const medias = typeof module === 'undefined' ? KumoMediaModel : require('./medias-model.js');
+  const admin = typeof module === 'undefined' ? KumoAdminModel : require('./admin-model.js');
   const groups = spaces.categoryNames;
   const status = { online: 'Visible', offline: 'Hors ligne', busy: 'Ne pas déranger', away: 'Absent(e)', work: 'Travail' };
   const dm = (a, b) => 'dm-' + [a, b].sort().join('-');
@@ -85,8 +89,8 @@ const KumoModel = (() => {
               (s.kind === 'group' || spaces.can(s, who, 'read', c)),
           ),
       ) ||
-      (!voice &&
-        state.people.some((p) => p.id !== who && dm(who, p.id) === id && areFriends(state, who, p.id)))
+      // Un MP sert aussi aux appels vocaux entre deux amis.
+      state.people.some((p) => p.id !== who && dm(who, p.id) === id && areFriends(state, who, p.id))
     );
   }
   // Seules des métadonnées validées sont journalisées. Aucun contenu de message ou code d’invitation.
@@ -116,13 +120,18 @@ const KumoModel = (() => {
     delete: 'Message supprimé',
     pin: 'Épinglage modifié',
     'close-poll': 'Sondage clos',
+    'thread-delete': 'Fil supprimé',
     'space-lock': 'Écriture suspendue',
     'space-restore': 'Exclusion levée',
+    'emoji-add': 'Émoji ou sticker ajouté',
+    'emoji-rename': 'Émoji ou sticker renommé',
+    'emoji-delete': 'Émoji ou sticker supprimé',
+    'space-transfer': 'Propriété transférée',
   };
   function audit(state, who, op, server, roomServer, previous) {
     if (!Object.hasOwn(events, op.type)) return;
     let s = server;
-    if (['delete', 'pin', 'close-poll'].includes(op.type)) s = roomServer;
+    if (['delete', 'pin', 'close-poll', 'thread-delete'].includes(op.type)) s = roomServer;
     if (['server', 'space-create'].includes(op.type)) s = state.servers.find((x) => x.id === op.id);
     if (op.type === 'space-join') s = state.servers.find((x) => x.id === state.spaceLastJoin?.[who]);
     if (!s || s.kind === 'group') return;
@@ -132,7 +141,7 @@ const KumoModel = (() => {
     }
     const label = (id) => (state.people[id]?.name || 'Membre') + ' · K-' + String(id).padStart(6, '0');
     let detail = '';
-    if (['space-assign', 'remove-member', 'space-restore', 'space-voice'].includes(op.type))
+    if (['space-assign', 'remove-member', 'space-restore', 'space-voice', 'space-transfer'].includes(op.type))
       detail = label(op.member);
     if (op.type === 'space-assign')
       detail +=
@@ -142,11 +151,16 @@ const KumoModel = (() => {
           .map((r) => r.name)
           .join(', ') || 'Aucun rôle');
     if (op.type === 'space-voice')
-      detail += (op.limit === 'mute' ? ' · Micro ' : ' · Écoute ') + (op.enabled ? 'bloqué' : 'autorisé');
+      detail += ' · ' +
+        (op.limit === 'mute'
+          ? op.enabled ? 'Micro bloqué' : 'Micro autorisé'
+          : op.enabled ? 'Écoute bloqué' : 'Écoute autorisé');
     if (op.type === 'member') detail = (op.members ?? [op.member]).map(label).slice(0, 6).join(', ');
     if (
       [
         'channel',
+        'emoji-add',
+        'emoji-rename',
         'edit-channel',
         'space-role',
         'space-category',
@@ -226,12 +240,14 @@ const KumoModel = (() => {
           ]),
       ),
       sounds: sounds.directory(state, who, servers, typeof module === 'undefined'),
-      ...community.directory(state, who),
+      ...admin.directory(state, who, community.directory(state, who)),
+      ...medias.directory(state, who),
       relationships,
       servers,
       people: state.people
         .filter((p) => visible.has(p.id) || past.has(p.id))
         .map((p) => community.visible(state, who, p, online, !visible.has(p.id))),
+      threads: messaging.directory(state, readable),
       messages,
     };
   }
@@ -243,8 +259,11 @@ const KumoModel = (() => {
     };
     requireThat(user && user.id === who && community.active(state, who));
     community.guard(state, who, op);
+    extras.guard(state, who, op, community);
+    extras.sweep(state);
     const clean = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
     const mid = op.id;
+    const stored = state.messages.length;
     const message = state.messages.find((m) => m.id === mid);
     const server = state.servers.find((s) => s.id === op.server);
     const name = op.type === 'profile' ? normalize(op.name) : clean(op.name, 32);
@@ -283,7 +302,7 @@ const KumoModel = (() => {
       );
       return [...new Set(ids)];
     }
-    if (['edit', 'delete', 'react', 'pin'].includes(op.type)) {
+    if (['edit', 'delete', 'react', 'pin', 'thread-create', 'thread-edit', 'thread-delete'].includes(op.type)) {
       requireThat(message && accessible(message.channel), 'Ce message est indisponible.');
     }
     const previous =
@@ -298,7 +317,7 @@ const KumoModel = (() => {
       roomServer?.localLock &&
       !spaces.can(roomServer, who, 'admin') &&
       !community.admin(state, who) &&
-      ['post', 'edit', 'react', 'vote', 'pin', 'poll', 'close-poll'].includes(op.type)
+      ['post', 'edit', 'react', 'vote', 'pin', 'poll', 'close-poll', 'thread-create', 'thread-edit'].includes(op.type)
     )
       throw Error('Écriture suspendue par les administrateurs de ce serveur.');
     switch (op.type) {
@@ -318,8 +337,21 @@ const KumoModel = (() => {
       case 'favorite':
       case 'note':
       case 'preferences':
-      case 'moderate':
         community.apply(state, who, op, spaces);
+        break;
+      case 'bubble':
+      case 'games':
+      case 'frame':
+        extras.apply(state, who, op);
+        break;
+      case 'moderate': {
+        const trace = admin.apply(state, who, op, { normalize, validName, key });
+        if (trace) audit(state, who, trace.op, trace.server, trace.server, trace.previous || '');
+        break;
+      }
+      case 'space-delete':
+      case 'space-transfer':
+        admin.own(state, who, op);
         break;
       case 'sound-add':
       case 'sound-delete':
@@ -342,6 +374,12 @@ const KumoModel = (() => {
       case 'space-revoke':
       case 'space-join':
         spaces.apply(state, who, op);
+        break;
+      case 'emoji-add':
+      case 'emoji-rename':
+      case 'emoji-delete':
+      case 'media-favorite':
+        medias.apply(state, who, op, spaces);
         break;
       case 'publish-keys':
         boxes.publish(state, who, op.vault);
@@ -377,9 +415,8 @@ const KumoModel = (() => {
         else requireThat(!rel.accepted && (op.type === 'cancel-request' ? rel.from === who : rel.to === who));
         if (op.type === 'accept') {
           rel.accepted = true;
-          rel.privacy = state.messages.some((m) => m.channel === dm(rel.from, rel.to) && m.box)
-            ? 'encrypted'
-            : 'ask';
+          rel.since = Date.now();
+          rel.privacy = 'encrypted';
         } else community.separate(state, who, op.member);
         break;
       }
@@ -422,7 +459,10 @@ const KumoModel = (() => {
           );
           const rel = direct(op.channel);
           rel.privacy = 'encrypted';
+          const joined = {};
+          medias.sealed(op, joined);
           state.messages.push({
+            ...joined,
             id: box.id,
             time: Date.now(),
             author: who,
@@ -436,9 +476,10 @@ const KumoModel = (() => {
           break;
         }
         requireThat(!op.box && !op.poll);
-        permitted(op.image ? 'attach' : 'write');
+        permitted(op.image || op.files?.length || op.gif ? 'attach' : 'write');
+        const thread = messaging.checkPost(state, op);
         const text = clean(op.text, 2000);
-        requireThat(text || op.image, 'Ton message est vide.');
+        requireThat(text || op.image || medias.extras(op), 'Ton message est vide.');
         const msg = {
           id: crypto.randomUUID(),
           time: Date.now(),
@@ -456,7 +497,15 @@ const KumoModel = (() => {
           );
           msg.image = { url: op.image.url, name: clean(op.image.name, 120) };
         }
-        if (state.messages.some((m) => m.id === op.reply && m.channel === op.channel)) msg.reply = op.reply;
+        medias.post(state, who, op, msg);
+        if (thread) msg.thread = thread;
+        if (
+          state.messages.some(
+            (m) => m.id === op.reply && m.channel === op.channel && (m.thread === thread || m.id === thread),
+          )
+        )
+          msg.reply = op.reply;
+        messaging.mark(state, who, msg, roomServer, spaces);
         state.messages.push(msg);
         break;
       }
@@ -469,15 +518,38 @@ const KumoModel = (() => {
           Object.assign(message, { text: '', image: null, box, edited: true });
           break;
         }
-        requireThat(!op.box && !op.poll && message.author === who && (message.image || clean(op.text, 2000)));
+        requireThat(
+          !op.box &&
+            !op.poll &&
+            message.author === who &&
+            (message.image || medias.extras(message) || clean(op.text, 2000)),
+        );
+        medias.edit(state, who, op, message);
         message.text = clean(op.text, 2000);
         message.edited = true;
+        messaging.mark(state, who, message, roomServer, spaces);
+        break;
+      case 'thread-create':
+      case 'thread-edit':
+      case 'thread-delete':
+        if (op.type === 'thread-create') permitted('write');
+        messaging.apply(state, who, op, {
+          message,
+          server: roomServer,
+          spaces,
+          admin: community.admin(state, who),
+        });
         break;
       case 'delete':
         requireThat(
           message.author === who ||
             (!message.channel.startsWith('dm-') &&
-              (community.admin(state, who) || spaces.can(roomServer, who, 'moderate'))),
+              (community.admin(state, who) ||
+                spaces.can(roomServer, who, 'moderate') ||
+                (community.moderator(state, who) &&
+                  roomServer?.kind !== 'group' &&
+                  !community.admin(state, message.author) &&
+                  !community.moderator(state, message.author)))),
         );
         state.messages.splice(state.messages.indexOf(message), 1);
         break;
@@ -488,9 +560,10 @@ const KumoModel = (() => {
       case 'react': {
         permitted('react');
         requireThat(
-          typeof op.emoji === 'string' &&
-            op.emoji.length <= 12 &&
-            /\p{Extended_Pictographic}/u.test(op.emoji),
+          medias.reaction(state, who, message, op.emoji) ||
+            (typeof op.emoji === 'string' &&
+              op.emoji.length <= 12 &&
+              /\p{Extended_Pictographic}/u.test(op.emoji)),
         );
         const ids = (message.reactions[op.emoji] ||= []);
         if (ids.includes(who)) ids.splice(ids.indexOf(who), 1);
@@ -649,6 +722,7 @@ const KumoModel = (() => {
             ...destination,
             ...spaces.access(server, channel, op),
             ...channelColor(op),
+            ...admin.limit(op, channel.group),
             name,
             topic: channel.group === 2 ? '' : clean(op.topic, 80),
           });
@@ -675,6 +749,7 @@ const KumoModel = (() => {
           ...spaces.access(server, destination, op),
           ...destination,
           ...channelColor(op),
+          ...admin.limit(op, op.group),
           id: op.id,
           name,
           topic: clean(op.topic, 80),
@@ -737,13 +812,18 @@ const KumoModel = (() => {
       default:
         throw Error('Action inconnue.');
     }
+    if (state.messages.length < stored) messaging.prune(state);
     audit(state, who, op, server, roomServer, previous);
     community.recordPost(state, who, op);
     state.revision++;
     return state;
   }
   return {
+    admin,
     community,
+    messaging,
+    medias,
+    extras,
     sounds,
     spaces,
     groups,

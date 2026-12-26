@@ -140,7 +140,9 @@ test('WebRTC : coupure à la source, mixage local et levée de restriction sans 
     setInterval() {},
     clearInterval() {},
   };
-  const src = fs.readFileSync(require.resolve('./dist/voice.js'), 'utf8');
+  const src = ['sounds', 'voice-quality', 'voice']
+    .map((name) => fs.readFileSync(require.resolve('./dist/' + name + '.js'), 'utf8'))
+    .join('\n');
   const voice = require('node:vm').runInNewContext(src + '\nVoice;', context);
   await voice.join(room, 1);
   const event = { type: 'voice', room, kind: 'ping', user: 2, from: 'b' };

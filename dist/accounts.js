@@ -2,14 +2,17 @@
 // Les informations d'accès restent à part du profil visible par les autres membres.
 const KumoAccounts = (() => {
   const model = typeof module === 'undefined' ? KumoModel : require('./model.js');
-  const bytes = (s) => new TextEncoder().encode(s);
   const boxes = typeof module === 'undefined' ? KumoDM : require('./e2ee.js');
+  const keys = typeof module === 'undefined' ? KumoKeys : require('./keys.js');
   async function changeVault(db, id, input) {
-    await checkPassword(db.credentials[id], input.password);
+    await checkPassword(db.credentials[id], input);
     const old = db.state.dmKeys?.[id];
     if (!old || old.wrapped !== input.expected) throw Error('La clé a changé. Actualise Kumo.');
     if (input.vault === null) boxes.drop(db.state, id);
+    else if (input.reset === true) boxes.renew(db.state, id, input.vault);
     else boxes.replace(db.state, id, input.vault, old.pub);
+    // Une copie de secours d'anciennes clés ne doit pas pouvoir les rétablir.
+    if (db.state.dmKeys?.[id]?.pub !== old.pub) delete db.credentials[id].rescue;
     db.state.revision++;
   }
   function fresh() {
@@ -52,20 +55,16 @@ const KumoAccounts = (() => {
   }
   function privateInfo(db, who) {
     const c = db.credentials[who];
-    return { email: c.email || '', verified: !!c.verified, hasRecovery: !!c.recovery };
+    return {
+      email: c.email || '',
+      verified: !!c.verified,
+      hasRecovery: !!c.recovery,
+      ...(c.recovery && c.rescue ? { rescue: true } : {}),
+    };
   }
   function validatePassword(password) {
     if (typeof password !== 'string' || password.length < 8 || password.length > 256 || !password.trim())
       throw Error('Choisis un mot de passe de 8 à 256 caractères.');
-  }
-  async function derive(password, salt, iterations) {
-    const key = await crypto.subtle.importKey('raw', bytes(password), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(salt), iterations },
-      key,
-      256,
-    );
-    return Array.from(new Uint8Array(bits));
   }
   function equal(a, b) {
     if (!a || !b || a.length !== b.length) return false;
@@ -73,18 +72,59 @@ const KumoAccounts = (() => {
     for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
     return difference === 0;
   }
-  async function checkPassword(record, password) {
-    if (typeof password !== 'string' || !password.length || password.length > 256)
-      throw Error('Mot de passe invalide.');
-    const salt = record?.salt || Array.from(crypto.getRandomValues(new Uint8Array(16)));
-    const hash = await derive(password, salt, record?.iterations || 600000);
-    if (!equal(hash, record?.hash)) throw Error('Identifiant ou mot de passe incorrect.');
+  // Paramètres publics d'un compte. Une identité inconnue reçoit des valeurs stables et plausibles.
+  function parameters(db, id, decoy) {
+    const record = db.credentials[id];
+    if (!record) return { scheme: 2, salt: decoy, iterations: keys.ITERATIONS };
+    return {
+      scheme: record.scheme === 2 ? 2 : 1,
+      salt: record.salt,
+      iterations: record.iterations || keys.ITERATIONS,
+    };
   }
-  async function passwordRecord(password) {
-    validatePassword(password);
-    const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)));
-    const iterations = 600000;
-    return { salt, iterations, hash: await derive(password, salt, iterations) };
+  // Un appel interne (tests, outils) peut fournir le mot de passe : la preuve est alors calculée
+  // ici, comme le fait le client. Le serveur HTTP refuse cette forme, voir server.cjs.
+  async function proofOf(db, id, input) {
+    if (input.proof !== undefined || typeof input.password !== 'string') return input.proof;
+    return (await keys.derive(input.password, parameters(db, id, Array(16).fill(0)))).proof;
+  }
+  async function checkPassword(record, input) {
+    const proof = await proofOf({ credentials: [record] }, 0, input);
+    if (!keys.bytes(proof, 32)) throw Error('Mot de passe invalide.');
+    // Sans « scheme », l'ancienne empreinte est encore enregistrée telle quelle (aperçu local).
+    const sent = record?.scheme ? await keys.verifier(proof) : proof;
+    if (!equal(sent, record?.hash)) throw Error('Identifiant ou mot de passe incorrect.');
+  }
+  async function passwordRecord(input) {
+    const auth = input.auth ? input.auth : (await keys.fresh(input.password)).auth;
+    const { salt, iterations, proof } = keys.checkAuth(auth);
+    return { scheme: 2, salt, iterations, hash: await keys.verifier(proof) };
+  }
+  // Protège les anciennes empreintes : connaître la base ne suffit plus à ouvrir un compte, et le
+  // propriétaire n'a rien à faire. Appelé une fois au chargement par le service.
+  function seal(db, sha256) {
+    let changed = false;
+    for (const record of db.credentials) {
+      if (!record || record.scheme || !record.hash) continue;
+      record.hash = sha256(keys.verifierInput(record.hash));
+      if (record.recovery) record.recovery = sha256(keys.verifierInput(record.recovery));
+      record.scheme = 1;
+      changed = true;
+    }
+    return changed;
+  }
+  // Première connexion d'un ancien compte : nouveau sel et preuve séparée du coffre.
+  async function upgrade(db, id, input) {
+    const record = db.credentials[id];
+    await checkPassword(record, input);
+    if (record.scheme === 2) throw Error('Ce compte est déjà à jour.');
+    Object.assign(record, await passwordRecord({ auth: input.auth }));
+  }
+  function find(db, value) {
+    const identity = loginName(value);
+    return identity.includes('@')
+      ? owner(db, identity.toLowerCase())
+      : db.state.people.findIndex((p) => model.key(p.name) === model.key(identity));
   }
   function migrate(db) {
     let changed = false;
@@ -116,23 +156,20 @@ const KumoAccounts = (() => {
     if (action === 'register') {
       const { name, address } = registration(db, input);
       const langue = model.community.language(input.langue);
-      const record = await passwordRecord(input.password);
+      const record = await passwordRecord(input);
       const id = model.addUser(db.state, name, langue);
       db.credentials[id] = { ...record, email: address, verified };
       return id;
     }
     if (action !== 'login') throw Error('Action inconnue.');
-    const identity = loginName(input.name ?? input.email);
-    const id = identity.includes('@')
-      ? owner(db, identity.toLowerCase())
-      : db.state.people.findIndex((p) => model.key(p.name) === model.key(identity));
-    await checkPassword(db.credentials[id], input.password);
+    const id = find(db, input.name ?? input.email);
+    await checkPassword(db.credentials[id], input);
     allowed(db, id);
     return id;
   }
   async function changeEmail(db, id, input, verified = false) {
     const record = db.credentials[id];
-    await checkPassword(record, input.password);
+    await checkPassword(record, input);
     const address = available(db, input.email, id);
     if (record.verified && !verified) throw Error('Vérifie la nouvelle adresse pour remplacer l’ancienne.');
     delete record.resetAt;
@@ -140,50 +177,95 @@ const KumoAccounts = (() => {
     Object.assign(record, { email: address, verified });
     db.state.revision++;
   }
-  async function reset(db, id, password) {
+  // Nouveau mot de passe. « vault » est le même coffre réemballé, vérifié par l'appelant.
+  async function reset(db, id, input) {
     const record = db.credentials[id];
-    Object.assign(record, await passwordRecord(password));
+    Object.assign(record, await passwordRecord(typeof input === 'string' ? { password: input } : input));
     delete record.recovery;
+    delete record.rescue;
     delete record.resetAt;
     delete record.resetDigest;
     db.state.revision++;
   }
-  function cleanKey(value) {
-    return String(value ?? '')
-      .replace(/[\s-]/g, '')
-      .toUpperCase();
+  // Coffre v2 : il dépend du mot de passe et doit changer avec lui, dans la même écriture.
+  async function changePassword(db, id, input) {
+    await checkPassword(db.credentials[id], { proof: input.proof, password: input.current });
+    const old = db.state.dmKeys?.[id];
+    if (old?.v === 2) {
+      if (!input.vault || input.expected !== old.wrapped)
+        throw Error('Tes messages privés ont changé de protection. Réessaie.');
+      if (input.vault.v !== 2) throw Error('Coffre invalide.');
+      boxes.replace(db.state, id, input.vault, old.pub);
+    }
+    await reset(db, id, input);
   }
-  async function keyHash(key) {
-    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(cleanKey(key)))));
+  // Mot de passe oublié. Le coffre v2 ne peut plus être ouvert : le client créera de nouvelles clés.
+  // Un ancien coffre v1 reste, car sa phrase est indépendante du mot de passe.
+  async function forget(db, id, input) {
+    if (db.state.dmKeys?.[id]?.v === 2) boxes.drop(db.state, id);
+    await reset(db, id, input);
   }
   async function makeRecovery(db, id, input) {
     const record = db.credentials[id];
-    await checkPassword(record, input.password);
-    return issueRecovery(db, id);
-  }
-  async function issueRecovery(db, id) {
-    const record = db.credentials[id];
-    const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase();
-    record.recovery = await keyHash(raw);
+    await checkPassword(record, input);
+    let { recovery } = input,
+      key;
+    if (!recovery && typeof input.password === 'string') {
+      const made = await keys.newRescue();
+      key = made.key;
+      recovery = { proof: made.proof };
+    }
+    if (!keys.bytes(recovery?.proof, 32)) throw Error('Clé de secours invalide.');
+    record.recovery = await keys.verifier(recovery.proof);
+    delete record.rescue;
+    if (recovery.vault) {
+      const copy = boxes.checkVault(recovery.vault);
+      if (copy.v !== 2 || copy.pub !== db.state.dmKeys?.[id]?.pub)
+        throw Error('La clé a changé. Actualise Kumo.');
+      record.rescue = copy;
+    }
     db.state.revision++;
-    return raw.match(/.{4}/g).join('-');
+    return key;
+  }
+  async function checkRecovery(db, input) {
+    const id = find(db, input.name),
+      record = db.credentials[id];
+    const proof = input.proof ?? (typeof input.key === 'string' ? (await keys.rescue(input.key)).proof : null);
+    const sent = keys.bytes(proof, 32) && (record?.scheme ? await keys.verifier(proof) : proof);
+    if (!sent || !equal(sent, record?.recovery)) throw Error('Identifiant ou clé de secours incorrect.');
+    return id;
+  }
+  // Ce que le client doit savoir avant de remplacer le mot de passe. La clé n'est pas consommée.
+  async function openRecovery(db, input) {
+    const id = await checkRecovery(db, input),
+      current = db.state.dmKeys?.[id];
+    return {
+      who: id,
+      vault: db.credentials[id].rescue || null,
+      lost: current?.v === 2 && !db.credentials[id].rescue,
+    };
   }
   async function recover(db, input) {
-    const name = model.normalize(input.name);
-    const id = name.includes('@')
-      ? owner(db, name.toLowerCase())
-      : db.state.people.findIndex((p) => model.key(p.name) === model.key(name));
-    if (!equal(await keyHash(input.key), db.credentials[id]?.recovery))
-      throw Error('Identifiant ou clé de secours incorrect.');
-    await reset(db, id, input.password);
+    const id = await checkRecovery(db, input),
+      { rescue } = db.credentials[id];
+    if (rescue && input.vault) {
+      if (input.vault.v !== 2 || db.state.dmKeys?.[id]?.pub !== rescue.pub) throw Error('Coffre invalide.');
+      boxes.replace(db.state, id, input.vault, rescue.pub);
+      await reset(db, id, input);
+    } else await forget(db, id, input);
     return id;
   }
   return {
     allowed,
     migrate,
     changeVault,
+    changePassword,
+    parameters,
+    seal,
+    upgrade,
+    find,
+    forget,
+    openRecovery,
     fresh,
     loginName,
     email,
@@ -196,7 +278,6 @@ const KumoAccounts = (() => {
     authenticate,
     changeEmail,
     makeRecovery,
-    issueRecovery,
     recover,
     reset,
   };
