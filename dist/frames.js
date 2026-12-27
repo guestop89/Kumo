@@ -19,7 +19,9 @@ const KumoFrames = (() => {
     eclipse: {
       name: 'Éclipse',
       text: 'Un anneau de feu dans des nuées sombres.',
-      edge: 'linear-gradient(180deg,#ffb257,#c2401d 24%,#3a2430 62%,#6b2a26)',
+      edge: 'linear-gradient(180deg,#ffc45e,#c23a12 22%,#4a1410 58%,#8a2c14)',
+      // L'anneau déborde du cercle de l'avatar : son image est plus grande que son repère.
+      wide: true,
       glints: [[92, 104], [150, 98], [226, 96], [318, 100], [352, 108]]
         .map(([x, y], i) => `<circle class="kf-ember ${i % 2 ? 'kf-late' : ''}" cx="${x}" cy="${y}" r="${1.2 + (i % 3) * 0.3}" fill="#ffc46b"/>`)
         .join(''),
@@ -32,8 +34,7 @@ const KumoFrames = (() => {
       glints: [[118, 26, 20], [276, 22, -35], [96, 14, 70], [306, 34, 15]]
         .map(([x, y, r], i) => `<g class="kf-float ${i % 2 ? 'kf-late' : ''}"><path fill="#5b3322" stroke="#ffd9c4" stroke-width=".9" transform="translate(${x} ${y}) rotate(${r})" d="M0 -4.500C3 -1.500 3.200 3.600 0 3.800C-3.200 3.600 -3 -1.500 0 -4.500Z"/></g>`)
         .join(''),
-      // Les oreilles dépassent du cercle : l'image de l'anneau est plus grande que son repère.
-      ears: true,
+      wide: true,
     },
   };
   const has = (id) => typeof id === 'string' && Object.hasOwn(art, id);
@@ -44,7 +45,7 @@ const KumoFrames = (() => {
     const image = picture(id, plane, 404, 250);
     return sheet('0 0 404 250', plane === 'back' ? image + art[id].glints : `<g class="kf-float">${image}</g>`, 'kf-art kf-' + plane);
   }
-  const portrait = (id) => (has(id) ? sheet('0 0 120 120', art[id].ears ? picture(id, 'avatar', 160, 160, -20, -32) : picture(id, 'avatar', 120, 120), 'kf-ring') : '');
+  const portrait = (id) => (has(id) ? sheet('0 0 120 120', art[id].wide ? picture(id, 'avatar', 160, 160, -20, -32) : picture(id, 'avatar', 120, 120), 'kf-ring') : '');
   return {
     ids: Object.keys(art),
     has,
