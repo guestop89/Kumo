@@ -72,7 +72,7 @@ Une planète et ses nuages d’étoiles.|A planet and its star clouds.|Un planet
 Éclipse|Eclipse|Eclipse|Затмение|日食|日食
 Un anneau de feu dans des nuées sombres.|A ring of fire in dark clouds.|Un anillo de fuego entre nubes oscuras.|Огненное кольцо среди тёмных туч.|暗云中的火环。|暗い雲に浮かぶ炎の輪。
 Chat de nuage|Cloud cat|Gato de nube|Облачный кот|云朵猫|くも猫
-Un chat curieux installé sur les nuages.|A curious cat lounging on the clouds.|Un gato curioso tumbado en las nubes.|Любопытный кот, устроившийся на облаках.|趴在云朵上的好奇小猫。|雲の上でくつろぐ好奇心旺盛な猫。
+Un chat blanc d’estampe japonaise, allongé sur les nuages.|A white cat from a Japanese print, lying on the clouds.|Un gato blanco de estampa japonesa, tumbado en las nubes.|Белый кот с японской гравюры, лежащий на облаках.|日本版画中的白猫，趴在云朵上。|雲の上で寝そべる、版画の白猫。
 Mettre en premier|Move to the top|Poner primero|Поставить первой|置顶|先頭にする
 Nom du jeu|Game name|Nombre del juego|Название игры|游戏名称|ゲーム名
 Ajouter|Add|Añadir|Добавить|添加|追加

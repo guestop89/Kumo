@@ -74,7 +74,7 @@
    "%, transparent)",
    "linear-gradient(160deg,#dba6ff,#8f7bff 38%,#5a3fc0)",
    "linear-gradient(180deg,#ffb257,#c2401d 24%,#3a2430 62%,#6b2a26)",
-   "linear-gradient(170deg,#ffffff,#ffc4dd 40%,#a99adf)",
+   "linear-gradient(170deg,#fdf0dc,#d8574f 40%,#8e1f2b)",
    "\"] .avatar",
    "brand img, .dm-title img, .tile.home img, .st-brand img, #kumo-start img",
    "\", sans-serif",

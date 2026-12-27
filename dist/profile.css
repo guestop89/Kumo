@@ -826,28 +826,6 @@
 .kf-drift {
   animation: kf-float 9s ease-in-out infinite alternate-reverse;
 }
-.kf-nod {
-  animation: kf-float 5.2s ease-in-out infinite alternate;
-}
-.kf-breathe {
-  transform-origin: 238px 122px;
-  animation: kf-breathe 4.6s ease-in-out infinite alternate;
-}
-.kf-tail {
-  transform-origin: 292px 106px;
-  animation: kf-tail 4.4s ease-in-out infinite alternate;
-}
-.kf-look {
-  animation: kf-look 9s ease-in-out infinite;
-}
-/* Clignement : les yeux fermés ne remplacent les ouverts qu'un court instant. */
-.kf-open {
-  animation: kf-blink 5.6s steps(1) infinite;
-}
-.kf-shut {
-  opacity: 0;
-  animation: kf-shut 5.6s steps(1) infinite;
-}
 .kf-ember {
   animation: kf-ember 4.2s ease-out infinite;
 }
@@ -863,46 +841,6 @@
   }
   to {
     transform: translateY(2px);
-  }
-}
-@keyframes kf-breathe {
-  to {
-    transform: scale(1.01, 1.04);
-  }
-}
-@keyframes kf-tail {
-  from {
-    transform: rotate(-4deg);
-  }
-  to {
-    transform: rotate(6deg);
-  }
-}
-@keyframes kf-look {
-  0%,
-  40%,
-  100% {
-    transform: none;
-  }
-  50%,
-  70% {
-    transform: translateX(1.4px);
-  }
-}
-@keyframes kf-blink {
-  0% {
-    opacity: 1;
-  }
-  96% {
-    opacity: 0;
-  }
-}
-@keyframes kf-shut {
-  0% {
-    opacity: 0;
-  }
-  96% {
-    opacity: 1;
   }
 }
 @keyframes kf-ember {
