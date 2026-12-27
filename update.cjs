@@ -17,6 +17,9 @@ const feed = path.join(directory, 'latest.json');
 // signature est vérifiée ici avec release.pub, et une version égale ou antérieure est ignorée.
 const PUBLIC = 'mises-a-jour/latest.json';
 const LIMIT = 16000000;
+// Les versions sont publiées dans le dépôt GitHub : un petit fichier version.json annonce le numéro,
+// le paquet signé n'est téléchargé que s'il est plus récent.
+const GITHUB = 'https://raw.githubusercontent.com/guestop89/Kumo/main/mises-a-jour/latest.json';
 const serverFeed = (origin) => (origin ? origin + '/' + PUBLIC : feed);
 const distant = (location) => /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(location);
 // Kumo vérifie chaque minute : un serveur Kumo annonce d'abord la version, sans envoyer le paquet.
@@ -29,7 +32,18 @@ async function newer(location, current) {
     signal: AbortSignal.timeout(10000),
   });
   if (r.status === 404) return null;
-  const announced = r.ok && r.headers.get('x-kumo-release');
+  let announced = r.ok && r.headers.get('x-kumo-release');
+  // Hébergement de fichiers simple (GitHub) : lire l'annonce à côté du paquet.
+  if (r.ok && !announced)
+    try {
+      const side = await fetch(new URL('version.json', location), {
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (side.ok) announced = String((await side.json()).version || '');
+    } catch {}
+  if (announced && !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(announced)) announced = '';
   return !announced || version(announced) > version(current);
 }
 async function download(location) {
@@ -190,4 +204,25 @@ function guard(dir, source = feed, cache = path.join(directory, 'required.json')
   }
   return { inspect, apply, required: () => required };
 }
-module.exports = { pack, verified, version, check, feed, serverFeed, PUBLIC, LIMIT, guard };
+// Kumo 0.7.4 n'installe que certains noms à la racine : les autres modules vont dans vendor/kumo.
+const ROOTS074 = ['dist', 'main.cjs', 'package.json', 'kumo.png', 'update.cjs', 'release.pub', 'preload.cjs', 'server.cjs', 'service.cjs', 'mail.cjs', 'media.cjs', 'vendor'];
+function bridge074(release) {
+  const moved = Object.keys(release.files).filter((n) => !n.includes('/') && !ROOTS074.includes(n));
+  const text = (n) => Buffer.from(release.files[n], 'base64').toString('utf8');
+  const files = {};
+  for (const [name, body] of Object.entries(release.files)) {
+    if (!name.endsWith('.cjs') || name.includes('/')) {
+      files[name] = body;
+      continue;
+    }
+    const inside = moved.includes(name);
+    const code = text(name).replace(/require\('\.\/([^']+)'\)/g, (all, dep) => {
+      const top = dep.split('/')[0];
+      if (inside) return moved.includes(top) ? all : "require('../../" + dep + "')";
+      return moved.includes(top) ? "require('./vendor/kumo/" + dep + "')" : all;
+    });
+    files[inside ? 'vendor/kumo/' + name : name] = Buffer.from(code).toString('base64');
+  }
+  return { ...release, files };
+}
+module.exports = { pack, verified, version, check, feed, serverFeed, PUBLIC, LIMIT, guard, GITHUB, bridge074, ROOTS074 };

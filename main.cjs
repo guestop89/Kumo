@@ -91,11 +91,11 @@ async function installBridge() {
   });
   await mail.ready;
   service = createService(path.join(app.getPath('userData'), 'kumo-accounts.json'), mail);
-  // Les paquets signés viennent du serveur Kumo choisi, sauf adresse imposée par KUMO_UPDATE_URL.
+  // Les paquets signés sont publiés sur GitHub, sauf adresse imposée par KUMO_UPDATE_URL.
   const source = process.env.KUMO_UPDATE_URL;
   const gate = updates.guard(
     __dirname,
-    () => (source?.startsWith('https://') ? source : updates.serverFeed(cloud.origin())),
+    () => (source?.startsWith('https://') ? source : updates.GITHUB),
     undefined,
     (release) => {
       stopSharing();

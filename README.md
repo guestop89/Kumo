@@ -12,8 +12,8 @@ Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes 
 
 Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-- **Windows x64** · Lance `Kumo-0.8.0-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
-- **Linux x64** · Rends `Kumo-0.8.0-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.0-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
+- **Windows x64** · Lance `Kumo-0.8.1-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.8.1-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.1-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
 ## À la réouverture
 
@@ -79,6 +79,23 @@ Clique sur **Mises à jour** à l’écran de connexion ou sur l’icône circul
 Le fichier signé se trouve par défaut dans `~/.local/share/kumo/releases/latest.json` sous Linux ou `%LOCALAPPDATA%\kumo\releases\latest.json` sous Windows. Quand un serveur Kumo est choisi, l’application prend les paquets signés sur ce serveur : voir [Publier une mise à jour](serveur/LISEZ-MOI.md). Le projet peut produire de nouvelles versions via `node release.cjs`. Avant une publication, augmente la version dans `package.json`, `dist/version.json` et `dist/entry.js`, puis exécute `node --test`. Le premier lancement de l’outil de publication a créé une clé Ed25519 privée dans le dossier de configuration utilisateur `kumo-release`. Elle reste sur le poste de publication. La clé publique `release.pub` est distribuée avec l’application.
 
 Pour utiliser un canal distant, l’éditeur peut héberger le même fichier signé et fournir son URL HTTPS via la variable d’environnement `KUMO_UPDATE_URL`. Aucun canal Internet public n’est configuré par défaut. Les mises à jour concernent les fichiers de Kumo. Le moteur Electron est installé séparément. Dans le navigateur, le bouton consulte la version du serveur et exige un rechargement en cas de version plus récente. Le serveur refuse les requêtes des anciens clients.
+
+## Publier une mise à jour
+
+Sur l'ordinateur qui possède la clé de signature (`~/.config/kumo-release/signing.pem`) :
+
+```sh
+node release.cjs --github                     # signe et prépare mises-a-jour/
+git add mises-a-jour && git commit -m "Publication" && git push
+```
+
+Les applications 0.8 et suivantes vérifient GitHub et proposent la mise à jour. Pour qu'une application 0.7.4 de cet ordinateur détecte la 0.8 :
+
+```sh
+node release.cjs --pont074 ~/.local/share/kumo/releases/required.json
+```
+
+puis relance Kumo.
 
 ## Nouveautés de la 0.8
 
