@@ -1,0 +1,327 @@
+/* Kumo vivant : petits mouvements et repères de lecture. Les animations ne jouent que sous .kv,
+   posée par vivant.js : jamais avec « Réduire les animations » ni avec le thème éco. */
+#kv-ciel {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: none;
+  z-index: 9998;
+}
+#kv-ciel::backdrop {
+  display: none;
+}
+#kv-ciel i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  font-style: normal;
+  line-height: 1;
+  will-change: transform, opacity;
+}
+#kv-ciel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#kv-ciel .kv-xp {
+  padding: 4px 9px;
+  border-radius: 20px;
+  font: 740 12px/1.2 var(--display, inherit);
+  color: #17203a;
+  background: linear-gradient(120deg, #ffe08a, #ffb86b);
+  box-shadow: 0 5px 16px #0005;
+  white-space: nowrap;
+}
+
+/* Repère des nouveaux messages */
+.kv-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--gutter) 2px;
+  color: var(--error);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.kv-line::before,
+.kv-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.45;
+}
+#kv-new {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  border-radius: 22px;
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--outline);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--shade) 34%, transparent);
+  font-size: 0.8rem;
+  font-weight: 640;
+}
+#kv-new[hidden] {
+  display: none;
+}
+#kv-new button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 22px;
+  color: inherit;
+  white-space: nowrap;
+}
+#kv-new button:first-child {
+  min-width: 0;
+  padding-left: 15px;
+}
+#kv-new button:last-child {
+  padding-inline: 9px;
+  color: var(--soft);
+}
+#kv-new button:hover {
+  background: var(--hover);
+}
+#chat {
+  position: relative;
+}
+#jump button.kv-fresh {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+}
+
+/* Compteur de caractères et brouillons */
+#kv-count {
+  align-self: center;
+  flex: none;
+  min-width: 30px;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+#kv-count[hidden] {
+  display: none;
+}
+#kv-count.kv-low {
+  color: var(--error);
+}
+.kv-pen {
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  color: var(--soft);
+}
+
+/* Aller vite à… */
+.kv-go {
+  display: grid;
+  gap: 2px;
+  max-height: min(420px, 52dvh);
+  margin-top: 10px;
+  overflow: auto;
+}
+.kv-go button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--text);
+}
+.kv-go button > :first-child {
+  flex: none;
+  width: 30px;
+  display: grid;
+  place-items: center;
+}
+.kv-go button span.cut {
+  flex: 1;
+  min-width: 0;
+}
+.kv-go small {
+  color: var(--soft);
+  white-space: nowrap;
+}
+.kv-go em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 740;
+  min-width: 20px;
+  padding: 2px 6px;
+  text-align: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--text);
+}
+.kv-go button:is([aria-selected='true'], :hover) {
+  background: var(--hover);
+}
+.kv-go [aria-selected='true'] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Zone cliquable d'un cadre, au-dessus de la fiche */
+.kf-hit {
+  position: absolute;
+  z-index: 3;
+  left: 8%;
+  right: 8%;
+  bottom: 100%;
+  height: 100px;
+  padding: 0;
+  border-radius: 40px;
+  background: none;
+  cursor: pointer;
+}
+
+/* ---- Mouvements ---- */
+.kv {
+  & #popover:not([hidden]) {
+    animation: kv-pop 0.17s cubic-bezier(0.2, 1.1, 0.4, 1);
+  }
+  & #toast:not([hidden]) {
+    animation: kv-toast 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  & #kv-new:not([hidden]) {
+    animation: kv-down 0.34s cubic-bezier(0.2, 1.25, 0.4, 1);
+  }
+  & .kv-line {
+    animation: kv-open 0.4s ease-out;
+  }
+  & :is(.primary, .secondary, .send, .react, .option, .pr-badge, .pr-tabs button, .ka-range button, .theme-choice) {
+    transition-property: background-color, color, border-color, box-shadow, opacity, scale;
+    transition-duration: 0.16s;
+  }
+  & :is(.primary, .secondary, .send, .react, .pr-badge, .ka-range button):active {
+    scale: 0.93;
+  }
+  & #app .icon svg,
+  & .option svg {
+    transition: scale 0.16s, rotate 0.24s cubic-bezier(0.2, 1.4, 0.4, 1), translate 0.16s;
+  }
+  & #app .icon:active svg {
+    scale: 0.82;
+  }
+  & #servers .tile > :is(img, svg) {
+    transition: scale 0.2s cubic-bezier(0.2, 1.5, 0.4, 1), rotate 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  & #servers .tile:active > :is(img, svg) {
+    scale: 0.84;
+  }
+  @media (hover: hover) {
+    & .pr-badge:hover {
+      scale: 1.14;
+      rotate: -4deg;
+    }
+    & .pr-badge {
+      transition-property: scale, rotate;
+      transition-timing-function: cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+    & .react:hover > span {
+      display: inline-block;
+      animation: kv-nod 0.45s ease-in-out;
+    }
+    & #servers .tile.create:hover svg {
+      rotate: 90deg;
+    }
+    & #servers .tile.browse:hover svg {
+      rotate: 40deg;
+    }
+    & #servers .tile.updates:hover svg {
+      rotate: 150deg;
+    }
+    & #servers .tile.home:hover > img {
+      scale: 1.1;
+      rotate: -6deg;
+    }
+    & .option:hover svg {
+      translate: 2px 0;
+    }
+    & .msg:hover .profile-img .avatar {
+      scale: 1.05;
+    }
+    & .msg .profile-img .avatar {
+      transition: scale 0.18s ease-out;
+    }
+    & .pf-shelf button:hover span svg {
+      scale: 1.12;
+    }
+  }
+  & .pf-shelf span svg {
+    transition: scale 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  & :is(.st-row input[role='switch']):active {
+    scale: 0.92;
+  }
+  /* Profondeur du cadre : les deux plans suivent le pointeur en sens inverse. */
+  & .pc-card .kf-art {
+    transition: translate 0.25s ease-out;
+  }
+  & .pc-card .kf-back {
+    translate: calc(var(--kx, 0) * -6px) calc(var(--ky, 0) * -4px);
+  }
+  & .pc-card .kf-front {
+    translate: calc(var(--kx, 0) * 5px) calc(var(--ky, 0) * 3px);
+  }
+}
+@keyframes kv-pop {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.96);
+  }
+}
+@keyframes kv-toast {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes kv-down {
+  from {
+    opacity: 0;
+    translate: 0 -16px;
+  }
+}
+@keyframes kv-open {
+  from {
+    opacity: 0;
+    transform: scaleX(0.6);
+  }
+}
+@keyframes kv-nod {
+  40% {
+    transform: rotate(-14deg) scale(1.22);
+  }
+  75% {
+    transform: rotate(9deg) scale(1.1);
+  }
+}
+
+/* Changement de thème en cercle */
+.kv-reveal::view-transition-old(root),
+.kv-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

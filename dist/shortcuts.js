@@ -5,6 +5,7 @@ const KumoShortcuts = (() => {
   const store = 'kumo.shortcuts';
   const actions = {
     search: ['Chercher un ami ou un message', 'Ctrl+K'],
+    jump: ['Aller vite à…', 'Ctrl+J'],
     previous: ['Discussion précédente', 'Alt+ArrowUp'],
     next: ['Discussion suivante', 'Alt+ArrowDown'],
     unread: ['Prochaine discussion non lue', 'Alt+Shift+ArrowDown'],
@@ -89,6 +90,7 @@ const KumoShortcuts = (() => {
     };
   }
   const run = {
+    jump: () => KumoVivant.jump(),
     previous: () => step(-1),
     next: () => step(1),
     unread: nextUnread,

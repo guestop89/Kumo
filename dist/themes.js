@@ -3,14 +3,39 @@
 window.KumoThemes = (() => {
   const themes = new Map([
     ['galaxy', ['Galaxy', 'Ciel étoilé · DM Sans']],
-    ['liquid', ['Liquid Frutiger', 'Lagon et bulles · Quicksand']],
+    ['liquid', ['Frutiger Aero', 'Lagon de Bora Bora · Quicksand']],
     ['dark-matter', ['Dark Matter', 'Trou noir · Grenze Gotisch']],
     ['light', ['Light', 'Brume alpine · Inter']],
     ['nuit', ['Nuit', 'Gris neutres, sans décor · Inter']],
     ['save', ['Save', 'Sans effets · Système']],
-    ['neko', ['Neko', 'Chat au clair de lune · Nunito']],
+    ['neko', ['Neko', 'Cerisiers en fleurs · Nunito']],
     ['perso', ['Perso', 'Ton image, tes couleurs et tes polices']],
+    ['alpes', ['Brume des Alpes', 'Forêt et montagnes · Inter']],
+    ['slate', ['Ardoise', 'Bleu nuit, sans image']],
+    ['aurore', ['Aurore boréale', 'Frederic Edwin Church, 1865']],
+    ['crepuscule', ['Crépuscule', 'Frederic Edwin Church, 1860']],
+    ['etoilee', ['Nuit étoilée', 'Vincent van Gogh, 1889']],
+    ['nympheas', ['Nymphéas', 'Claude Monet, 1906']],
+    ['vague', ['Grande vague', 'Hokusai, vers 1831']],
+    ['amandier', ['Amandier en fleurs', 'Vincent van Gogh, 1890']],
   ]);
+  const families = [
+    ['kumo', 'Kumo', '', ['galaxy', 'liquid', 'dark-matter', 'neko', 'light', 'alpes', 'nuit', 'slate', 'save', 'perso']],
+    ['tableaux', 'Tableaux', 'De vraies œuvres, peintes ou gravées à la main.', ['aurore', 'crepuscule', 'etoilee', 'nympheas', 'vague', 'amandier']],
+  ];
+  // Thèmes avec une image : « clair » ou « sombre » règle la lisibilité des textes posés dessus.
+  const walls = {
+    liquid: 'clair',
+    alpes: 'clair',
+    vague: 'clair',
+    amandier: 'clair',
+    'dark-matter': 'sombre',
+    neko: 'sombre',
+    aurore: 'sombre',
+    crepuscule: 'sombre',
+    etoilee: 'sombre',
+    nympheas: 'sombre',
+  };
   const fonts = [
     'DM Sans',
     'Quicksand',
@@ -30,6 +55,9 @@ window.KumoThemes = (() => {
     save: ['Contraste maximal', 'Noir, blanc et bords nets.', false],
     neko: ['Pétales au vent', 'Quelques pétales tombent derrière la discussion.', true],
   };
+  options.amandier = options.neko;
+  for (const id of Object.keys(walls))
+    options[id] ||= ['Décor en mouvement', 'L’image dérive très lentement derrière la discussion.', true];
   const palettes = [
     ['Aurore', '#1b1530', '#ffb199', '#a78bfa'],
     ['Lagune', '#06222b', '#5fe0d3', '#4aa8ff'],
@@ -43,6 +71,7 @@ window.KumoThemes = (() => {
     ['Lavande', '#f2effc', '#6040bd', '#d0649a'],
   ];
   const plain = (id) => id === 'save' || id === 'nuit';
+  const bare = (id) => plain(id) || id === 'slate';
   const t = (text) => (typeof KumoI18n === 'undefined' ? text : KumoI18n.t(text));
   const defaults = {
     base: '#000000',
@@ -83,6 +112,8 @@ window.KumoThemes = (() => {
       ['blur', 0, 16],
       ['zoom', 100, 200],
       ['saturation', 0, 180],
+      ['brightness', 40, 145],
+      ['angle', 0, 360],
     ]) {
       if (Number.isInteger(custom[k]) && custom[k] >= min && custom[k] <= max) own[k] = custom[k];
     }
@@ -95,7 +126,7 @@ window.KumoThemes = (() => {
   function read(key) {
     try {
       const value = JSON.parse(localStorage.getItem(key));
-      const id = ({ kawaii: 'neko', slate: 'nuit' })[value?.id] || value?.id;
+      const id = ({ kawaii: 'neko', bora: 'liquid', 'trou-noir': 'dark-matter', cerisiers: 'neko' })[value?.id] || value?.id;
       if (!themes.has(id) || !Number.isInteger(value.level) || value.level < 0 || value.level > 100)
         return null;
       const own = clean(value.own, key !== last);
@@ -228,6 +259,8 @@ window.KumoThemes = (() => {
     }
     if (options[id]) root.dataset.extra = extra(id, extras) ? 'on' : 'off';
     else delete root.dataset.extra;
+    if (walls[id]) root.dataset.mur = walls[id];
+    else delete root.dataset.mur;
     daylight();
     const meta = document.querySelector('meta[name="theme-color"]');
     meta.content = id === 'perso' ? own.base : getComputedStyle(root).getPropertyValue('--rail').trim();
@@ -298,6 +331,7 @@ window.KumoThemes = (() => {
               ['zoom', 'Zoom', 100, 200, '%'],
               ['blur', 'Flou', 0, 16, 'px'],
               ['saturation', 'Couleur', 0, 180, '%'],
+              ['brightness', 'Luminosité', 40, 145, '%'],
             ]
               .map(range)
               .join('')}
@@ -308,6 +342,7 @@ window.KumoThemes = (() => {
           <label>${t('Texte')}<select name="type">${choices}</select></label>
           <label>${t('Titres')}<select name="display">${choices}</select></label>
           ${range(['radius', 'Arrondi', 0, 22, 'px'])}
+          ${range(['angle', 'Angle du dégradé', 0, 360, '°'])}
         </section>
         <section>
           <h3>${t('Partager ce thème')}</h3>
@@ -348,20 +383,29 @@ window.KumoThemes = (() => {
       </div>
       <div class="theme-scroll scroll">
         <div class="theme-list">
-          <div class="theme-grid" role="radiogroup" aria-label="${t('Thème de Kumo')}">
-            ${Array.from(themes, choice).join('')}
+          <div role="radiogroup" aria-label="${t('Thème de Kumo')}">
+            ${families
+              .map(
+                ([key, name, note, ids]) => `<section class="theme-family">
+              <h3>${t(name)}${note ? `<small>${t(note)}</small>` : ''}</h3>
+              <div class="theme-grid" data-family="${key}">${ids.map((id) => choice([id, themes.get(id)])).join('')}</div>
+            </section>`,
+              )
+              .join('')}
           </div>
-          <button type="button" class="secondary" data-edit>${symbol('Palette')} ${t('Personnaliser')}</button>
-          <label class="theme-extra"><span><strong></strong><small></small></span><input type="checkbox" role="switch" id="theme-extra"></label>
         </div>
         ${editor()}
+        <p class="theme-note" role="status"></p>
+        <p class="error" role="alert"></p>
+      </div>
+      <div class="theme-tune">
+        <button type="button" class="secondary" data-edit>${symbol('Palette')} ${t('Personnaliser')}</button>
+        <label class="theme-extra"><span><strong></strong><small></small></span><input type="checkbox" role="switch" id="theme-extra"></label>
         <div class="theme-level">
           <label for="decor-level">${t('Décor des discussions')}</label>
           <input id="decor-level" type="range" min="0" max="100" step="5">
           <output for="decor-level"></output>
         </div>
-        <p class="theme-note" role="status"></p>
-        <p class="error" role="alert"></p>
       </div>
       <div class="form-actions">
         <button type="button" class="link" data-back hidden>${t('Retour aux thèmes')}</button>
@@ -390,8 +434,9 @@ window.KumoThemes = (() => {
         get('.theme-extra small').textContent = t(setting[1]);
         get('#theme-extra').checked = extra(value.id, extras);
       }
-      get('[data-edit]').hidden = value.id !== 'perso';
-      get('.theme-level').hidden = plain(value.id);
+      get('[data-edit]').hidden = value.id !== 'perso' || !get('.theme-studio').hidden;
+      get('.theme-level').hidden = bare(value.id);
+      get('.theme-tune').hidden = bare(value.id) && !setting;
       get('.theme-level output').value = value.level + ' %';
       get('[data-remove]').hidden = get('.theme-position').hidden = !own.image;
       for (const out of el.querySelectorAll('[data-unit]')) {
@@ -405,7 +450,11 @@ window.KumoThemes = (() => {
       apply(value);
     };
     const loadFields = () => {
-      for (const key of Object.keys(own).filter((k) => k !== 'image')) get('[name=' + key + ']').value = own[key];
+      // Un réglage sans champ ne doit jamais empêcher le menu de s'ouvrir.
+      for (const key of Object.keys(own)) {
+        const field = get('[name=' + key + ']');
+        if (field) field.value = own[key];
+      }
     };
     function adopt(next) {
       Object.assign(own, next);
@@ -423,8 +472,17 @@ window.KumoThemes = (() => {
       get('.theme-scroll').scrollTop = 0;
       get(active ? '[data-ready]' : '[data-edit]').focus();
     }
+    let spot = null;
+    el.addEventListener('pointerdown', (e) => (spot = [e.clientX, e.clientY]));
     el.addEventListener('input', (e) => {
       const key = e.target.name;
+      // Nouveau thème : il s'étend depuis la carte touchée.
+      if (key === 'palette') {
+        note.textContent = '';
+        const from = spot;
+        spot = null;
+        return KumoVivant.reveal(preview, from);
+      }
       note.textContent = '';
       if (e.target.id === 'theme-extra') extras[selected().id] = e.target.checked;
       else if (e.target.id === 'theme-code') {
@@ -544,6 +602,7 @@ window.KumoThemes = (() => {
     preview();
     el.showModal();
     get('[name=palette]:checked').focus({ preventScroll: true });
+    get('.theme-choice:has(:checked)').scrollIntoView({ block: 'nearest' });
   }
   function makeButton(onLogin) {
     const button = document.createElement('button');

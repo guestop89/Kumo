@@ -95,7 +95,7 @@ async function installBridge() {
   const source = process.env.KUMO_UPDATE_URL;
   const gate = updates.guard(
     __dirname,
-    () => (source?.startsWith('https://') ? source : updates.GITHUB),
+    () => (source?.startsWith('https://') ? source : 'https://kumo-entre-amis.topsiren2.chatgpt.site/updates/kumo-desktop.json'),
     undefined,
     (release) => {
       stopSharing();

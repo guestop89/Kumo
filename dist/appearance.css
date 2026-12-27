@@ -12,9 +12,6 @@
   width: 64px;
   height: 64px;
 }
-[data-palette='dark-matter'] .theme-art {
-  background: var(--theme-image) 20% center / cover;
-}
 .theme-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;

@@ -1,0 +1,24 @@
+Décors des thèmes de Kumo. Recadrage, lumière, teintes et compression modifiés.
+Script : tools/themes/murs.py. Aucune image générée par IA.
+
+aurore      Frederic Edwin Church, Aurora Borealis, 1865 (domaine public)
+            commons.wikimedia.org/wiki/File:Frederic_Edwin_Church_-_Aurora_Borealis_-_Google_Art_Project.jpg
+crepuscule  Frederic Edwin Church, Twilight in the Wilderness, 1860 (domaine public)
+            commons.wikimedia.org/wiki/File:Twilight_in_the_Wilderness_by_Frederic_Edwin_Church_(3).jpg
+etoilee     Vincent van Gogh, La Nuit étoilée, 1889 (domaine public)
+            commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg
+nympheas    Claude Monet, Nymphéas, 1906 (domaine public)
+            commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg
+vague       Katsushika Hokusai, La Grande Vague de Kanagawa, vers 1831 (domaine public)
+            commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg
+amandier    Vincent van Gogh, Amandier en fleurs, 1890 (domaine public)
+            commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg
+liquid      Yves Picq, Bora bora 9601a, CC BY-SA 3.0 (version modifiée sous la même licence)
+            commons.wikimedia.org/wiki/File:Bora_bora_9601a.jpg
+neko        Hisashi, Stretching black cat on a railing and cherry blossom trees, CC BY-SA 2.0
+            (version modifiée sous la même licence)
+            commons.wikimedia.org/wiki/File:Stretching_black_cat_on_a_railing_and_cherry_blossom_trees-Hisashi-01.jpg
+dark-matter NASA's Goddard Space Flight Center / Jeremy Schnittman, 2019. La NASA ne parraine pas Kumo.
+            science.nasa.gov/svs/black-hole-desktop-and-phone-wallpapers
+alpes       Michael Dennler, Misty mountain, CC0 1.0
+            commons.wikimedia.org/wiki/File:Misty_mountain_(Unsplash).jpg

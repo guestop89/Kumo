@@ -98,6 +98,7 @@ const KumoProfile = (() => {
         </div>
       </div>
       ${KumoFrames.layer(p.frame, 'front')}
+      ${!preview && KumoFrames.has(p.frame) ? `<button type="button" class="kf-hit" data-frame="${p.frame}" aria-label="${t('Jouer avec le cadre')}"></button>` : ''}
     </div>`;
   }
   const note = (p) =>

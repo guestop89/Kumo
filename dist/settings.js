@@ -87,6 +87,7 @@ const KumoSettings = (() => {
       unlocked = list.filter((b) => b.owned).length;
     const modal = document.createElement('dialog');
     modal.className = 'pf-gallery';
+    modal.dataset.langue = p.langue || '';
     modal.setAttribute('aria-labelledby', 'pf-gallery-title');
     modal.innerHTML = `<div class="modal-head"><div><small class="st-caption">${esc(p.name)} · ${unlocked} / ${list.length}</small>
       <h2 id="pf-gallery-title">${KumoBadges.t('Collection de badges')}</h2></div>
@@ -460,7 +461,8 @@ const KumoSettings = (() => {
               'reducedMotion',
               'Réduire les animations',
               'Désactiver les transitions et le défilement animé.',
-            ),
+            ) +
+            KumoVivant.setting(description),
         );
       case 'keys':
         return KumoShortcuts.settings(description) + group(

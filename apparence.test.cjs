@@ -191,8 +191,8 @@ test('Suggestion de couleurs : teintes dominantes, photo grise ou vide', () => {
 });
 
 test('Thèmes : contraste AA des textes, Galaxy hors des nouvelles règles', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'dist/themes.css'), 'utf8');
-  for (const id of ['galaxy', 'liquid', 'dark-matter', 'light', 'nuit', 'save', 'neko']) {
+  const css = fs.readFileSync(path.join(__dirname, 'dist/themes.css'), 'utf8') + fs.readFileSync(path.join(__dirname, 'dist/murs.css'), 'utf8');
+  for (const id of ['galaxy', 'liquid', 'dark-matter', 'light', 'nuit', 'save', 'neko','alpes','amandier','aurore','crepuscule','etoilee','nympheas','slate','vague']) {
     const at = css.indexOf(`[data-palette='${id}'] {`);
     const vars = Object.fromEntries([...css.slice(at, css.indexOf('}', at)).matchAll(/--([a-z-]+): (#[0-9a-f]{3,6});/g)].map((m) => [m[1], m[2].length === 4 ? '#' + [...m[2].slice(1)].map((c) => c + c).join('') : m[2]]));
     for (const ground of ['side', 'main', 'raised'])

@@ -1,0 +1,676 @@
+/* Dix ambiances à image : les décors de la 0.7 retravaillés et six tableaux du domaine public. Plus Ardoise.
+   Images et crédits : IMAGES.md. Les cartes du menu ne chargent que les vignettes. */
+
+[data-theme='liquid'],
+[data-palette='liquid'] {
+  color-scheme: light;
+  --type: Quicksand, sans-serif;
+  --theme-image: url(assets/murs/liquid.webp);
+  --scene-position: 38% 82%;
+  --rail: #a9e6e1;
+  --side: #dcf7f4;
+  --main: #f1fcfa;
+  --raised: #fbffff;
+  --outline: #7dbcbc;
+  --white: #04303d;
+  --text: #0b3a47;
+  --soft: #1a4b58;
+  --sub: #2a5a66;
+  --accent: #00596c;
+  --action: #00687f;
+  --selected: #b2ebe4;
+  --mint: #00603f;
+  --secondary-accent: #1a8f86;
+  --error: #a01c45;
+  --glow: #89410a;
+  --shade: #00566b;
+  --corner: 18px;
+  --card-radius: 28px;
+  --decor-max: 34%;
+  --theme-gradient: linear-gradient(#158ea3, #00687f 49%, #035b6d 51%, #007781);
+}
+[data-palette='liquid'] {
+  --theme-image: url(assets/murs/liquid-mini.webp);
+}
+[data-theme='dark-matter'],
+[data-palette='dark-matter'] {
+  --type: Manrope, sans-serif;
+  --display: 'Grenze Gotisch', Georgia, serif;
+  --theme-image: url(assets/murs/dark-matter.webp);
+  --scene-position: 50% 42%;
+  --rail: #060509;
+  --side: #100d16;
+  --main: #0c0910;
+  --raised: #211929;
+  --outline: #574760;
+  --white: #fffaf4;
+  --text: #f4ece8;
+  --soft: #dacdd0;
+  --sub: #bbadb8;
+  --accent: #f3d6b0;
+  --action: #ffd5a3;
+  --selected: #3a2740;
+  --mint: #a9dfcb;
+  --secondary-accent: #b98cf0;
+  --theme-ink: #2a1812;
+  --shade: #000000;
+  --corner: 7px;
+  --card-radius: 13px;
+  --decor-max: 40%;
+  --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
+}
+[data-palette='dark-matter'] {
+  --theme-image: url(assets/murs/dark-matter-mini.webp);
+}
+[data-theme='alpes'],
+[data-palette='alpes'] {
+  color-scheme: light;
+  --type: Inter, system-ui, sans-serif;
+  --display: Fraunces, Georgia, serif;
+  --theme-image: url(assets/murs/alpes.webp);
+  --scene-position: 50% 70%;
+  --rail: #d3dedb;
+  --side: #edf2ef;
+  --main: #fafbf9;
+  --raised: #ffffff;
+  --outline: #a9c0bb;
+  --white: #142a28;
+  --text: #22393a;
+  --soft: #36504f;
+  --sub: #4a615f;
+  --accent: #125951;
+  --action: #165851;
+  --selected: #d3e6e0;
+  --mint: #0b6b45;
+  --secondary-accent: #3d6f8a;
+  --error: #a82433;
+  --glow: #8e5714;
+  --shade: #24433f;
+  --corner: 10px;
+  --card-radius: 18px;
+  --decor-max: 36%;
+  --theme-gradient: var(--action);
+}
+[data-palette='alpes'] {
+  --theme-image: url(assets/murs/alpes-mini.webp);
+}
+[data-theme='neko'],
+[data-palette='neko'] {
+  --type: Nunito, sans-serif;
+  --theme-image: url(assets/murs/neko.webp);
+  --scene-position: 32% 60%;
+  --rail: #191521;
+  --side: #261e30;
+  --main: #2e2436;
+  --raised: #40324a;
+  --outline: #7d6079;
+  --white: #fff8fa;
+  --text: #fbf0f5;
+  --soft: #ead6e0;
+  --sub: #d3bccd;
+  --accent: #ffc8d9;
+  --action: #ffc6d6;
+  --selected: #5c4260;
+  --mint: #a8e2cd;
+  --secondary-accent: #cdb4ff;
+  --theme-ink: #3a1d2d;
+  --shade: #120c18;
+  --corner: 18px;
+  --card-radius: 26px;
+  --decor-max: 34%;
+  --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
+}
+[data-palette='neko'] {
+  --theme-image: url(assets/murs/neko-mini.webp);
+}
+[data-theme='aurore'],
+[data-palette='aurore'] {
+  --type: Manrope, sans-serif;
+  --theme-image: url(assets/murs/aurore.webp);
+  --scene-position: 46% 26%;
+  --rail: #091413;
+  --side: #0f1e1d;
+  --main: #132524;
+  --raised: #1e3533;
+  --outline: #46706a;
+  --white: #f5fffc;
+  --text: #e6f4f0;
+  --soft: #c5dcd6;
+  --sub: #a5c2bb;
+  --accent: #8be9d3;
+  --action: #7fe0c9;
+  --selected: #214a45;
+  --mint: #8df0b4;
+  --secondary-accent: #f08a5a;
+  --theme-ink: #06261f;
+  --shade: #030b0a;
+  --corner: 13px;
+  --card-radius: 22px;
+  --decor-max: 40%;
+  --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
+}
+[data-palette='aurore'] {
+  --theme-image: url(assets/murs/aurore-mini.webp);
+}
+[data-theme='crepuscule'],
+[data-palette='crepuscule'] {
+  --type: 'DM Sans', system-ui, sans-serif;
+  --display: Fraunces, Georgia, serif;
+  --theme-image: url(assets/murs/crepuscule.webp);
+  --scene-position: 50% 62%;
+  --rail: #170b0c;
+  --side: #231213;
+  --main: #2a1716;
+  --raised: #3c2321;
+  --outline: #7d4f47;
+  --white: #fff9f3;
+  --text: #fbeee6;
+  --soft: #e8d0c6;
+  --sub: #cfb1a6;
+  --accent: #ffc08a;
+  --action: #ffb274;
+  --selected: #5a2c26;
+  --mint: #a5dfb7;
+  --secondary-accent: #e2574c;
+  --theme-ink: #351408;
+  --shade: #0d0504;
+  --corner: 10px;
+  --card-radius: 18px;
+  --decor-max: 38%;
+  --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
+}
+[data-palette='crepuscule'] {
+  --theme-image: url(assets/murs/crepuscule-mini.webp);
+}
+[data-theme='vague'],
+[data-palette='vague'] {
+  color-scheme: light;
+  --type: Inter, system-ui, sans-serif;
+  --display: Fraunces, Georgia, serif;
+  --theme-image: url(assets/murs/vague.webp);
+  --scene-position: 34% 40%;
+  --rail: #dccfb0;
+  --side: #f0e7d3;
+  --main: #f9f3e6;
+  --raised: #fffcf4;
+  --outline: #bfae8a;
+  --white: #10233f;
+  --text: #1b3050;
+  --soft: #33465f;
+  --sub: #4b5a6c;
+  --accent: #1c4680;
+  --action: #1f4b87;
+  --selected: #d2dfe6;
+  --mint: #0c6646;
+  --secondary-accent: #a3472f;
+  --error: #a3242f;
+  --glow: #86510f;
+  --shade: #2a3850;
+  --corner: 7px;
+  --card-radius: 12px;
+  --decor-max: 30%;
+  --theme-gradient: var(--action);
+}
+[data-palette='vague'] {
+  --theme-image: url(assets/murs/vague-mini.webp);
+}
+[data-theme='etoilee'],
+[data-palette='etoilee'] {
+  --type: Nunito, sans-serif;
+  --display: Fraunces, Georgia, serif;
+  --theme-image: url(assets/murs/etoilee.webp);
+  --scene-position: 62% 42%;
+  --rail: #0a1130;
+  --side: #111a45;
+  --main: #152052;
+  --raised: #22306d;
+  --outline: #4f63ab;
+  --white: #fffdf2;
+  --text: #eef1ff;
+  --soft: #ccd5f5;
+  --sub: #adbbe6;
+  --accent: #ffe07a;
+  --action: #ffd957;
+  --selected: #2f3f88;
+  --mint: #8fe6c0;
+  --secondary-accent: #6fa2f0;
+  --theme-ink: #2b2304;
+  --shade: #040924;
+  --corner: 15px;
+  --card-radius: 24px;
+  --decor-max: 32%;
+  --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
+}
+[data-palette='etoilee'] {
+  --theme-image: url(assets/murs/etoilee-mini.webp);
+}
+[data-theme='nympheas'],
+[data-palette='nympheas'] {
+  --type: Quicksand, sans-serif;
+  --theme-image: url(assets/murs/nympheas.webp);
+  --scene-position: 50% 74%;
+  --rail: #0c1c30;
+  --side: #12293f;
+  --main: #17324a;
+  --raised: #234560;
+  --outline: #4c7c98;
+  --white: #f8fdff;
+  --text: #e9f5f9;
+  --soft: #c8dfe8;
+  --sub: #a9c9d6;
+  --accent: #ffbccb;
+  --action: #ffb3c5;
+  --selected: #2d5570;
+  --mint: #9ce8bd;
+  --secondary-accent: #7db4e8;
+  --theme-ink: #3a1524;
+  --shade: #04101d;
+  --corner: 18px;
+  --card-radius: 28px;
+  --decor-max: 34%;
+  --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
+}
+[data-palette='nympheas'] {
+  --theme-image: url(assets/murs/nympheas-mini.webp);
+}
+[data-theme='amandier'],
+[data-palette='amandier'] {
+  color-scheme: light;
+  --type: Nunito, sans-serif;
+  --display: Fraunces, Georgia, serif;
+  --theme-image: url(assets/murs/amandier.webp);
+  --scene-position: 56% 32%;
+  --rail: #a9d4d6;
+  --side: #dbeff0;
+  --main: #f1f9f8;
+  --raised: #fcfffe;
+  --outline: #86b6b8;
+  --white: #12353b;
+  --text: #1c4147;
+  --soft: #305359;
+  --sub: #416067;
+  --accent: #1c5b69;
+  --action: #22626f;
+  --selected: #bfe2e3;
+  --mint: #0d6540;
+  --secondary-accent: #a1784f;
+  --error: #a2263f;
+  --glow: #82500f;
+  --shade: #1e4d57;
+  --corner: 14px;
+  --card-radius: 22px;
+  --decor-max: 32%;
+  --theme-gradient: var(--action);
+}
+[data-palette='amandier'] {
+  --theme-image: url(assets/murs/amandier-mini.webp);
+}
+[data-theme='slate'],
+[data-palette='slate'] {
+  --type: system-ui, sans-serif;
+  --theme-image: none;
+  --rail: #121317;
+  --side: #1c1e24;
+  --main: #25272f;
+  --raised: #30333c;
+  --outline: #5a5f6e;
+  --white: #fafaff;
+  --text: #e8eaf1;
+  --soft: #cdd0dc;
+  --sub: #b1b6c6;
+  --accent: #b3c1ff;
+  --action: #505cc7;
+  --selected: #383e56;
+  --mint: #7ddcb0;
+  --secondary-accent: #8792e8;
+  --shade: #000000;
+  --corner: 9px;
+  --card-radius: 13px;
+  --decor-max: 0%;
+  --theme-gradient: var(--action);
+}
+
+/* Connexion : l'image entière, assombrie ou éclaircie seulement là où il y a du texte */
+[data-mur] #gate {
+  background-position: var(--scene-position);
+}
+/* Écran large : le sujet se place à gauche de la carte de connexion. */
+@media (min-width: 871px) and (min-aspect-ratio: 5/4) {
+  [data-theme='dark-matter'] #gate {
+    background-size: 138vw auto;
+    background-position: 100% 46%;
+  }
+  [data-theme='neko'] #gate {
+    background-size: 120vw auto;
+    background-position: 100% 60%;
+  }
+  [data-theme='liquid'] #gate {
+    background-size: 126vw auto;
+    background-position: 100% 100%;
+  }
+}
+[data-theme='dark-matter'] #app .banner {
+  background-size: 150% auto;
+  background-position: 50% 28%;
+}
+[data-mur] #gate::before {
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--main) 88%, transparent), transparent 22%),
+    linear-gradient(180deg, color-mix(in srgb, var(--main) 72%, transparent), transparent 20%);
+}
+[data-mur] .access {
+  background: color-mix(in srgb, var(--main) 93%, transparent);
+  box-shadow: 0 26px 80px color-mix(in srgb, var(--shade) 46%, transparent), inset 0 1px #ffffff24;
+}
+[data-mur] :is(.brand, .gate-foot) {
+  text-shadow: 0 0 12px var(--main), 0 0 4px var(--main);
+}
+
+/* Panneaux : la couleur du thème laisse deviner l'image */
+[data-mur] #app:not(.custom-wallpaper) #sidebar {
+  background:
+    linear-gradient(color-mix(in srgb, var(--side) 88%, transparent), color-mix(in srgb, var(--side) 95%, transparent)),
+    var(--theme-image) 20% 60% / auto 118%;
+}
+[data-mur] #servers {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rail), var(--secondary-accent) 14%), var(--rail) 46%);
+}
+[data-mur] :is(.channel.active, .kf-thread.active, .st-side button[aria-current='page']) {
+  color: var(--accent);
+  background: linear-gradient(100deg, var(--selected), color-mix(in srgb, var(--selected) 62%, var(--side)));
+  box-shadow: inset 3px 0 var(--accent);
+}
+[data-mur] .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--selected), var(--secondary-accent) 18%), var(--selected));
+  color: var(--white);
+}
+[data-mur] :is(#composer, .access) {
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--outline));
+}
+[data-mur] .empty .panorama {
+  background-image: linear-gradient(color-mix(in srgb, var(--main) 42%, transparent), color-mix(in srgb, var(--main) 66%, transparent)), var(--theme-image);
+  color: var(--white);
+  text-shadow: 0 0 14px var(--main), 0 0 4px var(--main);
+}
+[data-mur='clair'] .username {
+  color: color-mix(in oklab, var(--color, var(--text)) 34%, var(--white));
+}
+[data-mur='clair'] .faded .username {
+  color: var(--soft);
+}
+[data-theme='dark-matter'] :is(#top h1, .modal-head h2, .st-body header h2, .kf-section h2, .kf-blank h2) {
+  font-family: var(--type);
+}
+[data-theme='dark-matter'] .brand {
+  font-size: 2.2rem;
+}
+[data-theme='dark-matter'] :is(.dm-title, .banner) {
+  font-size: 1.6rem;
+}
+[data-theme='dark-matter'] .brand :is(small, .alpha-locale) {
+  font-family: var(--type);
+}
+[data-theme='neko'] #composer {
+  border-radius: 26px 26px 26px 10px;
+}
+
+/* Décor : un calque à part, déplacé très lentement sans redessiner la discussion */
+[data-mur] #app:not(.custom-wallpaper) #chat {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--main);
+}
+[data-mur] #app:not(.custom-wallpaper) #chat::before {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  z-index: -2;
+  pointer-events: none;
+  background: var(--theme-image) var(--scene-position) / cover;
+  opacity: calc(var(--decor-max) * var(--decor));
+}
+[data-mur][data-extra='on'] #app:not(.custom-wallpaper) #chat::before {
+  animation: mur-derive 70s ease-in-out infinite alternate;
+}
+[data-theme='dark-matter'][data-extra='on'] #app:not(.custom-wallpaper) #chat::before {
+  animation: ap-orbit 38s ease-in-out infinite alternate;
+}
+[data-mur] #app #chat:has(.panorama)::before {
+  display: none;
+}
+@keyframes mur-derive {
+  from {
+    transform: translate3d(-1.6%, 0.8%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(1.6%, -0.8%, 0) scale(1.07);
+  }
+}
+/* Frutiger Aero : verre bombé, reflets et bulles */
+[data-theme='liquid'] :is(#sidebar, #members, #top, #composer, .access, dialog, #popover, #toast) {
+  border-color: #ffffffd9;
+}
+[data-theme='liquid'] :is(#composer, .access) {
+  background: linear-gradient(#ffffff, #e6faf8);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -12px 22px #5fd3cd30,
+    0 8px 26px #00566b38;
+}
+[data-theme='liquid'] #top {
+  background: linear-gradient(#ffffffeb, #d3f5f1 52%, #c0eeea 53%, #dff9f6);
+}
+[data-theme='liquid'] :is(.primary, .send),
+[data-theme='liquid'] :is(.primary, .send):hover {
+  color: #fff;
+  border: 1px solid #005266;
+  background:
+    radial-gradient(120% 60% at 50% 116%, #63f0e27a, transparent 70%),
+    linear-gradient(#2b8294, #0a6d82 48%, #005d73 51%, #006e84);
+  box-shadow:
+    inset 0 1px 0 #ffffffb8,
+    0 2px 6px #00566b45;
+}
+[data-theme='liquid'] .send {
+  border-radius: 50%;
+}
+[data-theme='liquid'] :is(.channel.active, .kf-thread.active, .st-side button[aria-current='page']) {
+  color: var(--accent);
+  background: linear-gradient(#ffffff, #cdf6f1 50%, #a9ebe4 52%, #c5f4ef);
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 1px 4px #00566b38;
+}
+[data-theme='liquid'] .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+  background: linear-gradient(#fff, #c4f3ee 49%, #9fe6df 51%, #bff2ed);
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 2px 6px #00566b3d;
+}
+[data-theme='liquid'] .tile.selected {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent) !important;
+}
+[data-theme='liquid'][data-extra='on'] #app:not(.custom-wallpaper) #chat::after {
+  content: '';
+  position: absolute;
+  inset: -700px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url(assets/themes/bulles.svg) 0 0 / 900px 700px;
+  opacity: calc(0.12 + var(--decor) * 0.5);
+  animation: ap-rise 52s linear infinite;
+}
+/* Des pétales tombent devant l'image, derrière les messages. */
+:is([data-theme='neko'], [data-theme='amandier'])[data-extra='on'] #app:not(.custom-wallpaper) #chat::after {
+  content: '';
+  position: absolute;
+  inset: -700px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url(assets/themes/petales.svg) 0 0 / 900px 700px;
+  opacity: calc(0.12 + var(--decor) * 0.5);
+  animation: ap-fall 46s linear infinite;
+}
+body.opt-reducedMotion #chat::before {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mur] #chat::before {
+    animation: none !important;
+  }
+  [data-mur] #chat::after {
+    display: none !important;
+  }
+}
+
+/* Ardoise : aplats bleu nuit, sans image */
+[data-theme='slate'] :is(#gate, #gate::before, .night-view, .panorama, .st-scene) {
+  background: var(--main);
+}
+[data-theme='slate'] .banner {
+  background: var(--side);
+}
+[data-theme='slate'] .banner::before {
+  display: none;
+}
+[data-theme='slate'] :is(.access, #composer) {
+  box-shadow: none;
+}
+[data-theme='slate'] .channel.active {
+  color: var(--white);
+}
+
+/* Perso : l'angle choisi oriente le fond et les boutons */
+[data-theme='perso'],
+[data-palette='perso'] {
+  --theme-image: var(
+    --own-image,
+    radial-gradient(90% 80% at 12% 8%, color-mix(in srgb, var(--action) 34%, transparent), transparent 64%),
+    radial-gradient(80% 90% at 92% 88%, color-mix(in srgb, var(--secondary-accent) 40%, transparent), transparent 62%),
+    linear-gradient(var(--own-angle), var(--main) 30%, color-mix(in srgb, var(--main) 66%, var(--secondary-accent)))
+  );
+  --theme-gradient: linear-gradient(var(--own-angle), var(--action) 40%, color-mix(in srgb, var(--action) 82%, var(--secondary-accent)));
+}
+
+/* Menu Apparence : familles de thèmes, aperçu de Kumo dans chaque carte, réglages toujours visibles */
+.theme-family + .theme-family {
+  margin-top: 24px;
+}
+.theme-family h3 {
+  margin: 4px 0 11px;
+  color: var(--white);
+  font-size: 1rem;
+}
+.theme-family h3 small {
+  margin-left: 8px;
+  color: var(--sub);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+.theme-family .theme-art {
+  position: relative;
+}
+.theme-family [data-family='kumo'] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.theme-family [data-family='tableaux'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-family='tableaux'] .theme-art {
+  height: clamp(120px, 21dvh, 176px);
+}
+/* Une fenêtre miniature : barre, salon choisi, bulle et bouton aux couleurs du thème */
+.theme-family .theme-art::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  bottom: 11px;
+  width: min(104px, 56%);
+  height: 58px;
+  border-radius: calc(var(--corner) * 0.55);
+  background:
+    linear-gradient(var(--selected) 0 0) 19px 9px / 22px 6px,
+    linear-gradient(var(--outline) 0 0) 19px 21px / 17px 4px,
+    linear-gradient(var(--outline) 0 0) 19px 31px / 20px 4px,
+    linear-gradient(var(--accent) 0 0) 53px 11px / 18px 4px,
+    linear-gradient(var(--sub) 0 0) 53px 20px / 37px 4px,
+    linear-gradient(var(--sub) 0 0) 53px 29px / 25px 4px,
+    linear-gradient(var(--action) 0 0) calc(100% - 6px) calc(100% - 6px) / 10px 8px,
+    linear-gradient(var(--raised) 0 0) 53px calc(100% - 6px) / calc(100% - 59px) 8px,
+    linear-gradient(90deg, var(--rail) 13px, var(--side) 13px 46px, var(--main) 46px);
+  background-repeat: no-repeat;
+  box-shadow: 0 4px 14px #0004, 0 0 0 1px color-mix(in srgb, var(--outline) 60%, transparent);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.theme-choice:hover .theme-art::before {
+  transform: translateY(-3px);
+}
+.theme-family [data-palette] .theme-art {
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+.theme-family :is([data-palette='slate'], [data-palette='nuit'], [data-palette='save']) .theme-art {
+  background: var(--selected);
+}
+.theme-family [data-palette] .theme-art img {
+  width: 38px;
+  height: 38px;
+}
+.theme-label small {
+  line-height: 1.35;
+}
+.theme-tune {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  padding: 12px var(--pad);
+  border-top: 1px solid var(--line);
+}
+.theme-tune > * {
+  margin: 0 !important;
+}
+.theme-tune .theme-extra {
+  padding: 8px 14px;
+}
+.theme-tune > [data-edit] {
+  background: var(--raised);
+  border: 1px solid var(--outline);
+}
+@media (min-width: 871px) {
+  .theme-tune {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    column-gap: 24px;
+  }
+  .theme-tune .theme-level:only-of-type {
+    grid-column: auto;
+  }
+}
+@media (max-width: 870px) {
+  .theme-family [data-family='kumo'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 710px) {
+  .theme-family [data-family] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .theme-family h3 small {
+    display: block;
+    margin: 3px 0 0;
+  }
+  .theme-family .theme-art,
+  [data-family='tableaux'] .theme-art {
+    height: 92px;
+  }
+  .theme-family [data-palette] .theme-art img {
+    width: 28px;
+    height: 28px;
+  }
+  .theme-tune .theme-extra small {
+    display: none;
+  }
+}

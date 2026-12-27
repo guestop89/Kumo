@@ -72,59 +72,6 @@
   --secondary-accent: #644cd7;
   --gate-card: linear-gradient(145deg, #102656ed, #060f29f5);
 }
-[data-theme='liquid'],
-[data-palette='liquid'] {
-  color-scheme: light;
-  --type: Quicksand, sans-serif;
-  --theme-image: url(assets/themes/liquid-decor.svg);
-  --rail: #c2e9fa;
-  --side: #d7f4ff;
-  --main: #edfaff;
-  --raised: #f8feff;
-  --outline: #82b7cd;
-  --white: #012b56;
-  --text: #052d47;
-  --soft: #164060;
-  --sub: #1d506b;
-  --accent: #004e95;
-  --action: #0065ac;
-  --selected: #ade4ff;
-  --mint: #006240;
-  --secondary-accent: #1c968e;
-  --error: #a01c45;
-  --glow: #89410a;
-  --shade: #0066a3;
-  --corner: 18px;
-  --card-radius: 30px;
-  --decor-max: 38%;
-  --theme-gradient: linear-gradient(#1b8fb4, #0074a1 48%, #005393 51%, #006ba1);
-  --gate-card: linear-gradient(150deg, #ffffffed, #d6f9ffb5 49%, #abddffc4);
-}
-[data-theme='dark-matter'],
-[data-palette='dark-matter'] {
-  --type: Manrope, sans-serif;
-  --display: 'Grenze Gotisch', Georgia, serif;
-  --theme-image: url(assets/themes/dark-matter-decor.svg);
-  --rail: #030107;
-  --side: #0d0819;
-  --main: #07040e;
-  --raised: #1c1331;
-  --outline: #4b4155;
-  --white: #fffafd;
-  --text: #f3ecf4;
-  --soft: #d3cad9;
-  --sub: #b7adbf;
-  --accent: #e4cafc;
-  --action: #d3b3ff;
-  --selected: #372057;
-  --mint: #b2dfd3;
-  --secondary-accent: #ac76fe;
-  --theme-ink: #1f1826;
-  --shade: #000;
-  --corner: 6px;
-  --card-radius: 12px;
-  --decor-max: 36%;
-}
 [data-theme='light'],
 [data-palette='light'] {
   color-scheme: light;
@@ -198,30 +145,6 @@
   --decor-max: 0%;
   --corner: 8px;
   --card-radius: 12px;
-}
-[data-theme='neko'],
-[data-palette='neko'] {
-  --type: Nunito, sans-serif;
-  --theme-image: url(assets/themes/neko-decor.svg);
-  --rail: #19141f;
-  --side: #241e2e;
-  --main: #2b2334;
-  --raised: #392e43;
-  --outline: #6f5570;
-  --white: #fff8f9;
-  --text: #f9eff5;
-  --soft: #e4d1dc;
-  --sub: #ceb6cb;
-  --accent: #f6bdd3;
-  --action: #f6c1d5;
-  --selected: #563b55;
-  --mint: #a4deca;
-  --secondary-accent: #cfadda;
-  --theme-ink: #321d2d;
-  --shade: #110d16;
-  --corner: 16px;
-  --card-radius: 26px;
-  --decor-max: 32%;
 }
 [data-theme='perso'],
 [data-palette='perso'] {
@@ -1205,6 +1128,7 @@ label select {
     padding: 4px;
     max-width: 85px;
   }
+
 }
 @media (max-width: 390px) {
   #appearance [data-edit] svg {
@@ -1326,6 +1250,7 @@ body.opt-contrast #app :is(#friends, #chat)::before {
   .theme-art {
     height: 84px;
   }
+
 }
 .theme-credits,
 .theme-position {

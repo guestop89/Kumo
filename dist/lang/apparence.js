@@ -93,12 +93,10 @@ Appliquer|Apply|Aplicar|Применить|应用|適用
 Retour aux thèmes|Back to themes|Volver a los temas|Назад к темам|返回主题|テーマに戻る
 Décor des discussions|Conversation backdrop|Fondo de las conversaciones|Фон бесед|聊天背景浓度|会話の背景
 Ciel étoilé · DM Sans|Starry sky · DM Sans|Cielo estrellado · DM Sans|Звёздное небо · DM Sans|星空 · DM Sans|星空 · DM Sans
-Lagon et bulles · Quicksand|Lagoon and bubbles · Quicksand|Laguna y burbujas · Quicksand|Лагуна и пузыри · Quicksand|泻湖与泡泡 · Quicksand|ラグーンと泡 · Quicksand
 Trou noir · Grenze Gotisch|Black hole · Grenze Gotisch|Agujero negro · Grenze Gotisch|Чёрная дыра · Grenze Gotisch|黑洞 · Grenze Gotisch|ブラックホール · Grenze Gotisch
 Brume alpine · Inter|Alpine mist · Inter|Bruma alpina · Inter|Альпийский туман · Inter|高山薄雾 · Inter|山の霧 · Inter
 Gris neutres, sans décor · Inter|Neutral grays, no scenery · Inter|Grises neutros, sin decorado · Inter|Нейтральный серый, без декора · Inter|中性灰，无装饰 · Inter|ニュートラルグレー、装飾なし · Inter
 Sans effets · Système|No effects · System|Sin efectos · Sistema|Без эффектов · Системный|无特效 · 系统字体|効果なし · システム
-Chat au clair de lune · Nunito|Cat in the moonlight · Nunito|Gato a la luz de la luna · Nunito|Кот при луне · Nunito|月光下的猫 · Nunito|月夜の猫 · Nunito
 Ton image, tes couleurs et tes polices|Your image, colors and fonts|Tu imagen, tus colores y tus fuentes|Твоя картинка, цвета и шрифты|你的图片、颜色和字体|画像、色、フォントを自由に
 Bulles en mouvement|Moving bubbles|Burbujas en movimiento|Движущиеся пузыри|流动的泡泡|動く泡
 Des bulles montent lentement derrière la discussion.|Bubbles rise slowly behind the conversation.|Las burbujas suben despacio tras la conversación.|Пузыри медленно поднимаются за беседой.|泡泡在聊天背景中缓缓上升。|会話の後ろで泡がゆっくり昇ります。
@@ -166,4 +164,28 @@ Les couleurs changent en direct.|Colors change live.|Los colores cambian al inst
 général|general|general|общий|综合|一般
 partages|shares|compartidos|обмен|分享|共有
 musique|music|música|музыка|音乐|音楽
+Jouer avec le cadre|Play with the frame|Jugar con el marco|Поиграть с рамкой|和相框互动|フレームで遊ぶ
+Brume des Alpes|Alpine mist|Bruma alpina|Альпийский туман|阿尔卑斯薄雾|アルプスの霧
+Bleu nuit, sans image|Midnight blue, no image|Azul noche, sin imagen|Тёмно-синий, без картинки|午夜蓝，无图片|ミッドナイトブルー、画像なし
+Aurore boréale|Northern lights|Aurora boreal|Северное сияние|北极光|オーロラの空
+Crépuscule|Twilight|Crepúsculo|Сумерки|暮色|黄昏
+Nuit étoilée|Starry night|Noche estrellada|Звёздная ночь|星夜|星月夜
+Nymphéas|Water lilies|Nenúfares|Водяные лилии|睡莲|睡蓮
+Grande vague|Great wave|La gran ola|Большая волна|巨浪|大波
+Amandier en fleurs|Almond blossom|Almendro en flor|Цветущий миндаль|盛开的杏花|花咲くアーモンドの木
+Frederic Edwin Church, 1865|Frederic Edwin Church, 1865|Frederic Edwin Church, 1865|Фредерик Эдвин Чёрч, 1865|弗雷德里克·丘奇，1865|フレデリック・エドウィン・チャーチ、1865年
+Frederic Edwin Church, 1860|Frederic Edwin Church, 1860|Frederic Edwin Church, 1860|Фредерик Эдвин Чёрч, 1860|弗雷德里克·丘奇，1860|フレデリック・エドウィン・チャーチ、1860年
+Vincent van Gogh, 1889|Vincent van Gogh, 1889|Vincent van Gogh, 1889|Винсент Ван Гог, 1889|文森特·梵高，1889|フィンセント・ファン・ゴッホ、1889年
+Vincent van Gogh, 1890|Vincent van Gogh, 1890|Vincent van Gogh, 1890|Винсент Ван Гог, 1890|文森特·梵高，1890|フィンセント・ファン・ゴッホ、1890年
+Claude Monet, 1906|Claude Monet, 1906|Claude Monet, 1906|Клод Моне, 1906|克劳德·莫奈，1906|クロード・モネ、1906年
+Hokusai, vers 1831|Hokusai, c. 1831|Hokusai, hacia 1831|Хокусай, около 1831|葛饰北斋，约 1831|葛飾北斎、1831年頃
+Tableaux|Paintings|Cuadros|Картины|名画|名画
+De vraies œuvres, peintes ou gravées à la main.|Real works, painted or printed by hand.|Obras reales, pintadas o grabadas a mano.|Настоящие работы, написанные или вырезанные вручную.|真正的手绘与手工版画作品。|手描きや木版による本物の作品です。
+Décor en mouvement|Moving backdrop|Fondo en movimiento|Движущийся фон|动态背景|動く背景
+L’image dérive très lentement derrière la discussion.|The image drifts very slowly behind the conversation.|La imagen se desplaza muy despacio detrás de la conversación.|Изображение очень медленно движется за беседой.|图片在聊天后方非常缓慢地移动。|会話の後ろで画像がとてもゆっくり動きます。
+Luminosité|Brightness|Brillo|Яркость|亮度|明るさ
+Angle du dégradé|Gradient angle|Ángulo del degradado|Угол градиента|渐变角度|グラデーションの角度
+Lagon de Bora Bora · Quicksand|Bora Bora lagoon · Quicksand|Laguna de Bora Bora · Quicksand|Лагуна Бора-Бора · Quicksand|波拉波拉潟湖 · Quicksand|ボラボラの礁湖 · Quicksand
+Cerisiers en fleurs · Nunito|Cherry blossoms · Nunito|Cerezos en flor · Nunito|Цветущая сакура · Nunito|盛开的樱花 · Nunito|満開の桜 · Nunito
+Forêt et montagnes · Inter|Forest and mountains · Inter|Bosque y montañas · Inter|Лес и горы · Inter|森林与群山 · Inter|森と山 · Inter
 `);

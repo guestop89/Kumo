@@ -28,12 +28,12 @@ const KumoProgress = (() => {
 
   // Mention discrète dans les listes et les messages.
   const mark = (p) =>
-    p?.level ? `<small class="pr-mark" title="${esc(t('Niveau {n}', { n: p.level }))}">${esc(levelText(p.level))}</small>` : '';
+    p?.level ? `<small class="pr-mark" title="${esc(t('Niveau {n}', { n: p.level }) + ' · ' + KumoParcours.rankName(p.level))}">${KumoParcours.mini(p.level)}${esc(levelText(p.level))}</small>` : '';
   // Ligne placée sous le pseudo, sur le profil.
   function badge(p) {
     if (!p?.level) return '';
     const tier = rules.tierOf(p.level);
-    return `<div class="pr-level">${KumoArt.emblem(tier, 30)}<strong>${esc(levelText(p.level))}</strong><span>${esc(t(rules.tiers[tier].name))}</span></div>`;
+    return `<div class="pr-level">${KumoArt.emblem(tier, 30)}<strong>${esc(levelText(p.level))}</strong><span>${esc(KumoParcours.rankName(p.level))}</span></div>`;
   }
   // Badges ronds : icône seule, nom au survol, au focus et au toucher.
   const round = (b, owner, size = 26) =>
@@ -118,6 +118,7 @@ const KumoProgress = (() => {
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const next = await KumoStore.account('signal', { type: 'progress', zone });
       if (source === who && next?.feats) {
+        if (info) KumoVivant.gain(info.xp, next.xp);
         info = next;
         for (const event of next.news) announce(event);
         delete info.news;
@@ -139,6 +140,7 @@ const KumoProgress = (() => {
     if (account !== key) {
       account = key;
       info = null;
+      KumoParcours.gauge(null);
       language = locale();
       load();
       clearInterval(timer);
@@ -164,7 +166,7 @@ const KumoProgress = (() => {
       return {
         art: KumoArt.emblem(tier, 44),
         title: t('Niveau {n} atteint', { n: event.value }),
-        text: t(rules.tiers[tier].name),
+        text: KumoParcours.rankName(event.value),
       };
     }
     if (event.kind === 'quest') {
@@ -185,7 +187,10 @@ const KumoProgress = (() => {
     const quiet = me()?.status === 'busy' || data?.settings.notifications === false;
     const note = !quiet && describe(event);
     if (!note || queue.length > 5) return;
+    note.event = event;
     queue.push(note);
+    // Un nouvel emblème, pas seulement un niveau de plus.
+    if (event.kind === 'level' && rules.tierOf(event.value) > rules.tierOf(event.value - 1)) KumoParcours.ceremony(event.value);
     if (!showing) next();
   }
   function next() {
@@ -211,6 +216,7 @@ const KumoProgress = (() => {
     if (card.matches?.(':popover-open')) card.hidePopover();
     card.showPopover?.();
     card.classList.add('on');
+    KumoVivant.note(card, note.event);
     showing = setTimeout(close, 4500);
   }
   function close() {
@@ -233,9 +239,6 @@ const KumoProgress = (() => {
   const flameDays = (n) => t(n === 1 ? '{n} jour' : '{n} jours', { n: number(n) });
 
   function levels() {
-    const g = rules.gauge(info.xp),
-      tier = rules.tierOf(g.level),
-      ahead = rules.tiers[tier + 1];
     const quests = info.quests.map((q) => ({ ...rules.pools.flat().find((r) => r.id === q.id), ...q }));
     const week = Array.from({ length: 7 }, (_, i) => rules.dayFrom(rules.dayNumber(info.day || '2026-01-01') - 6 + i));
     const letter = new Intl.DateTimeFormat(locale(), { weekday: 'narrow', timeZone: 'UTC' });
@@ -245,18 +248,8 @@ const KumoProgress = (() => {
       ['Headphones', 'Vocal', '{n} XP par minute à deux ou plus, micro et son actifs.', rules.gains.voice, info.today.voice, rules.gains.voiceCap],
       ['SmilePlus', 'Réactions', '{n} XP par réaction au message d’une autre personne.', rules.gains.reaction, info.today.react, rules.gains.reactionCap],
     ];
-    return `<section class="pr-hero" aria-label="${esc(t('Mon niveau'))}">
-        <div class="pr-crest">${KumoArt.emblem(tier, 116)}</div>
-        <div class="pr-rank">
-          <small>${esc(t(rules.tiers[tier].name))}</small>
-          <h2>${esc(t('Niveau {n}', { n: g.level }))}</h2>
-          ${bar(g.ratio, t('Progression vers le niveau suivant'), 'pr-big')}
-          <p><b>${number(g.into)}</b>${g.need ? ' / ' + number(g.need) : ''} XP<span>${
-            g.need ? esc(t('Encore {n} XP avant le niveau {level}', { n: number(g.need - g.into), level: g.level + 1 })) : esc(t('Niveau maximal'))
-          }</span></p>
-          ${ahead ? `<div class="pr-next">${KumoArt.emblem(tier + 1, 26)}<span>${esc(t('Prochain emblème au niveau {n}', { n: ahead.from }))}</span></div>` : ''}
-        </div>
-      </section>
+    return `${KumoParcours.hero(info)}
+      ${KumoParcours.path(info)}
       <div class="pr-duo">
         <section class="pr-card pr-fire" aria-label="${esc(t('Flamme'))}">
           ${KumoArt.flame(info.flame, 84)}
@@ -270,6 +263,7 @@ const KumoProgress = (() => {
               return `<li class="${lit ? 'lit' : ''} ${day === info.day ? 'today' : ''}"><span aria-hidden="true">${esc(letter.format(date))}</span><i role="img" aria-label="${esc(label + ' · ' + t(lit ? 'connecté' : 'absent'))}"></i></li>`;
             })
             .join('')}</ol>
+          ${KumoParcours.flameGoal(info)}
           <p class="pr-hint">${esc(t('Connecte-toi chaque jour. Un jour manqué remet la flamme à zéro.'))}</p>
         </section>
         <section class="pr-card" aria-label="${esc(t('Quêtes du jour'))}">
@@ -283,6 +277,8 @@ const KumoProgress = (() => {
             .join('')}</ul>
         </section>
       </div>
+      ${KumoParcours.weekly(info)}
+      ${KumoParcours.circle()}
       <section class="pr-card" aria-label="${esc(t('Gagner de l’XP'))}">
         <div class="pr-head"><h3>${esc(t('Gagner de l’XP'))}</h3><small>${esc(t('Aujourd’hui'))}</small></div>
         <ul class="pr-ways">${ways
@@ -334,6 +330,7 @@ const KumoProgress = (() => {
     if (focus) node.querySelector(`[data-pr-shelf="${focus}"]`)?.focus();
   }
   function paint() {
+    KumoParcours.gauge(info);
     const page = $('#ka-page');
     if (!page || !data) return;
     for (const b of page.querySelectorAll('[data-pr-tab]')) b.setAttribute('aria-pressed', String(b.dataset.prTab === tab));
@@ -341,6 +338,7 @@ const KumoProgress = (() => {
     $('#pr-stats').hidden = tab !== 'stats';
     if (tab === 'levels')
       put($('#pr-levels'), info ? levels() : `<p class="pr-wait">${esc(t(available ? 'Chargement…' : 'Disponible avec un serveur Kumo.'))}</p>`);
+    if (tab === 'levels') KumoParcours.settle();
     else {
       KumoStats.paint();
       put($('#pr-shelves'), shelves());
@@ -357,6 +355,13 @@ const KumoProgress = (() => {
     paint();
   });
   const opened = () => load();
+  // Après une activité : une relecture par minute au plus, pour ne pas charger le serveur.
+  let asked = 0;
+  function nudge() {
+    if (Date.now() - asked < 60000) return;
+    asked = Date.now();
+    setTimeout(load, 2500);
+  }
   const switcher = () =>
     `<div class="ka-range pr-tabs" role="group" aria-label="${esc(t('Affichage'))}">${[
       ['levels', 'Sparkles', 'Niveaux'],
@@ -371,6 +376,7 @@ const KumoProgress = (() => {
     round,
     paint,
     opened,
+    nudge,
     switcher,
     time,
     number,

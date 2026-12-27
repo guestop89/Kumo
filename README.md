@@ -1,21 +1,20 @@
-# Kumo 0.7 · Alpha
+# Kumo 0.8.2 · Alpha
 
 Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes amis, organise tes salons et partage une activité ou un appel.
 
-> **Maintenance en cours**
-> <u>On travaille dessus, appli non disponible pour le moment :)</u>
-> L’installation est ouverte. Les connexions publiques et les inscriptions sont suspendues.
+**Version minimale pour se connecter au serveur Kumo : 0.8.2.** [Ouvrir Kumo dans le navigateur](https://kumo-entre-amis.topsiren2.chatgpt.site/v8/)
 
-[Installer ton serveur](serveur/LISEZ-MOI.md) · [Téléchargements et empreintes SHA-256](https://github.com/guestop89/Kumo/releases/latest) · [Chiffrement](CHIFFREMENT.md)
+
+[Windows x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.2-Setup.exe) · [Linux x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.2-Linux-x64.run) · [AppImage](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.2-x86_64.AppImage) · [Empreintes SHA-256](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/SHA256.txt)
 
 ## Installer Kumo
 
 Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-- **Windows x64** · Lance `Kumo-0.8.1-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
-- **Linux x64** · Rends `Kumo-0.8.1-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.1-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
+- **Windows x64** · Lance `Kumo-0.8.2-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.8.2-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.2-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
-## À la réouverture
+## Première connexion
 
 1. Crée ton compte avec un pseudo, un e-mail et un mot de passe. Conserve tes identifiants. Le service d’envoi des liens de récupération est en attente de configuration.
 2. Choisis la langue de l’interface et, si tu le souhaites, tes pronoms. Modifie-les dans les paramètres. Certaines commandes et explications restent en français.
@@ -89,8 +88,7 @@ node release.cjs --github                     # signe et prépare mises-a-jour/
 git add mises-a-jour && git commit -m "Publication" && git push
 ```
 
-Les applications 0.8 et suivantes vérifient GitHub et proposent la mise à jour. Pour qu'une application 0.7.4 de cet ordinateur détecte la 0.8 :
-
+La version 0.8.1 consulte GitHub. À partir de la 0.8.2, Kumo vérifie les mises à jour signées directement sur le serveur Kumo. Pour une AppImage en lecture seule, télécharge la nouvelle AppImage et remplace le fichier précédent.
 ```sh
 node release.cjs --pont074 ~/.local/share/kumo/releases/required.json
 ```
@@ -104,7 +102,6 @@ Refonte de Kumo 0.7.4, en gardant ses comptes, ses niveaux et ses serveurs.
 - **Messages** : titres `#`, mise en forme, spoilers, citations, dates comme sur Discord, « en train d’écrire », mentions @ (et @everyone sous permission), fils de discussion, notifications système, raccourcis modifiables, `/sana` sans attente.
 - **Médias** : fichiers de tout type, téléchargement des images, recherche de GIF (clé à configurer sur le serveur), stickers et émojis de serveur, animés ou non.
 - **Progression** : niveaux plus durs avec emblèmes, quêtes du jour, flamme quotidienne, succès, badges ronds avec drapeaux, badge Nouvel An 2027 (1er janvier, 00:00 à 00:10, heure de Paris).
-- **Administration** : panneau Fondateur séparé, rôle Modérateur, dons vers une cagnotte choisie par le Fondateur, réglages de serveur et de salon refaits.
 - **Apparence** : thèmes retravaillés (Galaxy inchangé), nouveau thème sombre « Nuit », page de profil, couleurs de profil, bulle du jour, boutique et inventaire de cadres gratuits.
 - **Compte et voix** : rester connecté, messages privés chiffrés sans phrase à retenir, mises à jour servies par ton serveur Kumo, sons +20 %, réglages de qualité vocale, effets d’appel. Les appels privés et la vue du salon vocal de la 0.7.4 sont conservés.
 - **Serveur** : beaucoup plus rapide (seules les différences sont envoyées), installable sur ta propre machine (`serveur/`).

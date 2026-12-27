@@ -52,7 +52,7 @@ let replyId,
   selectingImage = 0;
 let showMembers = temp.read('members', true);
 const folded = new Set(),
-  drafts = {},
+  drafts = temp.read('drafts', {}),
   typists = new Map();
 const seen = temp.read('seen', {}),
   muted = temp.read('muted', {}),
@@ -110,6 +110,12 @@ const toEnd = () => {
   timeline.scrollTop = timeline.scrollHeight;
   $('#jump').innerHTML = '';
 };
+// Ne réécrit le bouton que s'il change : le défilement reste léger.
+function drawJump() {
+  const html = KumoVivant.jumpButton(timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop > 240);
+  if ($('#jump').kumoHtml !== html || !html) $('#jump').innerHTML = html;
+  $('#jump').kumoHtml = html;
+}
 const clock = (t) => KumoMessages.clock(t);
 const dateLabel = (t) => {
   return KumoMessages.day(t);
@@ -229,6 +235,7 @@ function drawHeader() {
       ${button('quiet', quiet ? 'BellOff' : 'Bell', quiet ? 'Réactiver les notifications' : 'Désactiver les notifications', '', 'bell ' + (quiet ? 'on' : ''))}
       ${button('pinned', 'Pin', 'Messages épinglés', '', 'pin ' + (panel === 'pinned' ? 'on' : ''))}
       ${KumoThreads.listButton()}
+      ${KumoConfort.badge()}
       ${c ? button('members', 'UsersRound', KumoGroups.isGroup() ? 'Membres du groupe' : 'Membres du serveur', '', 'people ' + (membersOn() ? 'on' : ''), 21) : ''}
       <button class="search" data-act="search" aria-label="Rechercher" title="Rechercher (Ctrl + K)"><span>Rechercher</span>${icon('Search', 17)}</button>
     </div>${KumoLayout.admin()}`;
@@ -305,7 +312,7 @@ function drawMessage(m) {
     ${
       m.local
         ? ''
-        : `<div class="msg-actions">
+        : `<div class="msg-actions">${KumoConfort.bar(m.id)}
       ${button('reactions', 'SmilePlus', 'Réagir', m.id, '', 17)}
       ${button('reply', 'Reply', 'Répondre', m.id, '', 17)}
       ${KumoThreads.action(m)}
@@ -341,7 +348,8 @@ function patch(container, items) {
     if (el === next) next = next.nextElementSibling;
     else container.insertBefore(el, next);
   }
-  for (const el of old.values()) el.remove();
+  // Plusieurs départs à la fois : changement de discussion, sans animation.
+  for (const el of old.values()) old.size > 3 ? el.remove() : KumoVivant.leave(el);
 }
 const batch = 90;
 let loaded = batch,
@@ -377,6 +385,7 @@ function drawMessages(scroll = false) {
       day = nextDay;
       items.push(['date-' + m.id, `<div class="date"><span>${day}</span></div>`]);
     }
+    if (KumoVivant.starts(m)) items.push(['new-' + m.id, KumoVivant.divider()]);
     items.push([m.id, drawMessage(m)]);
   }
   if (!items.length) {
@@ -397,7 +406,10 @@ function drawMessages(scroll = false) {
     for (const img of document.querySelectorAll('.picture:not(.art) img')) {
       if (!img.complete) img.addEventListener('load', toEnd, { once: true });
     }
-  } else timeline.scrollTop = pos;
+  } else {
+    timeline.scrollTop = pos;
+    drawJump();
+  }
   KumoThreads.draw();
   KumoMessages.paint();
 }
@@ -415,6 +427,7 @@ function drawComposer() {
     !attachment && !KumoMedias.count() && !(editId && (target?.image || KumoMedias.has(target)));
   autoSize();
   KumoSpaces.composer();
+  KumoVivant.composer();
 }
 function autoSize() {
   draft.style.height = 'auto';
@@ -447,6 +460,7 @@ function go(s, c) {
   setTyping(false);
   sid = s;
   cid = c;
+  KumoVivant.enterChannel(cid);
   if (sid) recent[sid] = cid;
   if (!sid) recent[profileKey('dm')] = cid;
   markRead(cid);
@@ -455,6 +469,7 @@ function go(s, c) {
   hideDrawers();
   closePop();
   render(true);
+  KumoVivant.settle();
   if (entering && !KumoGroups.isGroup()) KumoThemes.enterServer();
 }
 function visitServer(id) {
@@ -532,6 +547,7 @@ async function send(e) {
   markRead(cid);
   clearContext();
   setTyping(false);
+  KumoVivant.sent(text);
   drawMessages(true);
   draft.focus();
   deliver();
@@ -1136,12 +1152,14 @@ document.addEventListener('click', async (e) => {
     case 'more':
       popup(
         target,
-        (KumoSpaces.allowed('write') ? option('reply', 'Reply', 'Répondre', id) : '') +
+        KumoConfort.row(id) +
+          (KumoSpaces.allowed('write') ? option('reply', 'Reply', 'Répondre', id) : '') +
           KumoThreads.option(m) +
           (KumoSpaces.allowed('pin') && !m.thread
             ? option('pin', m.pinned ? 'PinOff' : 'Pin', m.pinned ? 'Désépingler' : 'Épingler', id)
             : '') +
           (m.text && !m.locked ? option('copy', 'Copy', 'Copier le texte', id) : '') +
+          KumoConfort.options(m) +
           (m.author !== who && sid && (me().admin ||
             KumoSpacesModel.can(server(), who, 'moderate') ||
             (me().moderator && !KumoGroups.isGroup() && !person(m.author)?.admin && !person(m.author)?.moderator))
@@ -1274,10 +1292,7 @@ document.addEventListener('keydown', (e) => {
 });
 timeline.addEventListener('scroll', () => {
   if (pop.hidden === false) closePop();
-  $('#jump').innerHTML =
-    timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop > 240
-      ? '<button data-act="bottom">Derniers messages ' + icon('ArrowDown', 15) + '</button>'
-      : '';
+  drawJump();
 });
 window.addEventListener('resize', () => {
   closePop();

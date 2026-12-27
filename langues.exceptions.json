@@ -115,6 +115,19 @@
    "Tab",
    "Europe/Paris",
    "Alt+ArrowUp Alt+ArrowDown"
+  ],
+  "Version, marque et raccourcis clavier": [
+   "Ctrl +",
+   "Ctrl+J",
+   "Frutiger Aero",
+   "0.8.2 · Alpha"
+  ],
+  "Transformations CSS non affichées": [
+   "perspective(200px) rotateY",
+   "deg) skewY",
+   "translateY(-6px) rotate(-16deg)",
+   "translateY(10px) scale(.975)",
+   "translateY(22px) scale(.985)"
   ]
  },
  "aTraduire": {
