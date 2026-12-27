@@ -71,8 +71,8 @@ Nébuleuse|Nebula|Nebulosa|Туманность|星云|星雲
 Une planète et ses nuages d’étoiles.|A planet and its star clouds.|Un planeta y sus nubes de estrellas.|Планета и её звёздные облака.|一颗行星与它的星云。|惑星と星の雲。
 Éclipse|Eclipse|Eclipse|Затмение|日食|日食
 Un anneau de feu dans des nuées sombres.|A ring of fire in dark clouds.|Un anillo de fuego entre nubes oscuras.|Огненное кольцо среди тёмных туч.|暗云中的火环。|暗い雲に浮かぶ炎の輪。
-Chat de nuage|Cloud cat|Gato de nube|Облачный кот|云朵猫|くも猫
-Un chat blanc d’estampe japonaise, allongé sur les nuages.|A white cat from a Japanese print, lying on the clouds.|Un gato blanco de estampa japonesa, tumbado en las nubes.|Белый кот с японской гравюры, лежащий на облаках.|日本版画中的白猫，趴在云朵上。|雲の上で寝そべる、版画の白猫。
+Floppa|Floppa|Floppa|Шлёпа|Floppa|フロッパ
+Le caracal d’Internet et ses pastèques.|The internet’s caracal and his watermelons.|El caracal de Internet y sus sandías.|Каракал из интернета и его арбузы.|网红狞猫和它的西瓜。|ネットで人気のカラカルとスイカたち。
 Mettre en premier|Move to the top|Poner primero|Поставить первой|置顶|先頭にする
 Nom du jeu|Game name|Nombre del juego|Название игры|游戏名称|ゲーム名
 Ajouter|Add|Añadir|Добавить|添加|追加
