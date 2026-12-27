@@ -16,4 +16,4 @@ Les icônes proviennent de [Lucide](dist/assets/lucide-license.txt). La police p
 
 Liquid Frutiger, Dark Matter, Light et Neko ont chacun un décor SVG composé forme par forme dans [tools/decors.cjs](tools/decors.cjs). Relance `node tools/decors.cjs` après une modification. Nuit et Save n’ont pas de décor. Le fond par défaut de Perso est un dégradé CSS calculé à partir des couleurs choisies.
 
-Les cadres de profil Nébuleuse, Éclipse et Floppa sont peints par script ([tools/cadres](tools/cadres)) à partir de photos du domaine public, CC0 ou, pour Floppa, CC BY-SA 4.0 (Prozhony), listées dans [credits.txt](dist/assets/cadres/credits.txt). Aucun de ces cadres n’est généré par IA.
+Les cadres de profil Nébuleuse, Éclipse et Floppa sont peints par script ([tools/cadres](tools/cadres)) à partir de photos du domaine public, CC0 ou CC BY-SA 4.0 (Prozhony pour Floppa, Luc Viatour pour Éclipse), listées dans [credits.txt](dist/assets/cadres/credits.txt). Aucun de ces cadres n’est généré par IA.

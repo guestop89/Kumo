@@ -3,7 +3,7 @@ from paint import *
 import paint as P
 from frames import warm,ckey,BOX_C,BOX_B
 from pasteques import fbm
-SX,SY,RD=202.,55.,39.
+SX,SY,RD=202.,58.,36.
 def cut2(n,key,box):
     i=load(n); x0,y0,x1,y1=box; i=i[y0:y1,x0:x1]; a=key(i); m=(a>.5).astype(np.uint8); _,lab,st,_=cv2.connectedComponentsWithStats(m); k=cv2.dilate((lab==1+np.argmax(st[1:,4])).astype(np.uint8),np.ones((5,5)))
     a=cv2.GaussianBlur(a*k,(0,0),1.1); h,w=a.shape; y,x=np.mgrid[0:h,0:w].astype(np.float32); nz=(fbm(x/w*2,y/h*2,5)-.5)*.22
@@ -24,15 +24,27 @@ def clouds(dst,items,sx=SX,sy=SY,reach=104.,fade=None,gain=1.):
         rr=np.clip(rim*(.22+1.5*L),0,1)[...,None]; c=c*(1-rr)+hexc('#ffd98a')*rr
         m=cv2.GaussianBlur(np.roll(A,int(2.2*P.S),0),(0,0),3.2*P.S)*.5; over(dst,np.dstack([hexc('#070203')[None,None]*m[...,None],m]).astype(np.float32)); over(dst,np.dstack([c*A[...,None],A]).astype(np.float32))
 def add(dst,col,a): over(dst,np.dstack([col*a[...,None],a]).astype(np.float32))
+def corona():
+    # photo de l'éclipse du 12 août 2026 (Luc Viatour) : fond bleu retiré, filaments renforcés, dorés
+    i=load('eclipse2026'); g=(i[:,:,1]*255).astype(np.uint8); m=((g<16)).astype(np.uint8); m[:,:480]=0; m[:,1040:]=0
+    _,lab,st,ce=cv2.connectedComponentsWithStats(m); k=1+np.argmax(st[1:,4]); x,y,w,h=st[k][:4]; cx,cy=x+w/2,y+h/2; print('disque',cx,cy,w,h)
+    R0=140.; M=np.float32([[R0*2/w,0,372-cx*R0*2/w],[0,R0*2/h,372-cy*R0*2/h]]); i=cv2.warpAffine(i,M,(744,744),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    yy,xx=np.mgrid[0:744,0:744].astype(np.float32); r=np.hypot(xx-372,yy-372); l=lum(i); bg=.085+.0*r; v=np.clip((l-bg-.035)/.70,0,1)
+    # filtre radial (comme pour les photos scientifiques de couronne) : chaque cercle ramené à sa moyenne et à son contraste
+    ri=np.clip(r,0,520).astype(int); cnt=np.bincount(ri.ravel(),minlength=521)+1e-3; me=np.bincount(ri.ravel(),l.ravel(),521)/cnt; sd=np.sqrt(np.maximum(np.bincount(ri.ravel(),(l**2).ravel(),521)/cnt-me**2,0))
+    sm=lambda z:np.convolve(np.pad(z,6,mode='edge'),np.ones(13)/13,'valid'); me,sd=sm(me),sm(sd)+.006; n=((l-me[ri])/sd[ri]).astype(np.float32); n=np.clip(n+(n-cv2.GaussianBlur(n,(0,0),5))*1.1,-2,2.6)
+    q0=np.clip((r-R0)/R0,0,3); v=np.clip(np.exp(-q0/.62)*np.clip(.40+.30*n,0,1.3)+np.exp(-q0/.10)*.34,0,1).astype(np.float32)
+    out=r>R0-1; q=np.clip((r-R0)/R0,0,3); a=np.clip(v*1.7,0,1)*(1-step(r,250,368))*out
+    heat=np.clip(v*1.12+.08*np.exp(-q/.06),0,1); c=ramp(heat,[(0,'#8a1606'),(.2,'#c8380c'),(.42,'#f47b1c'),(.64,'#ffb443'),(.84,'#ffe098'),(1,'#fffbea')])
+    c=c*.86+np.clip(i*1.5,0,1)*np.float32([.55,.85,1.05])*.2
+    p=np.clip((i[...,2]-i[...,1]*1.5)*3.2,0,1)*(r<R0+26)*out; p=cv2.GaussianBlur(p,(0,0),1.1); c=c*(1-p[...,None])+hexc('#ff3d4e')*p[...,None]; a=np.maximum(a,np.clip(p*1.2,0,1)); a=np.maximum(a,np.exp(-q/.028)*out)
+    return np.dstack([np.clip(c,0,1),a]).astype(np.float32)
+COR=corona()
 def sun(dst,cx,cy,rd,ext=1.,hollow=False):
-    X,Y=P.X,P.Y; r=np.hypot(X-cx,Y-cy); t=np.arctan2(Y-cy,X-cx); u=t/np.pi+1; q=(r-rd)/rd
-    # filaments de la couronne : bruit angulaire étiré vers l'extérieur
-    fil=.55*fbm(u*7,q*.35+2,31,5,4)+.45*fbm(u*17,q*.5+5,32,4,6); fil=np.where(np.abs(u)<.06,.5,fil); loop=fbm(u*5,q*2.2+1,33,5,5); big=.65+.5*np.cos(2*t+.5)**2+.35*(fbm(u*2.2,q*0+1,34)-.5)*2
-    fall=np.exp(-np.clip(q,0,9)/(.30*ext*big)); a=np.clip(fall*(.45+1.5*np.clip(fil-.28,0,1))+np.exp(-np.clip(q,0,9)/.09)*(.5+loop*.8),0,1)*(r>rd-1)
-    col=ramp(np.clip(np.exp(-np.clip(q,0,9)/.34)*(.75+.5*loop),0,1),[(0,'#a5180a'),(.25,'#e2480f'),(.5,'#ff8f22'),(.75,'#ffd070'),(1,'#fff8dc')]); add(dst,col,a)
+    X,Y=P.X,P.Y; r=np.hypot(X-cx,Y-cy); w=744/140*rd; place(dst,COR,cx,cy,w)
     if not hollow:
-        n=fbm(X/40+3,Y/40+3,35); m=aa_(r-rd); base=ramp(np.clip((n-.35)*.5+.32*np.clip(q+1,0,1)**5,0,1),[(0,'#050204'),(.5,'#1d0a0b'),(1,'#5a2413')]); add(dst,base,m)
-    ring=np.exp(-((r-rd-.35)/.8)**2)*(.72+.6*loop); add(dst,hexc('#fff3c6')[None,None],np.clip(ring,0,1)); add(dst,hexc('#ffb648')[None,None],np.exp(-((r-rd)/3.2)**2)*.42*(r>rd-3))
+        n=fbm(X/34+3,Y/34+3,35); q=np.clip(r/rd,0,1); base=ramp(np.clip((n-.42)*.42+.42*q**7,0,1),[(0,'#040203'),(.5,'#1c0a0c'),(1,'#6a2a12')]); add(dst,base,aa_(r-rd))
+    add(dst,hexc('#fff6d6')[None,None],np.exp(-((r-rd-.25)/.62)**2)*.85); add(dst,hexc('#ffb648')[None,None],np.exp(-((r-rd)/2.6)**2)*.38*(r>rd-3))
 aa_=lambda d:np.clip(.5-d*P.S/2,0,1)
 def flare(dst,x,y,s,op=1.):
     X,Y=P.X-x,P.Y-y; z=np.hypot(X,Y); f=np.exp(-(z/(2.6*s))**2)+.5*np.exp(-z/(5.5*s))+.95*np.exp(-np.abs(X)/(11*s)-np.abs(Y)*1.25/s)+.95*np.exp(-np.abs(Y)/(11*s)-np.abs(X)*1.25/s)
@@ -46,10 +58,10 @@ def sparks(dst,seed,n,box,hole=None):
         add(dst,hexc('#ffd48a')[None,None],np.exp(-(v/s)**2-(u/(s*2.6))**2)); add(dst,hexc('#ff6a1c')[None,None],np.exp(-(np.hypot(u*.6,v)/(s*3.4))**2)*.35)
 if __name__=='__main__':
     b=blank(); glow(b,SX,SY+8,200,104,'#8c1608',.75); glow(b,SX,SY,120,92,'#ff5a14',.6)
-    t=np.arctan2(Y-SY,X-SX)/np.pi+1; r=np.hypot(X-SX,Y-SY); ray=step(fbm(t*9,r*0+2,41,4,5),.46,.78)*np.exp(-r/62)*(r>RD)*.62; add(b,hexc('#ffb45a')[None,None],ray)
+    t=np.arctan2(Y-SY,X-SX)/np.pi+1; r=np.hypot(X-SX,Y-SY); ray=step(fbm(t*9,r*0+2,41,4,5),.46,.78)*np.exp(-r/70)*(r>RD)*.34; add(b,hexc('#ffb45a')[None,None],ray)
     clouds(b,[('A',50,84,150,0,0),('A',352,86,146,1,0),('B',112,86,96,0,0),('B',296,88,92,1,0)],reach=92)
-    sun(b,SX,SY,RD,1.15); flare(b,SX+27.6,SY-27.6,1.15); flare(b,SX-37,SY-12,.42,.7); sparks(b,6,34,(70,14,334,96),(SX,SY,RD+4))
-    b*=(step(np.minimum(Y,np.minimum(X,404-X)),0,14)*(1-step(Y,150,176)))[...,None]; save(b,'eclipse-back')
+    sun(b,SX,SY,RD); flare(b,SX+25.5,SY-25.5,1.); sparks(b,6,34,(70,14,334,96),(SX,SY,RD+4))
+    b*=(step(np.minimum(Y,np.minimum(X,404-X)),0,11)*(1-step(Y,150,176)))[...,None]; save(b,'eclipse-back')
     f=blank(); e=np.minimum(X,404-X); bump=5+4*np.sin(Y/6.3+X/90)+2.5*np.sin(Y/2.9+1.3)+3*step(np.abs(Y-112),14,30); edge=step(e,bump-1.6,bump+4)
     fd=np.maximum(1-step(Y,116,150),(1-step(Y,150,232))*np.maximum(1-step(X,22,52),step(X,352,382)))*edge
     clouds(f,[('A',14,208,58,1,0),('A',392,204,58,0,0),('B',20,184,74,0,0),('B',385,180,74,1,0),('A',12,162,84,0,0),('A',393,160,84,1,0)],fade=fd,reach=130)
@@ -57,8 +69,8 @@ if __name__=='__main__':
     # voile de brume dorée devant le bas du disque
     v=step(fbm(X/70+2,Y/26+3,51,5,4),.42,.8)*np.exp(-((Y-92)/9)**2)*np.exp(-((X-SX)/70)**2)*.5; add(f,hexc('#ffb562')[None,None],v); sparks(f,9,20,(40,84,364,128)); save(f,'eclipse-front')
     old=(P.W,P.H,P.X,P.Y,P.S); P.S=3.; N=480; P.Y,P.X=np.mgrid[0:N,0:N].astype(np.float32)/3; q=np.zeros((N,N,4),np.float32)
-    sun(q,80,92,46.,.62,True); R=np.hypot(P.X-80,P.Y-92); q*=(step(R,43,44.4)*(1-step(R,64,78)))[...,None]
-    clouds(q,[('A',44,124,50,0,0),('B',66,137,50,0,0),('B',40,136,38,1,0)],80,92,60.,gain=.95); flare(q,80+32.6,92-32.6,.75); flare(q,80-41,92-20,.3,.7); sparks(q,3,20,(24,36,136,134),(80,92,48)); P.save(q,'eclipse-avatar'); P.W,P.H,P.X,P.Y,P.S=old
+    sun(q,80,92,46.,1.,True); R=np.hypot(P.X-80,P.Y-92); q*=(step(R,43,44.4)*(1-step(R,54,76)))[...,None]
+    clouds(q,[('A',44,124,50,0,0),('B',66,137,50,0,0),('B',40,136,38,1,0)],80,92,60.,gain=.95); flare(q,80+32.6,92-32.6,.75); sparks(q,3,20,(24,36,136,134),(80,92,48)); P.save(q,'eclipse-avatar'); P.W,P.H,P.X,P.Y,P.S=old
     q=np.full((H,W,3),(26,20,20),np.float32)
     def put(s):
         z=cv2.imread(f'out/eclipse-{s}.png',-1).astype(np.float32); al=z[...,3:]/255; q[:]=q*(1-al)+z[...,:3]*al

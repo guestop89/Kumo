@@ -9,6 +9,12 @@ Cadre Floppa (cloudcat-back, cloudcat-front, cloudcat-avatar)
   Ces trois images sont donc elles aussi sous licence CC BY-SA 4.0 :
   https://creativecommons.org/licenses/by-sa/4.0/deed.fr
 
+Cadre Éclipse (eclipse-back, eclipse-front, eclipse-avatar)
+- Eclipse-totale-2026-couronne-Luc-Viatour.jpg : Luc Viatour (Lviatour), CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Eclipse-totale-2026-couronne-Luc-Viatour.jpg
+  Modifications : fond retiré, filaments accentués, couleurs dorées, nuages, éclat et braises ajoutés.
+  Ces trois images sont donc elles aussi sous licence CC BY-SA 4.0 (lien ci-dessus).
+
 Domaine public
 - Saturn during Equinox.jpg : NASA / JPL / Space Science Institute
 - Portrait of Jupiter from Cassini.jpg : NASA / JPL / Space Science Institute
@@ -17,4 +23,4 @@ CC0
 - Cumulonimbus varois.jpg : Brigitte Alliot
 - Cumulus at sunset, Paraná, 2026-08-29 (2).jpg : Wilfredor
 
-Ni la NASA ni l’auteur de la photo de Floppa ne parrainent Kumo.
+Ni la NASA ni les auteurs de ces photos ne parrainent Kumo.
