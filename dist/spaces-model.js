@@ -116,7 +116,9 @@ const KumoSpacesModel = (() => {
 
   // Les droits sont locaux au serveur. « admin » ne donne aucun droit sur l’hôte.
   const defaults = ['write', 'attach', 'react', 'poll', 'pin', 'voice'];
-  const permissions = [...defaults, 'invite', 'moderate', 'remove', 'admin'];
+  // « mention » autorise @everyone. Absent des droits de départ, il se donne à tous ou par rôle.
+  const shared = [...defaults, 'mention'];
+  const permissions = [...shared, 'invite', 'emoji', 'moderate', 'remove', 'admin'];
   const rolesOf = (s, id) => (s?.roles || []).filter((r) => r.members.includes(id));
   function can(s, who, permission, c) {
     if (!s || s.kind === 'group' || !s.members.includes(who)) return false;
@@ -128,7 +130,7 @@ const KumoSpacesModel = (() => {
     const included = (ids) => ids == null || roles.some((r) => ids.includes(r.id));
     if (c && !included(c.access)) return false;
     if (permission === 'read') return c?.group !== 2 || granted('voice');
-    if (['write', 'attach', 'poll'].includes(permission) && (!granted('write') || !included(c?.writers)))
+    if (['write', 'attach', 'poll', 'mention'].includes(permission) && (!granted('write') || !included(c?.writers)))
       return false;
     return granted(permission);
   }
@@ -215,9 +217,10 @@ const KumoSpacesModel = (() => {
       (s.owner === who || !can(s, member, 'admin'))
     );
   }
-  function manage(s, who, op) {
-    valid(can(s, who, 'admin'), 'Administration du serveur requise.');
-    const owner = s.owner === who;
+  // power : « founder » agit comme le propriétaire, « moderator » comme un administrateur.
+  function manage(s, who, op, power = '') {
+    valid(power || can(s, who, 'admin'), 'Administration du serveur requise.');
+    const owner = s.owner === who || power === 'founder';
     const roles = s.roles || [];
     const role = roles.find((r) => r.id === op.id);
     const protectedRole = (r) => r.permissions.includes('admin');
@@ -241,7 +244,7 @@ const KumoSpacesModel = (() => {
         break;
       }
       case 'space-everyone':
-        s.everyone = checked(op.permissions, defaults);
+        s.everyone = checked(op.permissions, shared);
         break;
       case 'space-assign': {
         valid(
@@ -475,6 +478,7 @@ const KumoSpacesModel = (() => {
     access,
     permissions,
     defaults,
+    shared,
   };
 })();
 if (typeof module !== 'undefined') module.exports = KumoSpacesModel;

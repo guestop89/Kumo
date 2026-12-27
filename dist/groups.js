@@ -3,16 +3,17 @@
 const KumoGroups = (() => {
   const isGroup = (s = server()) => s?.kind === 'group';
   const unseen = () => data.servers.some((s) => isGroup(s) && unread(s.channels[0].id));
-  const memberCount = (n) => n + (n > 1 ? ' membres' : ' membre');
-  const label = (s) => (isGroup(s) ? 'groupe' : 'serveur');
+  // En français, zéro est au singulier. « shown » remplace le nombre affiché.
+  const plural = (n, one, many, shown = n) => TR(n > 1 || (!n && KumoI18n.code !== 'fr') ? many : one, { n: shown });
+  const memberCount = (n) => plural(n, '{n} membre', '{n} membres');
 
   function sidebar() {
     const list = data.servers.filter(isGroup);
-    const top = `<div class="category direct">Groupes ${list.length ? button('kg-new', 'Plus', 'Créer un groupe', '', '', 17) : ''}</div>`;
+    const top = `<div class="category direct">${T('Groupes')} ${list.length ? button('kg-new', 'Plus', 'Créer un groupe', '', '', 17) : ''}</div>`;
     if (!list.length)
       return (
         top +
-        `<button class="channel kg-new" data-act="kg-new">${icon('UsersRound', 19)}Créer un groupe</button>`
+        `<button class="channel kg-new" data-act="kg-new">${icon('UsersRound', 19)}${T('Créer un groupe')}</button>`
       );
     return (
       top +
@@ -33,7 +34,11 @@ const KumoGroups = (() => {
   function checkVoice() {
     if (!Voice.room) return;
     const space = data.servers.find((s) => s.channels.some((c) => c.id === Voice.room));
-    if (!space) return Voice.stop();
+    if (!space) {
+      if (!allDms().some(p=>dm(who,p.id)===Voice.room)) return Voice.stop();
+      Voice.sync(null);
+      return;
+    }
     const room = space.channels.find((c) => c.id === Voice.room);
     Voice.sync(space);
     for (const [id, peer] of Voice.peers) {
@@ -93,7 +98,7 @@ const KumoGroups = (() => {
   function friends(list) {
     if (!list.length)
       return '<p class="hint">Tu pourras inviter des amis dès qu’ils auront accepté ta demande.</p>';
-    return `<fieldset class="kg-friends"><legend>Inviter des amis</legend>
+    return `<fieldset class="kg-friends"><legend>${T('Inviter des amis')}</legend>
       <div class="kg-list scroll">
         ${list
           .map(
@@ -166,18 +171,18 @@ const KumoGroups = (() => {
     if (!isGroup(s)) return KumoSpaces.settings();
     const owner = s.owner === who;
     const title = 'Paramètres du groupe';
-    const body = `${owner ? field('Nom du groupe', 'name', '', s.name) + '<div data-sp-image></div>' : `<p class="hint">${esc(s.name)}</p>`}
+    const body = `${owner ? field('Nom du groupe', 'name', '', s.name) + '<div data-sp-image></div>' : `<p class="hint" translate="no">${esc(s.name)}</p>`}
     <div class="kg-section">${memberCount(s.members.length)} ${owner ? button('add-member', 'UserRoundPlus', 'Ajouter des membres', '', '', 18) : ''}</div>
     <div class="kg-list scroll">${s.members
       .map(person)
       .map(
         (p) =>
           `<div class="kg-person">${face(p, 30, true)}${username(p, true)}
-        ${owner && p.id !== who ? button('kg-remove', 'UserRoundMinus', 'Retirer ' + p.name, p.id, 'danger', 17) : ''}
+        ${owner && p.id !== who ? button('kg-remove', 'UserRoundMinus', TR('Retirer {name}', { name: p.name }), p.id, 'danger', 17) : ''}
       </div>`,
       )
       .join('')}</div>
-    <button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}Quitter le groupe</button>`;
+    <button type="button" class="option danger kg-leave" data-act="kg-leave">${icon('LogOut', 17)}${T('Quitter le groupe')}</button>`;
     if (!owner) return modal(title, body, 'kg-dialog');
     showForm(
       title,
@@ -209,8 +214,8 @@ const KumoGroups = (() => {
       case 'kg-delete-channel': {
         const c = channels().find((c) => c.id === id);
         if (!c) return settings();
-        title = 'Supprimer « ' + c.name + ' » ?';
-        text = 'Le salon et ses messages seront définitivement supprimés pour tous les membres.';
+        title = TR('Supprimer « {name} » ?', { name: c.name });
+        text = T('Le salon et ses messages seront définitivement supprimés pour tous les membres.');
         submit = 'Supprimer';
         op = { type: 'remove-channel', server: s.id, id };
         break;
@@ -218,24 +223,32 @@ const KumoGroups = (() => {
       case 'kg-remove': {
         const member = Number(id);
         if (!s.members.includes(member)) return settings();
-        title = 'Retirer ' + person(member).name + ' ?';
-        text = 'Cette personne perdra l’accès au ' + label(s) + '. Ses messages resteront visibles.';
+        title = TR('Retirer {name} ?', { name: person(member).name });
+        text = T(
+          isGroup(s)
+            ? 'Cette personne perdra l’accès au groupe. Ses messages resteront visibles.'
+            : 'Cette personne perdra l’accès au serveur. Ses messages resteront visibles.',
+        );
         submit = 'Retirer';
         op = { type: 'remove-member', server: s.id, member };
         break;
       }
       case 'kg-leave': {
-        title = 'Quitter « ' + s.name + ' » ?';
+        title = TR('Quitter « {name} » ?', { name: s.name });
         text =
           s.members.length === 1
-            ? 'Tu es le dernier membre. Le ' +
-              label(s) +
-              ' et tout son historique seront définitivement supprimés.'
-            : 'Tu perdras l’accès au ' +
-              label(s) +
-              '. Tes messages resteront visibles.' +
+            ? T(
+                isGroup(s)
+                  ? 'Tu es le dernier membre. Le groupe et tout son historique seront définitivement supprimés.'
+                  : 'Tu es le dernier membre. Le serveur et tout son historique seront définitivement supprimés.',
+              )
+            : T(
+                isGroup(s)
+                  ? 'Tu perdras l’accès au groupe. Tes messages resteront visibles.'
+                  : 'Tu perdras l’accès au serveur. Tes messages resteront visibles.',
+              ) +
               (s.owner === who
-                ? ' La gestion sera confiée à ' + person(s.members.find((id) => id !== who)).name + '.'
+                ? ' ' + TR('La gestion sera confiée à {name}.', { name: person(s.members.find((id) => id !== who)).name })
                 : '');
         submit = 'Quitter';
         op = {
@@ -248,7 +261,7 @@ const KumoGroups = (() => {
     }
     showForm(
       title,
-      `<p class="hint">${esc(text)}</p>`,
+      `<p class="hint" translate="no">${esc(text)}</p>`,
       submit,
       async () => {
         if (!(await commit(op))) return;
@@ -280,10 +293,10 @@ const KumoGroups = (() => {
     showForm(
       'Créer un sondage',
       field('Question', 'name', 'Quand est-ce qu’on se retrouve ?', '', 180) +
-        `<button type="button" class="option kg-week" data-act="kg-week">${icon('Sparkles', 17)}Proposer les 7 prochains jours</button>
+        `<button type="button" class="option kg-week" data-act="kg-week">${icon('Sparkles', 17)}${T('Proposer les 7 prochains jours')}</button>
       <div id="kg-options"></div>
-      <button type="button" class="option kg-add" data-act="kg-add-choice">${icon('Plus', 17)}Ajouter un choix</button>
-      <label class="kg-multiple"><input name="multiple" type="checkbox">Autoriser plusieurs réponses</label>
+      <button type="button" class="option kg-add" data-act="kg-add-choice">${icon('Plus', 17)}${T('Ajouter un choix')}</button>
+      <label class="kg-multiple"><input name="multiple" type="checkbox">${T('Autoriser plusieurs réponses')}</label>
       <p class="hint">Les membres peuvent voir les votes et changer leur réponse jusqu’à la clôture.</p>`,
       'Publier',
       async (values) => {
@@ -309,11 +322,11 @@ const KumoGroups = (() => {
   }
   function proposeWeek() {
     const date = new Date();
-    const fmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const fmt = new Intl.DateTimeFormat(KumoI18n.code, { weekday: 'long', day: 'numeric', month: 'long' });
     const list = $('#kg-options');
     if (!list || Array.from(list.querySelectorAll('input')).some((input) => input.value)) return;
     const title = $('#kg-form [name=name]');
-    if (!title.value.trim()) title.value = 'Quels jours es-tu disponible ?';
+    if (!title.value.trim()) title.value = T('Quels jours es-tu disponible ?');
     $('#kg-form [name=multiple]').checked = true;
     list.replaceChildren();
     date.setHours(12, 0, 0, 0);
@@ -341,11 +354,11 @@ const KumoGroups = (() => {
   function labelChoices() {
     const inputs = $('#kg-options').querySelectorAll('input');
     inputs.forEach((input, i) => {
-      input.placeholder = 'Choix ' + (i + 1);
+      input.placeholder = TR('Choix {n}', { n: i + 1 });
       input.setAttribute('aria-label', input.placeholder);
       const remove = input.closest('.kg-choice').querySelector('button');
       remove.hidden = inputs.length <= 2;
-      remove.setAttribute('aria-label', 'Retirer le choix ' + (i + 1));
+      remove.setAttribute('aria-label', TR('Retirer le choix {n}', { n: i + 1 }));
     });
     $('.kg-add').hidden = inputs.length >= 8;
     $('.kg-week').disabled = Array.from(inputs).some((input) => input.value);
@@ -359,8 +372,8 @@ const KumoGroups = (() => {
     const mayClose =
       !p.closed &&
       (m.author === who || server()?.owner === who || KumoSpacesModel.can(server(), who, 'moderate'));
-    return `<section class="kg-poll" aria-label="Sondage">
-      <div class="kg-meta">${pollIcon(17)} ${p.closed ? 'Sondage terminé' : p.multiple ? 'Choix multiples' : 'Choix unique'}</div>
+    return `<section class="kg-poll" aria-label="${T('Sondage')}">
+      <div class="kg-meta">${pollIcon(17)} ${T(p.closed ? 'Sondage terminé' : p.multiple ? 'Choix multiples' : 'Choix unique')}</div>
       <h3>${esc(m.text)}</h3>
       ${p.options
         .map((text, i) => {
@@ -373,7 +386,7 @@ const KumoGroups = (() => {
             .filter(Boolean)
             .join(', ');
           return `<button type="button" class="kg-answer" style="--pct:${percent}%" data-act="kg-vote" data-id="${m.id}" data-choice="${i}"
-          aria-pressed="${mine}" title="${esc(voters || 'Aucun vote')}" ${p.closed ? 'disabled' : ''}>
+          aria-pressed="${mine}" title="${esc(voters || T('Aucun vote'))}" ${p.closed ? 'disabled' : ''}>
           ${mine ? icon('CircleCheck', 18) : '<span class="kg-ring"></span>'}
           <span>${esc(text)}</span>
           ${lead && p.closed ? icon('Crown', 16) : ''}
@@ -381,10 +394,10 @@ const KumoGroups = (() => {
         </button>`;
         })
         .join('')}
-      ${common.length ? `<div class="kg-common">${icon('Sparkles', 16)}<span>Choix en commun · ${esc(common.join(', '))}</span></div>` : ''}
+      ${common.length ? `<div class="kg-common">${icon('Sparkles', 16)}<span>${T('Choix en commun')} · ${esc(common.join(', '))}</span></div>` : ''}
       <div class="kg-meta">
-        <button data-act="kg-results" data-id="${m.id}" title="Voir le détail des votes">${total} ${total > 1 ? 'participants' : 'participant'} ${icon('ChevronRight', 15)}</button>
-        ${mayClose ? `<button data-act="kg-close-poll" data-id="${m.id}">Clore le sondage</button>` : ''}
+        <button data-act="kg-results" data-id="${m.id}" title="${T('Voir le détail des votes')}">${plural(total, '{n} participant', '{n} participants')} ${icon('ChevronRight', 15)}</button>
+        ${mayClose ? `<button data-act="kg-close-poll" data-id="${m.id}">${T('Clore le sondage')}</button>` : ''}
       </div>
     </section>`;
   }
@@ -394,16 +407,16 @@ const KumoGroups = (() => {
     const p = m.poll;
     modal(
       'Détail des votes',
-      `<p class="hint">${esc(m.text)}</p>` +
+      `<p class="hint" translate="no">${esc(m.text)}</p>` +
         p.options
           .map(
             (option, i) =>
               `<div class="kg-section">${esc(option)} · ${p.votes[i].length}</div>
-        <p class="hint">${esc(
+        <p class="hint" translate="no">${esc(
           p.votes[i]
             .map((id) => person(id)?.name)
             .filter(Boolean)
-            .join(', ') || 'Aucun vote',
+            .join(', ') || T('Aucun vote'),
         )}</p>`,
           )
           .join(''),
@@ -428,7 +441,7 @@ const KumoGroups = (() => {
       case 'kg-delete-channel':
         return confirmChange(act, id);
       case 'kg-channel':
-        return KumoSpaces.editChannel(id);
+        return KumoSpaceSettings.room(id);
       case 'kg-poll':
         return newPoll();
       case 'kg-week':
@@ -461,5 +474,5 @@ const KumoGroups = (() => {
     }
   }
 
-  return { isGroup, unseen, sidebar, checkVoice, reconcile, symbol, invite, composer, poll, action };
+  return { isGroup, plural, unseen, sidebar, checkVoice, reconcile, symbol, invite, composer, poll, action };
 })();

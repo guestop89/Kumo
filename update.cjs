@@ -13,6 +13,43 @@ const directory = path.join(
   'releases',
 );
 const feed = path.join(directory, 'latest.json');
+// Un serveur Kumo publie le même paquet signé à cette adresse. Il ne peut que le relayer : la
+// signature est vérifiée ici avec release.pub, et une version égale ou antérieure est ignorée.
+const PUBLIC = 'mises-a-jour/latest.json';
+const LIMIT = 16000000;
+const serverFeed = (origin) => (origin ? origin + '/' + PUBLIC : feed);
+const distant = (location) => /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(location);
+// Kumo vérifie chaque minute : un serveur Kumo annonce d'abord la version, sans envoyer le paquet.
+// Cette annonce n'est pas signée, elle sert seulement à éviter un téléchargement inutile.
+async function newer(location, current) {
+  const r = await fetch(location, {
+    method: 'HEAD',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  });
+  if (r.status === 404) return null;
+  const announced = r.ok && r.headers.get('x-kumo-release');
+  return !announced || version(announced) > version(current);
+}
+async function download(location) {
+  const r = await fetch(location, {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(60000),
+  });
+  if (r.status === 404) return null;
+  if (!r.ok || Number(r.headers.get('content-length')) > LIMIT) throw Error('Publication indisponible.');
+  // La taille annoncée peut mentir : compter aussi ce qui arrive.
+  const parts = [];
+  let size = 0;
+  for await (const part of r.body) {
+    size += part.length;
+    if (size > LIMIT) throw Error('Publication indisponible.');
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
 function version(s) {
   if (!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(s)) throw Error('Numéro de version invalide.');
   return s.split('.').reduce((n, k) => 100000 * n + Number(k), 0);
@@ -37,6 +74,14 @@ function pack(dir, key) {
     'preload.cjs',
     'server.cjs',
     'service.cjs',
+    'journal.cjs',
+    'reprise074.cjs',
+    'fichiers.cjs',
+    'gifs.cjs',
+    'progression.cjs',
+    'cloud-client.cjs',
+    'sessions.cjs',
+    'remember.cjs',
     'mail.cjs',
     'media.cjs',
     'vendor',
@@ -61,14 +106,11 @@ function verified(bundle, key) {
 async function check(dir, apply = false, location = feed, cache = null) {
   const current = JSON.parse(fs.readFileSync(path.join(dir, 'dist/version.json'), 'utf8'));
   let raw;
-  if (/^https:\/\//.test(location)) {
-    const r = await fetch(location, {
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!r.ok || Number(r.headers.get('content-length')) > 16000000) throw Error('Publication indisponible.');
-    raw = await r.text();
+  if (distant(location)) {
+    const recent = await newer(location, current.version);
+    if (recent === false) return { ...current, available: false };
+    raw = recent && (await download(location));
+    if (raw === null) return { ...current, available: false, unconfigured: true };
   } else {
     if (!fs.existsSync(location)) throw Error('Source de mises à jour indisponible.');
     raw = fs.readFileSync(location, 'utf8');
@@ -107,7 +149,8 @@ async function check(dir, apply = false, location = feed, cache = null) {
 // Une publication déjà détectée reste installable même si le réseau disparaît.
 function guard(dir, source = feed, cache = path.join(directory, 'required.json'), onUpdate = () => {}) {
   let required, checking, installing;
-  const remote = /^https:\/\//.test(source);
+  // L'adresse du serveur peut changer pendant que l'application est ouverte.
+  const where = () => (typeof source === 'function' ? source() : source);
   const installed = JSON.parse(fs.readFileSync(path.join(dir, 'dist/version.json'), 'utf8'));
   async function scan() {
     if (required) return required;
@@ -116,8 +159,10 @@ function guard(dir, source = feed, cache = path.join(directory, 'required.json')
       if (saved?.available) required = saved;
     }
     if (!required) {
-      if (!remote && !fs.existsSync(source)) return { ...installed, available: false, unconfigured: true };
-      const release = await check(dir, false, source, cache);
+      const place = where(),
+        remote = distant(place);
+      if (!remote && !fs.existsSync(place)) return { ...installed, available: false, unconfigured: true };
+      const release = await check(dir, false, place, cache);
       if (!release.available) return { ...release, remote };
       required = { ...release, remote };
     }
@@ -145,4 +190,4 @@ function guard(dir, source = feed, cache = path.join(directory, 'required.json')
   }
   return { inspect, apply, required: () => required };
 }
-module.exports = { pack, verified, check, feed, guard };
+module.exports = { pack, verified, version, check, feed, serverFeed, PUBLIC, LIMIT, guard };

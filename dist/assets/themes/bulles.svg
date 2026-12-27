@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" width="900" height="700">
+  <defs>
+    <radialGradient id="g"><stop offset=".6" stop-color="#8be2fb" stop-opacity=".08"/><stop offset=".9" stop-color="#4fb9e6" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></radialGradient>
+    <g id="b"><circle r="50" fill="url(#g)"/><path fill="#fff" d="M-34-18C-28-36-12-44 4-42C-10-36-22-26-28-12C-32-8-37-12-34-18Z"/><ellipse cx="22" cy="28" rx="12" ry="5" transform="rotate(-38 22 28)" fill="#fff" opacity=".7"/></g>
+  </defs>
+  <use href="#b" transform="translate(110 150) scale(.5)"/><use href="#b" transform="translate(300 520) scale(.3)"/>
+  <use href="#b" transform="translate(470 220) scale(.2)"/><use href="#b" transform="translate(620 600) scale(.62)"/>
+  <use href="#b" transform="translate(770 320) scale(.36)"/><use href="#b" transform="translate(850 90) scale(.22)"/><use href="#b" transform="translate(60 640) scale(.24)"/>
+</svg>

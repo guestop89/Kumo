@@ -308,7 +308,7 @@ test('La campagne OG expire exactement après quatorze jours et le badge reste a
   assert.equal(result.ogStart,start);
   const user = result.people.find(p=>p.id === 1);
   const catalog = achievements.catalog(user,[{name:'Ancien'}],community.languages,end + 1000);
-  assert.deepEqual(catalog.map(b=>b.id),['age','language','admin','beta','og']);
+  assert.deepEqual(catalog.map(b=>b.id),['age','language','admin','beta','og','moderator','newyear',...Object.keys(achievements.grantable)]);
   assert(catalog.find(b=>b.id==='og').owned && catalog.find(b=>b.id==='beta').owned);
   assert(!user.earned && !user.badges);
 });

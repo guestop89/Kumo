@@ -1,11 +1,17 @@
 'use strict';
 
 const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const index = path.join(__dirname, 'dist', 'index.html');
 const entry = pathToFileURL(index).href;
 
+// Les fichiers joints passent par ce protocole : la page ne connaît ni le jeton ni le serveur.
+const { protocol } = require('electron');
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'kumo-fichier', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
 app.setName('Kumo');
 if (process.platform === 'linux') app.setDesktopName('kumo.desktop');
 if (process.platform === 'win32') app.setAppUserModelId('Kumo.Chat');
@@ -16,86 +22,28 @@ const { networkInterfaces } = require('node:os');
 const { createService } = require('./service.cjs');
 const { makeServer } = require('./server.cjs');
 const updates = require('./update.cjs');
+const { PART } = require('./fichiers.cjs');
 
-// Le client installé parle uniquement à cette API.
-const origin = 'https://kumo-entre-amis.topsiren2.chatgpt.site';
+// Le client installé parle uniquement au serveur Kumo choisi. L'adresse vient, dans
+// l'ordre, du réglage de l'utilisateur, de KUMO_SERVER ou de dist/server.json.
+const { createCloudClient, normalize } = require('./cloud-client.cjs');
+const { createKeeper } = require('./remember.cjs');
 const cloudPages = new Set();
-const profiles = new Map();
 const siteSession = () => session.fromPartition('kumo-api');
-const connected = (id) => cloudPages.has(id) && profiles.has(id);
-async function cloudRequest(page, action, input) {
-  const id = page.id;
-  if (
-    ![
-      'mail-status',
-      'reset-request',
-      'reset-confirm',
-      'password-change',
-      'email-change',
-      'donate',
-      'login',
-      'register',
-      'state',
-      'events',
-      'signal',
-      'vault-change',
-      'sessions-close',
-      'logout',
-    ].includes(action)
-  )
-    return { error: 'Action indisponible sur ce compte.' };
-  const auth = siteSession();
-  const profile = profiles.get(id);
-  if (
-    !profile &&
-    !['mail-status', 'reset-request', 'reset-confirm', 'login', 'register', 'logout'].includes(action)
-  )
-    return { expired: true, error: 'Session terminée.' };
-  try {
-    const response = await auth.fetch(origin + '/api/' + action, {
-      method: 'POST',
-      redirect: 'error',
-      credentials: 'omit',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Kumo-Version': app.getVersion(),
-        'X-Kumo-Session': profile?.token || '',
-      },
-      body: JSON.stringify(input || {}),
-      signal: AbortSignal.timeout(18000),
-    });
-    const result = await response.json();
-    if (response.status === 401) {
-      if (profiles.get(id)?.sid === profile?.sid) profiles.delete(id);
-      return { error: result.error || 'Session terminée.', expired: true };
-    }
-    if (!response.ok || result.error)
-      return { error: result.error || 'Serveur indisponible.', upgrade: result.upgrade };
-    if (result.client && result.data?.people && !page.isDestroyed() && profiles.get(id) === profile) {
-      const state = result.data,
-        p = state.people.find((p) => p.id === state.who);
-      profiles.set(id, {
-        sid: result.client,
-        token: result.token || profile?.token,
-        who: state.who,
-        activity:
-          state.activityAllowed !== false &&
-          state.settings?.shareActivity === true &&
-          state.settings.showOnline !== false &&
-          p?.status !== 'offline',
-      });
-    }
-    delete result.token;
-    return result;
-  } catch {
-    return { error: 'Connexion au serveur impossible. Vérifie ta connexion et réessaie.' };
-  } finally {
-    if (action === 'logout') {
-      profiles.delete(id);
-    }
-  }
+const serverFile = () => path.join(app.getPath('userData'), 'server.json');
+let cloud;
+function savedServer() {
+  for (const read of [
+    () => JSON.parse(fs.readFileSync(serverFile(), 'utf8')).url,
+    () => process.env.KUMO_SERVER,
+    () => JSON.parse(fs.readFileSync(path.join(__dirname, 'dist', 'server.json'), 'utf8')).url,
+  ])
+    try {
+      return normalize(read());
+    } catch {}
+  return '';
 }
+const connected = (id) => cloudPages.has(id) && !!cloud.profile(id);
 
 let service,
   network,
@@ -123,16 +71,31 @@ function stopSharing() {
   hostWindow = null;
 }
 async function installBridge() {
+  const keeper = createKeeper({
+    safeStorage: require('electron').safeStorage,
+    file: path.join(app.getPath('userData'), 'appareils.bin'),
+  });
+  cloud = createCloudClient({
+    keeper,
+    fetch: (...args) => siteSession().fetch(...args),
+    version: app.getVersion(),
+    origin: savedServer(),
+    send: (id, event) => {
+      const page = require('electron').webContents.fromId(id);
+      if (page && !page.isDestroyed()) page.send('kumo:event', event);
+    },
+  });
   const mail = require('./mail.cjs').mailer({
     safeStorage: require('electron').safeStorage,
     file: path.join(app.getPath('userData'), 'sender.bin'),
   });
   await mail.ready;
   service = createService(path.join(app.getPath('userData'), 'kumo-accounts.json'), mail);
+  // Les paquets signés viennent du serveur Kumo choisi, sauf adresse imposée par KUMO_UPDATE_URL.
   const source = process.env.KUMO_UPDATE_URL;
   const gate = updates.guard(
     __dirname,
-    source?.startsWith('https://') ? source : undefined,
+    () => (source?.startsWith('https://') ? source : updates.serverFeed(cloud.origin())),
     undefined,
     (release) => {
       stopSharing();
@@ -155,6 +118,25 @@ async function installBridge() {
     newWindow(local);
     if (!connected(event.sender.id) && !service.has(event.sender.id)) source.close();
   });
+  // Un clic sur une notification ramène la fenêtre qui l'a émise au premier plan.
+  ipcMain.handle('kumo:focus', (event) => {
+    const view = checked(event) && BrowserWindow.fromWebContents(event.sender);
+    if (!view) return;
+    if (view.isMinimized()) view.restore();
+    view.show();
+    view.focus();
+  });
+  ipcMain.handle('kumo:server', async (event, url) => {
+    if (gate.required() || !checked(event)) return { error: 'Fenêtre inconnue.' };
+    if (url === undefined) return { url: cloud.origin() };
+    try {
+      const origin = await cloud.connect(url);
+      fs.writeFileSync(serverFile(), JSON.stringify({ url: origin }), { mode: 0o600 });
+      return { url: origin };
+    } catch (e) {
+      return { error: e.code ? 'Impossible d’enregistrer l’adresse.' : e.message };
+    }
+  });
   const media = require('./media.cjs');
   for (const [type, read] of Object.entries({
     'now-playing': (art) =>
@@ -164,9 +146,9 @@ async function installBridge() {
     const polls = new Map();
     ipcMain.handle('kumo:' + type, async (event, art = false) => {
       const id = event.sender.id;
-      if (!checked(event) || gate.required() || !(profiles.get(id)?.activity || service.canShareActivity(id)))
+      if (!checked(event) || gate.required() || !(cloud.profile(id)?.activity || service.canShareActivity(id)))
         return null;
-      const owner = profiles.get(id)?.who ?? service.user(id);
+      const owner = cloud.profile(id)?.who ?? service.user(id);
       const covers = type === 'now-playing' && art === true;
       const custom = type === 'current-game' && Array.isArray(art) ? art.slice(0, 12) : null;
       const config = JSON.stringify(custom);
@@ -179,8 +161,8 @@ async function installBridge() {
       )
         polls.set(covers, { owner, config, time: Date.now(), result: read(custom || covers) });
       const value = await polls.get(covers).result;
-      return owner === (profiles.get(id)?.who ?? service.user(id)) &&
-        (profiles.get(id)?.activity || service.canShareActivity(id))
+      return owner === (cloud.profile(id)?.who ?? service.user(id)) &&
+        (cloud.profile(id)?.activity || service.canShareActivity(id))
         ? value
         : null;
     });
@@ -199,12 +181,32 @@ async function installBridge() {
     await firstScan;
     if (gate.required() && action !== 'logout')
       return { error: 'Mise à jour requise.', upgrade: gate.required() };
-    if (cloudPages.has(event.sender.id)) return cloudRequest(event.sender, action, input);
+    if (cloudPages.has(event.sender.id))
+      return cloud.request(event.sender.id, action, input, () => !event.sender.isDestroyed());
     const sender = event.sender,
       key = sender.id;
     try {
-      const answer = await service.request(key, action, input);
+      // Comptes de cet ordinateur : même règle qu'en ligne, le jeton reste dans ce processus.
+      const saved = action === 'state' && !input?.op && !service.has(key) && keeper.get('local');
+      if (input?.remember === true && !keeper.available()) input = { ...input, remember: false };
+      let answer;
+      try {
+        answer = await service.request(
+          key,
+          saved ? 'resume' : action,
+          saved ? { have: input?.have, device: saved } : input,
+        );
+      } catch (error) {
+        if (saved && error.cause === 'expired') keeper.drop('local', saved);
+        throw error;
+      }
       if (action === 'register' || action === 'login') {
+        if (answer.device) answer.remembered = keeper.set('local', answer.device);
+        else keeper.drop('local');
+        delete answer.device;
+      }
+      if (action === 'logout' && input?.keep !== true) keeper.drop('local');
+      if (action === 'register' || action === 'login' || saved) {
         if (sender.isDestroyed()) {
           service.logout(key);
           return {};
@@ -220,6 +222,45 @@ async function installBridge() {
       return { error: e.code ? 'Impossible d’enregistrer les données.' : e.message };
     }
   });
+  ipcMain.handle('kumo:part', async (event, file, offset, bytes) => {
+    if (!checked(event) || gate.required()) return { error: 'Fenêtre inconnue.' };
+    if (!(bytes instanceof Uint8Array) || bytes.length > PART) return { error: 'Fichier trop lourd.' };
+    if (cloudPages.has(event.sender.id)) return cloud.part(event.sender.id, file, offset, bytes);
+    try {
+      return { data: await service.filePart(event.sender.id, file, offset, [Buffer.from(bytes)]) };
+    } catch (e) {
+      return { error: e.code ? 'Impossible d’enregistrer les données.' : e.message };
+    }
+  });
+  // L'adresse est signée et liée à la session. Le protocole n'ajoute aucun droit.
+  const serve = (local) => async (request) => {
+    const url = new URL(request.url);
+    const route = url.pathname.slice(1);
+    if (request.method !== 'GET' || url.host !== 'kumo' || !/^(?:fichiers|gifs)\/[\w-]+$/.test(route))
+      return new Response(null, { status: 404 });
+    const range = request.headers.get('range');
+    try {
+      const source = local
+        ? service.files.response(await service.readFile(route, url.searchParams, range))
+        : await cloud.read(route + url.search, range);
+      const headers = new Headers({ 'Access-Control-Allow-Origin': '*' });
+      for (const name of [
+        'content-type',
+        'content-length',
+        'content-range',
+        'content-disposition',
+        'accept-ranges',
+        'x-content-type-options',
+        'content-security-policy',
+      ])
+        if (source.headers.has(name)) headers.set(name, source.headers.get(name));
+      return new Response(source.body, { status: source.status, headers });
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  };
+  session.defaultSession.protocol.handle('kumo-fichier', serve(true));
+  session.fromPartition('persist:kumo-online').protocol.handle('kumo-fichier', serve(false));
   ipcMain.handle('kumo:network', async (event, action) => {
     if (gate.required() || !checked(event) || !service.isFounder(event.sender.id))
       return { error: 'Seul le fondateur peut activer le partage.' };
@@ -269,6 +310,7 @@ async function installBridge() {
     }
   });
   app.on('before-quit', stopSharing);
+  app.on('will-quit', () => service.close());
 }
 
 function newWindow(local = false) {
@@ -299,7 +341,7 @@ function newWindow(local = false) {
   if (!local) cloudPages.add(sessionId);
   page.once('destroyed', () => {
     cloudPages.delete(sessionId);
-    profiles.delete(sessionId);
+    cloud.close(sessionId);
     service.logout(sessionId);
     if (sessionId === hostWindow) stopSharing();
   });
@@ -404,10 +446,11 @@ if (!app.requestSingleInstanceLock()) {
       ses.setPermissionCheckHandler(
         (page, permission, origin, details) =>
           trusted(page) &&
-          (permission === 'display-capture' || (permission === 'media' && details.mediaType === 'audio')),
+          (['display-capture', 'notifications'].includes(permission) || (permission === 'media' && details.mediaType === 'audio')),
       );
       ses.setPermissionRequestHandler(async (page, permission, done, details) => {
-        if (permission === 'display-capture') return done(trusted(page));
+        // Notifications : réservées à la page de Kumo, connectée. Le réglage est dans Kumo.
+        if (['display-capture', 'notifications'].includes(permission)) return done(trusted(page));
         if (
           !trusted(page) ||
           permission !== 'media' ||
@@ -416,14 +459,22 @@ if (!app.requestSingleInstanceLock()) {
         ) {
           return done(false);
         }
-        const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(page), {
-          type: 'question',
-          buttons: ['Autoriser', 'Annuler'],
-          cancelId: 1,
-          title: 'Kumo',
-          message: 'Autoriser Kumo à utiliser le micro pour cet appel ?',
-        });
-        done(response === 0);
+        const id = page.id;
+        const account = () => cloud.profile(id)?.token ?? service.user(id);
+        const before = account();
+        try {
+          const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(page), {
+            type: 'question',
+            buttons: ['Autoriser', 'Annuler'],
+            cancelId: 1,
+            title: 'Kumo',
+            message: 'Autoriser le micro pour cet appel ou ce test audio ?',
+          });
+          // La fenêtre ou la session a pu changer pendant la confirmation.
+          done(response === 0 && trusted(page) && before === account());
+        } catch {
+          done(false);
+        }
       });
     }
     newWindow();

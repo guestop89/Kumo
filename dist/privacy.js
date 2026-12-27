@@ -3,7 +3,7 @@ function privacyButton() {
   const s = cryptoDM.status(cid);
   return button(
     'dm-info',
-    s.plain || s.ask ? 'MessagesSquare' : s.ready ? 'ShieldCheck' : 'LockKeyhole',
+    s.plain ? 'MessagesSquare' : s.ready ? 'ShieldCheck' : 'LockKeyhole',
     s.plain ? 'Mode sans chiffrement · Modifier' : s.ready ? 'Chiffrement de bout en bout' : s.reason,
     '',
     s.ready && !s.plain ? 'dm-protected' : '',
@@ -14,106 +14,59 @@ function privacyBar(other) {
     form = $('#composer');
   const s = other && cryptoDM.status(cid);
   form.hidden = !!s && !s.ready;
-  bar.hidden = !s || (s.ready && !s.plain && !s.requestId);
+  bar.hidden = !s || (s.ready && !s.plain);
   bar.classList.toggle('dm-plain', !!s?.plain);
   if (bar.hidden) return bar.replaceChildren();
-  const waiting = s.requestId && s.requestedBy === who;
-  const title = s.requestId
-    ? waiting
-      ? 'Mode sans chiffrement proposé. En attente de ton ami.'
-      : 'Ton ami propose de discuter sans chiffrement.'
-    : s.plain && s.ready
+  const title =
+    s.plain && s.ready
       ? 'Sans chiffrement de bout en bout · Le serveur peut lire ce fil.'
       : s.reason;
   const label =
-    s.requestId || s.ask
-      ? 'Choisir'
-      : s.plain
+      s.plain
         ? 'Modifier'
         : s.setup
-          ? 'Configurer'
+          ? 'Activer'
           : s.locked
             ? 'Déverrouiller'
-            : 'Détails';
+            : s.changed
+              ? 'Vérifier'
+              : 'Détails';
   bar.innerHTML =
     icon(s.plain ? 'AlertCircle' : 'LockKeyhole', 20) +
     '<div>' +
-    esc(title) +
+    esc(KumoI18n.t(title)) +
     '</div><button class="primary compact" data-act="dm-info">' +
-    label +
+    esc(KumoI18n.t(label)) +
     '</button>';
 }
 
-// La décision porte sur les prochains envois. L’histoire du fil reste inchangée.
+// Le chiffrement est automatique. Ce choix ne concerne que les conversations où les deux amis
+// avaient accepté le mode sans chiffrement dans une version précédente.
 function conversationChoice(channel) {
-  const { hint, item, page, box } = accountUi;
+  const { hint, item, page } = accountUi;
   const s = cryptoDM.status(channel);
-  const ownRequest = s.requestId && s.requestedBy === who;
-  const pending = s.requestId && !ownRequest;
-  const encrypted = !s.ask && !s.plain;
   const choose = async (choice) => {
     if (channel !== cid) throw Error('Rouvre cette conversation.');
-    if (choice === 'confirm') {
-      cryptoDM.confirmPlain(channel, s.plainId);
-    } else {
-      if (!(await commit({ type: 'dm-choice', channel, choice, requestId: s.requestId }))) return;
-      // Depuis un fil chiffré, confirmer une seconde fois après la réponse
-      // pour ne jamais envoyer en clair un brouillon rédigé pendant l’attente.
-      if (choice === 'request' && s.ask) cryptoDM.confirmPlain(channel, cryptoDM.status(channel).requestId);
-      if (choice === 'agree') cryptoDM.confirmPlain(channel, s.requestId);
-    }
+    if (choice === 'confirm') cryptoDM.confirmPlain(channel, s.plainId);
+    else if (!(await commit({ type: 'dm-choice', channel, choice, requestId: s.requestId }))) return;
     dialog.close();
     if (channel !== cid) return;
     render();
-    if (choice === 'encrypted' && !cryptoDM.status(channel).ready) return privateSettings(channel, true);
     if (cryptoDM.status(channel).ready) draft.focus();
   };
-  return page(
-    'Chiffrement de bout en bout ?',
-    box(
-      encrypted ? 'ShieldCheck' : 'MessagesSquare',
-      encrypted ? 'Mode chiffré' : s.plain ? 'Mode sans chiffrement' : 'À toi de choisir',
-      'Chacun peut activer le chiffrement à tout moment. Les anciens messages gardent leur protection.',
-      encrypted,
-    ) +
-      hint(
-        'Avec le chiffrement, chacun utilise sa propre phrase secrète. Sans lui, Kumo peut lire les textes et images. Ce mode exige votre accord à tous les deux.',
-      ) +
-      (s.requestId
-        ? hint(
-            ownRequest
-              ? 'Proposition envoyée. Ton ami doit aussi donner son accord.'
-              : 'Ton ami propose de continuer sans chiffrement.',
-          )
-        : '') +
+  page(
+    'Conversation sans chiffrement',
+    hint('Vous aviez tous les deux accepté ce mode. Le serveur peut lire les nouveaux messages de ce fil.') +
       '<div class="mail-menu">' +
-      (encrypted && !s.requestId
-        ? item('keys', 'ShieldCheck', s.locked ? 'Configurer mes clés' : 'Vérifier mes clés')
-        : item('yes', 'ShieldCheck', encrypted ? 'Rester en mode chiffré' : 'Oui, chiffrer les messages')) +
-      (ownRequest
-        ? item('cancel', 'X', 'Annuler la proposition')
-        : pending
-          ? item('agree', 'MessagesSquare', 'Accepter le mode sans chiffrement')
-          : !s.plain
-            ? item('request', 'MessagesSquare', 'Non, proposer le mode sans chiffrement')
-            : !s.ready
-              ? item('confirm', 'MessagesSquare', 'Continuer sans chiffrement sur cet appareil')
-              : '') +
-      (s.plain && data.vault ? item('vault', 'LockKeyhole', 'Accéder aux anciens messages chiffrés') : '') +
+      item('yes', 'ShieldCheck', 'Réactiver le chiffrement') +
+      (s.plain && !s.ready ? item('confirm', 'MessagesSquare', 'Continuer sans chiffrement sur cet appareil') : '') +
       '</div>',
-    {
-      yes: () => choose('encrypted'),
-      request: () => choose('request'),
-      cancel: () => choose('cancel'),
-      agree: () => choose('agree'),
-      confirm: () => choose('confirm'),
-      keys: () => privateSettings(channel, true),
-      vault: () => privateSettings(),
-    },
+    { yes: () => choose('encrypted'), confirm: () => choose('confirm') },
   );
 }
 function lockPrivate() {
   cryptoDM.lock();
+  KumoCompte.forget();
   for (const key of Object.keys(drafts)) if (key.startsWith(profileKey('dm-'))) delete drafts[key];
   if (!home() && !sid) {
     clearContext();
@@ -125,140 +78,128 @@ function lockPrivate() {
   dialog.close();
   render();
 }
-function privateSettings(channel, keysOnly = false) {
-  if (channel && !keysOnly) return conversationChoice(channel);
+function privateSettings(channel) {
   const { input, link, hint, item, box, page } = accountUi;
   const s = cryptoDM.status(channel);
-  const phrase = (label, name = 'phrase', create = false) =>
-    input(
-      label,
-      name,
-      'password',
-      '',
-      'minlength="12" autocomplete="' +
-        (create ? 'new-password' : 'off') +
-        '" placeholder="12 caractères minimum"',
-    );
-  const confirm = () => phrase('Confirmation', 'confirm', true);
-  const scope = hint(
-    'En mode chiffré, seuls les textes et images des nouveaux messages privés sont chiffrés de bout en bout. Le serveur voit les participants, les horaires et les réactions. Les groupes et salons restent lisibles par le serveur.',
-  );
+  if (channel && s.plain) return conversationChoice(channel);
+  const t = (text) => esc(KumoI18n.t(text));
   const password = () =>
     input('Mot de passe du compte', 'password', 'password', '', 'autocomplete="current-password"');
-  const manage = async (password, vault) => {
-    await KumoStore.account('vault-change', { password, vault, expected: data.vault.wrapped });
-    lockPrivate();
-    data = await KumoStore.state();
-    render();
-    privateSettings(channel);
+  const done = (text) => {
+    dialog.close();
+    notify(KumoI18n.t(text));
+    if (channel === cid && channel && cryptoDM.status(channel).ready) draft.focus();
   };
   if (s.insecure) return page('Messages privés', hint(s.reason));
-  if (s.locked) {
-    const reset = () => {
-      page(
-        'Remplacer tes clés ?',
-        box('AlertCircle', 'Accès aux anciens messages perdu', 'Cette action est irréversible.') +
-          hint(
-            'Les anciens messages chiffrés seront illisibles ici. Tes amis devront vérifier ta nouvelle empreinte avant de t’écrire. Utilise cette option uniquement si tu as perdu ta phrase secrète.',
-          ) +
-          password() +
-          '<label class="risk"><input type="checkbox" required> Je comprends que je perdrai l’accès à mes anciens messages privés.</label>',
-        {},
-        (v) => manage(v.password, null),
-        'Remplacer mes clés',
-      );
-    };
-    return page(
-      s.setup ? 'Protéger mes messages' : 'Déverrouiller mes messages',
-      (s.setup
-        ? box('ShieldCheck', 'Chiffrement de bout en bout', 'Chaque ami active sa propre clé.') +
-          hint(
-            'Choisis une phrase différente de ton mot de passe et garde-la en lieu sûr. Kumo ne la reçoit jamais. Un e-mail ne permet pas de la récupérer.',
-          )
-        : hint('Entre ta phrase secrète pour lire et écrire tes messages privés dans cette session.')) +
-        phrase('Phrase secrète', 'phrase', s.setup) +
-        (s.setup ? confirm() + scope : link('reset', 'Phrase secrète perdue ?')),
-      { reset },
+  const replace = () =>
+    page(
+      'Remplacer mes clés ?',
+      box(
+        'AlertCircle',
+        'Tes anciens messages privés seront illisibles',
+        'Cette action est définitive. Tes amis verront que ta clé de sécurité a changé.',
+      ) +
+        password() +
+        '<label class="risk"><input type="checkbox" required> <span>' +
+        t('Je comprends que je perdrai l’accès à mes anciens messages privés.') +
+        '</span></label>',
+      {},
       async (v) => {
-        if (s.setup && v.phrase !== v.confirm) throw Error('Les deux phrases doivent être identiques.');
-        if (s.setup !== cryptoDM.status().setup) throw Error('Ta clé a changé. Rouvre cette fenêtre.');
-        const vault = await cryptoDM.unlock(data, v.phrase);
-        try {
-          data = await KumoStore.state(who, vault ? { type: 'publish-keys', vault } : undefined);
-          if (cryptoDM.status().locked) throw Error('Clé indisponible. Réessaie.');
-        } catch (error) {
-          cryptoDM.lock();
-          throw error;
-        }
-        dialog.close();
-        render(true);
-        notify(vault ? 'Clés de chiffrement créées.' : 'Messages privés déverrouillés.');
-        if (channel === cid && cryptoDM.status(channel).ready) draft.focus();
+        await KumoCompte.replaceKeys(v.password);
+        done('Nouvelles clés créées.');
+      },
+      'Remplacer mes clés',
+    );
+  if (s.locked && s.old) {
+    // Ancienne phrase secrète : une seule et dernière saisie.
+    const known = KumoCompte.waiting;
+    return page(
+      'Une dernière fois ta phrase secrète',
+      hint(
+        'Tes messages privés s’ouvriront désormais avec ton mot de passe. Saisis ton ancienne phrase pour les conserver.',
+      ) +
+        input('Ancienne phrase secrète', 'phrase', 'password', '', 'autocomplete="off"') +
+        (known ? '' : password()) +
+        link('replace', 'Phrase secrète perdue ?'),
+      { replace },
+      async (v) => {
+        await KumoCompte.leavePhrase(v.phrase, known ? '' : v.password);
+        done('C’est fait. Tu n’auras plus besoin de cette phrase.');
+      },
+      'Conserver mes messages',
+    );
+  }
+  if (s.locked)
+    return page(
+      s.setup ? 'Activer mes messages privés' : 'Déverrouiller mes messages',
+      hint('Ton mot de passe protège aussi tes messages privés. Kumo ne l’envoie jamais au serveur.') +
+        password() +
+        (s.setup ? '' : link('replace', 'Impossible de les ouvrir ?')),
+      { replace },
+      async (v) => {
+        await KumoCompte.unlock(v.password);
+        done('Messages privés déverrouillés.');
       },
       s.setup ? 'Activer' : 'Déverrouiller',
     );
-  }
-  const fingerprint = s.fingerprint ? '<code class="key" dir="ltr">' + esc(s.fingerprint) + '</code>' : '';
-  if (channel) {
-    const status = s.changed
-      ? 'La clé de ton ami a changé'
-      : s.ready
-        ? 'Chiffrement de bout en bout'
-        : 'Clé de contact indisponible';
-    const trust = () => {
-      cryptoDM.trust(channel, s.fingerprint);
-      dialog.close();
-      render();
-    };
+  const fingerprint = (label) =>
+    s.fingerprint
+      ? '<details class="kc-print"><summary>' +
+        t(label) +
+        '</summary><code class="key" dir="ltr">' +
+        esc(s.fingerprint) +
+        '</code>' +
+        hint('Comparez ces huit groupes en personne ou pendant un appel. Ils doivent être identiques.') +
+        '</details>'
+      : '';
+  if (channel && s.changed)
     return page(
-      'Sécurité de la conversation',
+      'Sa clé de sécurité a changé',
+      box(
+        'AlertCircle',
+        'À vérifier avec ton ami',
+        'C’est normal après un mot de passe oublié. Sinon, quelqu’un pourrait se faire passer pour cette personne.',
+      ) +
+        fingerprint('Comparer le code de sécurité') +
+        '<div class="mail-menu">' +
+        item('trust', 'Check', 'C’est bien mon ami, continuer') +
+        '</div>',
+      {
+        trust: () => {
+          cryptoDM.trust(channel, s.fingerprint);
+          dialog.close();
+          render();
+        },
+      },
+    );
+  if (channel)
+    return page(
+      'Conversation protégée',
       box(
         s.ready ? 'ShieldCheck' : 'LockKeyhole',
-        status,
-        s.ready ? 'Tes messages et tes images sont chiffrés.' : s.reason,
+        s.ready ? 'Chiffrement de bout en bout' : 'En attente de ton ami',
+        s.ready ? 'Seuls ton ami et toi pouvez lire vos messages et vos images.' : s.reason,
         s.ready,
-      ) +
-        (fingerprint
-          ? hint(
-              'Comparez cette empreinte de conversation en personne ou par un appel indépendant. Tous les groupes de chiffres et de lettres doivent correspondre.',
-            ) + fingerprint
-          : '') +
-        (s.changed && fingerprint
-          ? '<div class="mail-menu">' + item('trust', 'Check', 'Les empreintes correspondent') + '</div>'
-          : '') +
-        link('vault', 'Gérer mes clés'),
-      { trust, vault: () => privateSettings() },
-    );
-  }
-  const change = () =>
-    page(
-      'Changer de phrase secrète',
-      hint(
-        'Tes messages restent lisibles avec la nouvelle phrase. Les clés de la conversation ne changent pas.',
-      ) +
-        password() +
-        phrase('Phrase actuelle', 'old') +
-        phrase('Nouvelle phrase', 'phrase', true) +
-        confirm(),
-      {},
-      async (v) => {
-        if (v.phrase !== v.confirm) throw Error('Les deux phrases doivent être identiques.');
-        if (v.phrase === v.password || v.phrase === v.old)
-          throw Error('Choisis une nouvelle phrase différente du mot de passe.');
-        const vault = await cryptoDM.rewrap(data, v.old, v.phrase);
-        await manage(v.password, vault);
-      },
-      'Modifier',
+      ) + fingerprint('Vérifier le code de sécurité'),
     );
   page(
     'Messages privés',
-    box('ShieldCheck', 'Clé déverrouillée', 'Ton empreinte personnelle', true) +
-      fingerprint +
-      scope +
+    box(
+      'ShieldCheck',
+      'Protection active',
+      'Tes messages privés sont chiffrés automatiquement avec une clé liée à ton mot de passe.',
+      true,
+    ) +
+      hint('Le serveur voit avec qui et quand tu écris, pas le contenu. Les groupes et salons restent lisibles par le serveur.') +
+      (data.account.rescue
+        ? ''
+        : hint('Si tu oublies ton mot de passe, seule une clé de secours récente permet de retrouver ces messages.')) +
       '<div class="mail-menu">' +
-      item('change', 'KeyRound', 'Changer de phrase secrète') +
+      (data.account.rescue ? '' : item('key', 'KeyRound', 'Créer une clé de secours')) +
       item('lock', 'LockKeyhole', 'Verrouiller les messages privés') +
-      '</div>',
-    { change, lock: lockPrivate },
+      item('replace', 'RefreshCw', 'Remplacer mes clés') +
+      '</div>' +
+      fingerprint('Mon empreinte personnelle'),
+    { key: () => emailFlow.createKey(), lock: lockPrivate, replace },
   );
 }

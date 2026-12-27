@@ -1,0 +1,231 @@
+/* Connexion, coffre, réglages du micro et effets d'appel. Couleurs issues des thèmes. */
+#gate .kc-remember {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 40px;
+  margin: 14px 0 4px;
+  cursor: pointer;
+  font-weight: 550;
+}
+#gate .kc-remember[hidden] {
+  display: none;
+}
+#gate .kc-remember input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--action);
+}
+#gate .kc-remember small {
+  flex-basis: 100%;
+  padding-left: 29px;
+  font-weight: 400;
+  color: inherit;
+  opacity: 1;
+}
+.mail-card .risk {
+  min-height: 40px;
+  align-items: center;
+  cursor: pointer;
+}
+.mail-card .risk input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+.kc-print {
+  margin-top: 16px;
+}
+.kc-print summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--soft);
+}
+.kc-print summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 12px 0 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.kc-print[open] summary::before {
+  transform: rotate(45deg);
+}
+.kc-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.kc-preset {
+  display: flex;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.kc-preset:has(:checked) {
+  border-color: var(--action);
+  background: color-mix(in srgb, var(--action) 13%, transparent);
+}
+.kc-preset:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.kc-preset input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--action);
+}
+.kc-preset strong,
+.kc-preset small {
+  display: block;
+}
+.kc-preset small {
+  margin-top: 4px;
+  line-height: 1.4;
+  color: var(--soft);
+}
+.kc-device select {
+  max-width: 55%;
+  min-height: 40px;
+  text-overflow: ellipsis;
+}
+#kc-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  flex: none;
+  border: 1px solid var(--outline);
+}
+.kc-meter {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.kc-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mint);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.kc-note {
+  margin: 0;
+  padding: 0 18px 12px;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.kc-note:empty {
+  display: none;
+}
+.kc-quality {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 24px;
+  height: 40px;
+  padding: 0 4px 13px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--soft);
+}
+.kc-quality i {
+  width: 3px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.kc-quality i:nth-child(2) {
+  height: 9px;
+}
+.kc-quality i:nth-child(3) {
+  height: 13px;
+}
+.kc-quality[data-level='3'] {
+  color: var(--mint);
+}
+.kc-quality[data-level='1'] i:first-child,
+.kc-quality[data-level='2'] i:not(:last-child),
+.kc-quality[data-level='3'] i {
+  opacity: 1;
+}
+/* Une onde s'éteint quand on coupe, s'ouvre quand on revient. Double pour le casque. */
+#account .icon:has(.kc-fx) {
+  position: relative;
+}
+.kc-fx {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  pointer-events: none;
+  animation: kc-open 0.55s ease-out both;
+}
+.kc-mute,
+.kc-deafen {
+  border-color: currentColor;
+  animation-name: kc-close;
+}
+.kc-deafen::after,
+.kc-undeafen::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: inherit;
+  border-radius: inherit;
+}
+.kc-fx.kc-still {
+  animation: none;
+  opacity: 0.8;
+}
+@keyframes kc-open {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+@keyframes kc-close {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kc-fx {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+@media (max-width: 540px) {
+  .kc-presets {
+    grid-template-columns: 1fr;
+  }
+}

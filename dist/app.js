@@ -15,19 +15,25 @@ const icon = (name, size = 20) =>
   glyphs[name] +
   '</svg>';
 function button(action, glyph, title, id = '', cls = '', size = 20) {
+  title = T(title);
   return `<button type="button" class="icon ${cls}" title="${esc(title)}" aria-label="${esc(title)}" data-act="${action}" data-id="${id}">${icon(glyph, size)}</button>`;
 }
+// Lecture et sourdine survivent à la fermeture. Le reste ne vaut que pour cet onglet.
+const lasting = (k) => (k === 'seen' || k === 'muted' ? localStorage : sessionStorage);
 const temp = {
   read(k, initial) {
     try {
-      return JSON.parse(sessionStorage.getItem('kumo.' + k)) ?? initial;
+      return JSON.parse(lasting(k).getItem('kumo.' + k)) ?? initial;
     } catch {
       return initial;
     }
   },
   set(k, v) {
     try {
-      sessionStorage.setItem('kumo.' + k, JSON.stringify(v));
+      // Deux onglets ouverts : garder la lecture la plus récente de chaque discussion.
+      if (k === 'seen')
+        for (const [id, t] of Object.entries(temp.read(k, {}))) if (!(v[id] >= t)) v[id] = t;
+      lasting(k).setItem('kumo.' + k, JSON.stringify(v));
     } catch {}
   },
 };
@@ -69,6 +75,7 @@ function indexView() {
     byId = new Map(),
     members = new Map(),
     links = new Map(),
+    byThread = new Map(),
     direct = new Map();
   for (const p of data.people) {
     members.set(p.id, p);
@@ -77,10 +84,15 @@ function indexView() {
   for (const r of data.relationships) links.set(r.to === who ? r.from : r.to, r);
   for (const m of data.messages) {
     byId.set(m.id, m);
+    if (m.thread) {
+      if (!byThread.has(m.thread)) byThread.set(m.thread, []);
+      byThread.get(m.thread).push(m);
+      continue;
+    }
     if (!byChannel.has(m.channel)) byChannel.set(m.channel, []);
     byChannel.get(m.channel).push(m);
   }
-  return (lookup = { data, list: data.messages, byChannel, byId, members, links, direct });
+  return (lookup = { data, list: data.messages, byChannel, byThread, byId, members, links, direct });
 }
 const person = (id) => indexView().members.get(id);
 const me = () => person(who);
@@ -98,20 +110,9 @@ const toEnd = () => {
   timeline.scrollTop = timeline.scrollHeight;
   $('#jump').innerHTML = '';
 };
-const clock = (t) =>
-  new Date(t).toLocaleTimeString('fr-FR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: data?.settings?.clock24 === false,
-  });
+const clock = (t) => KumoMessages.clock(t);
 const dateLabel = (t) => {
-  const d = new Date(t),
-    today = new Date(),
-    yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Aujourd’hui';
-  if (d.toDateString() === yesterday.toDateString()) return 'Hier';
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return KumoMessages.day(t);
 };
 function notify(text, ms = 3500) {
   clearTimeout(toastTimer);
@@ -121,10 +122,10 @@ function notify(text, ms = 3500) {
   toastTimer = setTimeout(() => (el.hidden = true), ms);
 }
 function face(p, size = 38, presence = false) {
-  return `<span class="avatar" style="--d:${size}px;--ink:${p.color}">${p.photo ? '<span class="pf-photo" style="background-image:var(--photo-' + p.id + ')"></span>' : '<b>' + esc([...p.name][0].toUpperCase()) + '</b>'}${presence ? `<span class="dot ${p.status}" title="${statuses[p.status]}"></span>` : ''}</span>`;
+  return `<span class="avatar" data-face="${p.id}" style="--d:${size}px;--ink:${p.color}">${p.photo ? '<span class="pf-photo" style="background-image:var(--photo-' + p.id + ')"></span>' : '<b>' + esc([...p.name][0].toUpperCase()) + '</b>'}${presence ? `<span class="dot ${p.status}" title="${esc(T(statuses[p.status]))}"></span>${KumoProfile.mini(p)}` : ''}</span>`;
 }
 function username(p, crown = false) {
-  return `<span class="username" style="--color:${p.color}">${esc(p.name)}${KumoSettings.hearts(p)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="Propriétaire">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) : ''}`;
+  return `<span class="username" style="--color:${p.color}">${esc(p.name)}${KumoSettings.hearts(p)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="' + esc(T('Propriétaire')) + '">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) + KumoProgress.mark(p) : ''}`;
 }
 function unread(id) {
   if (id === cid || muted[profileKey(id)]) return 0;
@@ -140,7 +141,7 @@ function rail() {
   const unseen = KumoGroups.unseen() || incoming().length || allDms().some((p) => unread(dm(who, p.id)));
   const offset = KumoLayout.offset();
   $('#servers').innerHTML = `
-    <button class="tile home ${(!sid || KumoGroups.isGroup()) && !KumoActivity.active ? 'selected' : ''} ${unseen ? 'unseen' : ''}" data-act="inbox" title="Kumo · Amis et messages privés" aria-label="Messages privés"><img alt="" src="assets/kumo.svg"></button>
+    <button class="tile home ${(!sid || KumoGroups.isGroup()) && !KumoActivity.active ? 'selected' : ''} ${unseen ? 'unseen' : ''}" data-act="inbox" title="Kumo · Amis et messages privés" aria-label="Messages privés"><img alt="" src="assets/kumo.svg">${KumoMessages.badge()}</button>
     <button class="tile ka-tile ${KumoActivity.active ? 'selected' : ''}" data-act="activity" title="Activité" aria-label="Activité" aria-pressed="${KumoActivity.active}">${icon('AudioLines', 22)}</button>
     <div class="rule"></div>
     <div class="tile-list scroll">
@@ -149,7 +150,7 @@ function rail() {
       .map(
         (s) => `
       <button class="tile ${s.id === sid ? 'selected' : ''} ${s.channels.some((c) => unread(c.id)) ? 'unseen' : ''}" data-act="server" data-id="${s.id}" title="${esc(s.name)}" aria-label="${esc(s.name)}" aria-pressed="${s.id === sid}">
-      ${KumoGroups.symbol(s)}</button>`,
+      ${KumoGroups.symbol(s)}${KumoMessages.badge(...s.channels.map((c) => c.id))}</button>`,
       )
       .join('')}
       <button class="tile create" data-act="add-server" title="Créer un serveur" aria-label="Créer un serveur">${icon('Plus', 26)}</button>
@@ -163,10 +164,10 @@ function userRow(p, kind = 'member') {
     active = direct && p.id === dmUser()?.id;
   const n = direct ? unread(dm(who, p.id)) : 0;
   const activity = p.status !== 'offline' && KumoActivity.label(p);
-  return `<button data-act="${kind}" data-id="${p.id}" class="user-row ${active ? 'active' : ''} ${p.status === 'offline' ? 'faded' : ''}" title="${esc(p.name)} · ${statuses[p.status]}">
+  return `<button data-act="${kind}" data-id="${p.id}" class="user-row ${active ? 'active' : ''} ${p.status === 'offline' ? 'faded' : ''}" title="${esc(p.name)} · ${esc(T(statuses[p.status]))}">
     ${face(p, 36, true)}
     <span class="user-text"><span class="user-line">${username(p, !direct)}</span>
-    <span class="activity"><span ${KumoActivity.attrs(p)}>${esc(activity || statuses[p.status])}</span></span></span>
+    <span class="activity">${direct ? '' : KumoProgress.mark(p)}<span ${KumoActivity.attrs(p)}>${esc(activity || T(statuses[p.status]))}</span></span></span>
     ${n ? `<span class="count">${n}</span>` : ''}
     </button>`;
 }
@@ -177,23 +178,24 @@ function drawSidebar() {
     KumoFriends.sidebar();
   } else {
     $('#server').innerHTML =
-      `<button class="banner sp-cover sp-${s.design || 'halo'}" ${s.design ? 'data-design' : ''} title="${esc(s.description || s.name)}" data-act="server-menu" aria-label="Menu de ${esc(s.name)}"><span>${esc(s.name)}${s.description ? '<small class="cut">' + esc(s.description) + '</small>' : ''}</span>${icon('ChevronDown', 20)}</button>`;
+      `<button class="banner sp-cover sp-${s.design || 'halo'}" ${s.design ? 'data-design' : ''} title="${esc(s.description || s.name)}" data-act="server-menu" aria-label="${esc(TR('Menu de {nom}', { nom: s.name }))}"><span>${esc(s.name)}${s.description ? '<small class="cut">' + esc(s.description) + '</small>' : ''}</span>${icon('ChevronDown', 20)}</button>`;
     KumoSpaces.sidebar(s);
   }
   const inCall = !!Voice.room;
   const vc = data.servers.flatMap((s) => s.channels).find((c) => c.id === Voice.room);
   $('#call').innerHTML = inCall
-    ? `<div><strong>${icon('AudioLines', 17)} En vocal</strong><small>${esc(vc?.name)} · ${1 + Array.from(Voice.peers.values()).filter((v) => v.pc.connectionState === 'connected').length} en direct</small></div>
+    ? `<div><button data-kumo-room><strong>${icon('AudioLines', 17)} En vocal</strong><small>${esc(TR('{salon} · {n} en direct', { salon: vc?.name, n: 1 + Array.from(Voice.peers.values()).filter((v) => v.pc.connectionState === 'connected').length }))}</small></button></div>
     ${Voice.tools()}${button('leave', 'PhoneOff', 'Quitter le vocal', '', 'danger')}`
     : Voice.joining
       ? '<small>Connexion au micro…</small>'
       : '';
   $('#account').innerHTML =
     `<button class="my-profile" data-act="member" data-id="${who}" title="Mon profil">${face(me(), 38, true)}
-    <span class="user-text"><strong class="cut">${esc(me().name)}</strong><small class="cut" ${KumoActivity.attrs(me())}>${esc(KumoActivity.label(me()) || statuses[me().status])}</small></span></button>
+    <span class="user-text"><strong class="cut">${esc(me().name)}</strong><small class="cut" ${KumoActivity.attrs(me())}>${esc(KumoActivity.label(me()) || T(statuses[me().status]))}</small></span></button>
     ${button('mic', Voice.muted || Voice.deaf ? 'MicOff' : 'Mic', Voice.muted ? 'Activer le micro' : 'Couper le micro', '', Voice.muted || Voice.deaf ? 'danger' : '', 19)}
     ${button('sound', Voice.deaf ? 'HeadphoneOff' : 'Headphones', Voice.deaf ? 'Activer le son' : 'Couper le son', '', Voice.deaf ? 'danger' : '', 19)}
     ${button('profile', 'Settings', 'Paramètres', '', '', 19)}`;
+  KumoRoom.sync();
 }
 function membersOn() {
   return !!sid && (narrow.matches ? app.classList.contains('right-open') : showMembers);
@@ -206,7 +208,7 @@ function drawHeader() {
     app.classList.remove('members-on');
     if (KumoActivity.active) return KumoActivity.draw();
     $('#top').innerHTML = KumoFriends.header() + KumoLayout.admin();
-    document.title = 'Amis · Kumo';
+    document.title = T('Amis · Kumo');
     drawFriends();
     return;
   }
@@ -217,24 +219,25 @@ function drawHeader() {
   $('#top').innerHTML = `
     ${button('left', 'Menu', 'Afficher les salons', '', 'open-nav', 23)}
     <div class="topic">
-    ${c ? (KumoGroups.isGroup() ? '<span class="kg-symbol">' + KumoGroups.symbol(server()) + '</span>' : icon(c.icon, 24)) : '<button type="button" class="peer-link" data-act="member" title="Voir le profil" data-id="' + other.id + '">' + face(other, 29, true) + '</button>'}
+    ${c ? (KumoGroups.isGroup() ? '<span class="kg-symbol">' + KumoGroups.symbol(server()) + '</span>' : icon(c.icon, 24)) : '<button type="button" class="peer-link" data-act="member" title="' + esc(T('Voir le profil')) + '" data-id="' + other.id + '">' + face(other, 29, true) + '</button>'}
     <h1 class="cut">${esc(c?.name || other?.name)}</h1>
     ${c?.topic ? `<span class="subtitle cut">${esc(c.topic)}</span>` : ''}</div>
     <div class="tools">
-      ${other ? privacyButton() : ''}
+      ${other ? button('dm-call','Phone', Voice.room === cid ? 'Voir l’appel' : 'Appeler',other.id,'dm-call') + privacyButton() : ''}
       ${sid && data.serverConsole?.[sid] ? button('server-console', 'Shield', 'Console du serveur') : ''}
       ${KumoGroups.isGroup() ? button('kg-settings', 'Settings', 'Paramètres du groupe') : ''}
       ${button('quiet', quiet ? 'BellOff' : 'Bell', quiet ? 'Réactiver les notifications' : 'Désactiver les notifications', '', 'bell ' + (quiet ? 'on' : ''))}
       ${button('pinned', 'Pin', 'Messages épinglés', '', 'pin ' + (panel === 'pinned' ? 'on' : ''))}
+      ${KumoThreads.listButton()}
       ${c ? button('members', 'UsersRound', KumoGroups.isGroup() ? 'Membres du groupe' : 'Membres du serveur', '', 'people ' + (membersOn() ? 'on' : ''), 21) : ''}
       <button class="search" data-act="search" aria-label="Rechercher" title="Rechercher (Ctrl + K)"><span>Rechercher</span>${icon('Search', 17)}</button>
     </div>${KumoLayout.admin()}`;
   privacyBar(other);
   draft.placeholder = KumoGroups.isGroup()
-    ? 'Écrire dans ' + c.name
+    ? TR('Écrire dans {nom}', { nom: c.name })
     : c
-      ? 'Envoyer un message dans #' + c.name
-      : 'Envoyer un message à @' + other?.name;
+      ? TR('Envoyer un message dans #{nom}', { nom: c.name })
+      : TR('Envoyer un message à @{nom}', { nom: other?.name });
   document.title =
     (KumoGroups.isGroup() ? c.name : c ? nameOf(c) + ' · ' + server().name : '@' + other?.name) + ' · Kumo';
   drawMembers();
@@ -259,59 +262,86 @@ function drawMembers() {
         'Ajouter un membre</button>'
       : '');
 }
-function richText(text) {
-  return text
-    .split(/((?:#|@)[\p{L}\p{M}0-9_-]+|https?:\/\/[^\s]+)/gu)
-    .map((part) => {
-      if (part.startsWith('#')) {
-        const match = channels().find((c) => c.name === part.slice(1) && c.group !== 2);
-        if (match)
-          return `<button class="mention" data-act="channel" data-id="${match.id}">${icon('Hash', 15)}${esc(match.name)}</button>`;
-      } else if (part.startsWith('@')) {
-        const match = data.people.find((p) => p.name === part.slice(1));
-        if (match)
-          return `<button class="mention" data-act="member" data-id="${match.id}">${esc(part)}</button>`;
-      } else if (/^https?:\/\//.test(part))
-        return `<a href="${esc(part)}" target="_blank" rel="noopener noreferrer">${esc(part)}</a>`;
-      return esc(part);
-    })
-    .join('');
-}
+const richText = (text, m) => KumoMessages.rich(text, m);
+// Messages affichés dès l'envoi, en attente de la confirmation du serveur.
+const outbox = [];
+let delivering = null;
+const waiting = () => outbox.filter((m) => m.channel === cid && !m.thread);
 function drawMessage(m) {
   const author = person(m.author),
     ref = findMsg(m.reply),
     own = who === m.author;
   const reactions = data.settings.showReactions ? Object.entries(m.reactions) : [];
-  return `<article id="msg-${m.id}" class="msg ${own ? 'own' : ''}" data-mid="${m.id}">
-    ${m.reply ? `<button class="reference" data-act="goto" data-id="${m.reply}">${ref ? face(person(ref.author), 17) + username(person(ref.author)) + '<span class="cut">' + esc(ref.text || ref.image?.name) + '</span>' : 'Message supprimé'}</button>` : ''}
-    <button class="profile-img" data-act="member" data-id="${author.id}" aria-label="Profil de ${esc(author.name)}">${face(author, 42)}</button>
+  return `<article id="msg-${m.id}" class="msg ${own ? 'own' : ''} ${KumoMessages.mine(m) ? 'mentioned' : ''} ${m.local ? (m.error ? 'failed' : 'sending') : ''} ${KumoMedias.jumbo(m)}" data-mid="${m.id}">${KumoMedias.enter(m)}
+    ${m.reply ? `<button class="reference" data-act="goto" data-id="${m.reply}">${ref ? face(person(ref.author), 17) + username(person(ref.author)) + '<span class="cut">' + esc(KumoMessages.plain(ref.text) || ref.image?.name || KumoMedias.label(ref)) + '</span>' : KumoI18n.t('Message supprimé')}</button>` : ''}
+    <button class="profile-img" data-act="member" data-id="${author.id}" aria-label="${esc(TR('Profil de {nom}', { nom: author.name }))}">${face(author, 42)}</button>
     <div class="content">
       <div class="byline">
         <button data-act="member" data-id="${author.id}">${username(author, true)}</button>
-        <time title="${dateLabel(m.time)} à ${clock(m.time)}" datetime="${new Date(m.time).toISOString()}">${clock(m.time)}</time>
-        ${m.legacy ? '<small class="legacy">Non chiffré</small>' : ''}
-        ${m.edited ? '<small>(modifié)</small>' : ''}
+        <time title="${esc(KumoMessages.full(m.time))}" datetime="${new Date(m.time).toISOString()}">${esc(KumoMessages.stamp(m.time))}</time>
+        ${m.legacy ? '<small class="legacy">' + esc(T('Non chiffré')) + '</small>' : ''}
+        ${m.edited ? '<small>' + KumoI18n.t('(modifié)') + '</small>' : ''}
       </div>
-      ${m.poll ? KumoGroups.poll(m) : m.text ? '<div class="body">' + richText(m.text) + '</div>' : ''}
-      ${m.image && !data.settings.showPictures ? '<button class="secondary compact" data-act="image" data-id="' + m.id + '">' + icon('Image', 16) + esc(m.image.name || 'Afficher l’image') + '</button>' : m.image ? `<button class="picture ${m.image.url.startsWith('assets/') ? 'art' : ''}" data-act="image" data-id="${m.id}" aria-label="Agrandir l’image"><img alt="${esc(m.image.name)}" src="${m.image.url}"></button>` : ''}
+      ${m.poll ? KumoGroups.poll(m) : m.text ? '<div class="body">' + richText(m.text, m) + '</div>' : ''}
+      ${KumoMedias.render(m)}
+      ${
+        m.error
+          ? `<div class="send-error" role="alert"><span>${esc(KumoI18n.message(m.error))}</span><button data-act="resend" data-id="${m.id}">${esc(T('Réessayer'))}</button><button data-act="discard" data-id="${m.id}">${esc(T('Supprimer'))}</button></div>`
+          : ''
+      }
       ${
         reactions.length
           ? `<div class="reactions">${reactions
               .map(
                 ([emoji, people]) => `
-        <button class="react ${people.includes(who) ? 'mine' : ''}" data-act="react" data-id="${m.id}" data-emoji="${esc(emoji)}" aria-pressed="${people.includes(who)}" title="${esc(people.map((id) => person(id).name).join(', '))}"><span>${esc(emoji)}</span>${people.length}</button>`,
+        <button class="react ${people.includes(who) ? 'mine' : ''}" data-act="react" data-id="${m.id}" data-emoji="${esc(emoji)}" aria-pressed="${people.includes(who)}" title="${esc(people.map((id) => person(id).name).join(', '))}"><span>${KumoMedias.reaction(emoji)}</span>${people.length}</button>`,
               )
               .join('')}
         ${button('reactions', 'SmilePlus', 'Ajouter une réaction', m.id, 'react add', 17)}</div>`
           : ''
       }
+      ${KumoThreads.chip(m)}
     </div>
-    <div class="msg-actions">
+    ${
+      m.local
+        ? ''
+        : `<div class="msg-actions">
       ${button('reactions', 'SmilePlus', 'Réagir', m.id, '', 17)}
       ${button('reply', 'Reply', 'Répondre', m.id, '', 17)}
+      ${KumoThreads.action(m)}
       ${button('more', 'MoreHorizontal', 'Options du message', m.id, '', 19)}
-    </div>
+    </div>`
+    }
   </article>`;
+}
+// Ne remplacer que les éléments modifiés : les images ne clignotent pas et la
+// sélection de texte est conservée à l'arrivée d'un message.
+function patch(container, items) {
+  const old = new Map();
+  for (const el of [...container.children]) {
+    if (el.kumoKey === undefined || old.has(el.kumoKey)) el.remove();
+    else old.set(el.kumoKey, el);
+  }
+  let next = container.firstElementChild;
+  for (const [key, html] of items) {
+    let el = old.get(key);
+    old.delete(key);
+    if (el?.kumoHtml !== html) {
+      const template = document.createElement('template');
+      template.innerHTML = html.trim();
+      const fresh = template.content.firstElementChild;
+      fresh.kumoKey = key;
+      fresh.kumoHtml = html;
+      if (el) {
+        if (next === el) next = fresh;
+        el.replaceWith(fresh);
+      }
+      el = fresh;
+    }
+    if (el === next) next = next.nextElementSibling;
+    else container.insertBefore(el, next);
+  }
+  for (const el of old.values()) el.remove();
 }
 const batch = 90;
 let loaded = batch,
@@ -334,49 +364,55 @@ function drawMessages(scroll = false) {
   }
   const messages = all.slice(-loaded);
   firstVisible = messages[0]?.id;
-  let day = '',
-    html =
-      all.length > loaded
-        ? '<button class="secondary compact history-back" data-act="history">Afficher les messages précédents</button>'
-        : '';
-  for (const m of messages) {
+  let day = '';
+  const items = [];
+  if (all.length > loaded)
+    items.push([
+      'history',
+      '<button class="secondary compact history-back" data-act="history">' + esc(T('Afficher les messages précédents')) + '</button>',
+    ]);
+  for (const m of [...messages, ...waiting()]) {
     const nextDay = dateLabel(m.time);
     if (nextDay !== day) {
       day = nextDay;
-      html += `<div class="date"><span>${day}</span></div>`;
+      items.push(['date-' + m.id, `<div class="date"><span>${day}</span></div>`]);
     }
-    html += drawMessage(m);
+    items.push([m.id, drawMessage(m)]);
   }
-  if (!messages.length) {
-    html = `<div class="empty"><div class="panorama">
+  if (!items.length) {
+    const html = `<div class="empty"><div class="panorama">
         ${sid ? '<span class="kg-symbol">' + KumoGroups.symbol(server()) + '</span>' : icon('LockKeyhole', 40)}
-        <strong class="cut">${sid ? esc(server().name) : 'Conversation privée'}</strong></div>
+        <strong class="cut">${esc(sid ? server().name : T('Conversation privée'))}</strong></div>
       ${sid ? icon(channel().icon, 34) : face(dmUser(), 68)}
-      <h2>${sid ? 'Bienvenue dans ' + esc(nameOf(channel())) + ' !' : '@' + esc(dmUser().name)}</h2>
-      <p>${esc(channel()?.topic) || (KumoGroups.isGroup() ? 'Seuls les membres du groupe peuvent lire et écrire ici.' : sid ? 'Envoie le premier message de ce salon.' : 'Envoie un message pour lancer la conversation.')}</p>
-      ${sid && (KumoGroups.isGroup() ? server().owner === who : KumoSpacesModel.can(server(), who, 'invite')) ? '<button class="secondary" data-act="add-member">' + icon('UserRoundPlus', 17) + 'Inviter des amis</button>' : ''}
+      <h2>${sid ? esc(TR('Bienvenue dans {nom} !', { nom: nameOf(channel()) })) : '@' + esc(dmUser().name)}</h2>
+      <p>${esc(channel()?.topic || T(KumoGroups.isGroup() ? 'Seuls les membres du groupe peuvent lire et écrire ici.' : sid ? 'Envoie le premier message de ce salon.' : 'Envoie un message pour lancer la conversation.'))}</p>
+      ${sid && (KumoGroups.isGroup() ? server().owner === who : KumoSpacesModel.can(server(), who, 'invite')) ? '<button class="secondary" data-act="add-member">' + icon('UserRoundPlus', 17) + esc(T('Inviter des amis')) + '</button>' : ''}
     </div>`;
+    items.push(['empty', html]);
   }
   const pos = timeline.scrollTop;
-  $('#messages').innerHTML = html;
+  patch($('#messages'), items);
   if (scroll) {
     toEnd();
     for (const img of document.querySelectorAll('.picture:not(.art) img')) {
       if (!img.complete) img.addEventListener('load', toEnd, { once: true });
     }
   } else timeline.scrollTop = pos;
+  KumoThreads.draw();
+  KumoMessages.paint();
 }
 function drawComposer() {
   KumoGroups.composer();
   const target = findMsg(replyId || editId);
   $('#context').innerHTML = target
-    ? `<span class="cut">${editId ? 'Modification du message' : 'Réponse à ' + esc(person(target.author).name)} · ${esc(target.text || target.image?.name)}</span>${button('cancel', 'X', 'Annuler', '', '', 16)}`
+    ? `<span class="cut">${esc(editId ? T('Modification du message') : TR('Réponse à {nom}', { nom: person(target.author).name }))} · ${esc((editId ? target.text : KumoMessages.plain(target.text)) || target.image?.name || KumoMedias.label(target))}</span>${button('cancel', 'X', 'Annuler', '', '', 16)}`
     : '';
   $('#file-preview').innerHTML = attachment
     ? `<img src="${attachment.url}" alt=""><span class="cut">${esc(attachment.name)}</span>${button('unfile', 'X', 'Retirer l’image', '', '', 16)}`
-    : '';
+    : KumoMedias.tray();
   $('.attach').disabled = !!editId;
-  draft.required = !attachment && !(editId && target?.image);
+  draft.required =
+    !attachment && !KumoMedias.count() && !(editId && (target?.image || KumoMedias.has(target)));
   autoSize();
   KumoSpaces.composer();
 }
@@ -387,14 +423,17 @@ function autoSize() {
 function render(scroll = false) {
   KumoActivity.sync();
   KumoSettings.sync();
+  KumoProgress.sync();
   drawSidebar();
   drawHeader();
   drawComposer();
   drawMessages(scroll);
   drawTyping();
+  KumoPage.sync();
 }
 function clearContext() {
   editId = replyId = attachment = null;
+  KumoMedias.clear();
   selectingImage++;
   draft.value = drafts[profileKey(cid)] || '';
   drawComposer();
@@ -402,6 +441,7 @@ function clearContext() {
 function go(s, c) {
   const entering = s && sid !== s;
   KumoCelebrate.dismiss();
+  KumoPanel.close();
   KumoActivity.close();
   if (!editId) drafts[profileKey(cid)] = draft.value;
   setTyping(false);
@@ -416,7 +456,6 @@ function go(s, c) {
   closePop();
   render(true);
   if (entering && !KumoGroups.isGroup()) KumoThemes.enterServer();
-  if (!sid && !home() && cryptoDM.status(cid).ask && !dialog.open) conversationChoice(cid);
 }
 function visitServer(id) {
   const s = data.servers.find((s) => s.id === id);
@@ -457,29 +496,79 @@ async function send(e) {
   const text = draft.value.trim(),
     editing = findMsg(editId),
     active = cid;
-  if (sending || (!text && !attachment && !editing?.image)) return;
-  const op = editing
-    ? { type: 'edit', id: editId, text }
-    : { type: 'post', text, image: attachment, channel: cid, reply: replyId };
-  if (!sid && !editing?.box) {
-    const mode = cryptoDM.status(cid);
-    if (!mode.ready) return privateSettings(cid);
-    if (mode.plain) op.plainId = mode.plainId;
+  if (!text && !attachment && !KumoMedias.count() && !editing?.image && !KumoMedias.has(editing)) return;
+  if (editing) {
+    if (sending) return;
+    sending = true;
+    const sent = await commit({ type: 'edit', id: editId, text, ...plainMode(editing), ...KumoMedias.names(text) });
+    sending = false;
+    if (sent && active === cid) {
+      clearContext();
+      setTyping(false);
+      drawMessages(atEnd());
+      drawSidebar();
+      draft.focus();
+    }
+    return;
   }
-  sending = true;
-  const sent = await commit(op);
-  sending = false;
-  if (sent && active === cid) {
-    if (!editing && text === '/sana') KumoCelebrate.play();
-    if (!editing && text === draft.value.trim()) delete drafts[profileKey(cid)];
-    else if (!editing) drafts[profileKey(cid)] = draft.value;
-    markRead(cid);
-    clearContext();
-    setTyping(false);
-    drawMessages(!editing || atEnd());
-    drawSidebar();
-    draft.focus();
-  }
+  if (!sid && !cryptoDM.status(cid).ready) return privateSettings(cid);
+  const named = KumoMedias.names(text);
+  const op = { type: 'post', text, image: attachment, channel: cid, reply: replyId, ...plainMode(), ...named };
+  outbox.push({
+    id: 'local-' + KumoStore.uuid(),
+    local: true,
+    op,
+    author: who,
+    channel: cid,
+    text,
+    image: attachment,
+    ...named,
+    uploads: KumoMedias.take(),
+    reply: replyId,
+    time: Date.now(),
+    reactions: {},
+  });
+  delete drafts[profileKey(cid)];
+  markRead(cid);
+  clearContext();
+  setTyping(false);
+  drawMessages(true);
+  draft.focus();
+  deliver();
+}
+function plainMode(editing) {
+  if (sid || editing?.box) return {};
+  const mode = cryptoDM.status(cid);
+  return mode.plain ? { plainId: mode.plainId } : {};
+}
+// Un seul envoi à la fois, dans l'ordre de saisie.
+function deliver() {
+  delivering ||= (async () => {
+    let m;
+    while ((m = outbox.find((m) => !m.error && KumoMedias.uploaded(m)))) {
+      let next;
+      try {
+        KumoMedias.bind(m);
+        next = await KumoStore.state(who, m.op, m.id);
+      } catch (e) {
+        m.error = e.message || 'Message non envoyé.';
+        // Les messages suivants attendent aussi, pour ne pas arriver dans le désordre.
+        for (const later of outbox)
+          if (later.channel === m.channel) later.error ||= 'En attente du message précédent.';
+        if (m.channel === cid) drawMessages(atEnd());
+        else notify('Un message n’a pas pu être envoyé. Rouvre la discussion pour réessayer.');
+        continue;
+      }
+      const scroll = atEnd();
+      outbox.splice(outbox.indexOf(m), 1);
+      adopt(next, true, scroll);
+      if (m.channel === cid) drawMessages(scroll);
+      if (m.op.text === '/sana' && m.channel === cid) KumoCelebrate.play(1, true);
+    }
+  })().finally(() => {
+    delivering = null;
+  });
+  return delivering;
 }
 function attach(file) {
   if (!file || editId) return;
@@ -507,12 +596,7 @@ function setTyping(active) {
   KumoStore.signal({ type: 'typing', who, cid, active });
 }
 function drawTyping() {
-  const names = [...typists.values()]
-    .filter((t) => t.cid === cid && t.who !== who && person(t.who))
-    .map((t) => person(t.who).name);
-  $('#typing').textContent = names.length
-    ? names.join(', ') + (names.length === 1 ? ' écrit…' : ' écrivent…')
-    : '';
+  KumoMessages.typing();
 }
 function enter(next) {
   if (next.needsEmail) {
@@ -566,7 +650,7 @@ function popup(target, html, cls = '', end = false) {
   pop.style.top = Math.max(9, Math.min(y, innerHeight - pop.offsetHeight - 9)) + 'px';
 }
 function option(act, glyph, label, id = '', cls = '') {
-  return `<button class="option ${cls}" data-act="${act}" data-id="${id}">${icon(glyph, 18)}${esc(label)}</button>`;
+  return `<button class="option ${cls}" data-act="${act}" data-id="${id}">${icon(glyph, 18)}${esc(T(label))}</button>`;
 }
 const emojiSections = [
   [
@@ -593,37 +677,6 @@ const emojiSections = [
   ],
 ].map(([name, list]) => [name, [...new Set(Array.from(list))]]);
 const recentEmojis = [];
-function emojiMenu(target, id) {
-  const sections = recentEmojis.length ? [['Récents', recentEmojis], ...emojiSections] : emojiSections;
-  const grid = (list) =>
-    list
-      .map(
-        (emoji) =>
-          `<button data-act="${id ? 'react' : 'insert'}" data-id="${id}" data-emoji="${emoji}">${emoji}</button>`,
-      )
-      .join('');
-  popup(
-    target,
-    `<h3>${id ? 'Ajouter une réaction' : 'Émojis'}</h3>
-      <div class="emoji-tabs">${sections.map(([name, list], i) => `<button aria-label="${name}" title="${name}" aria-pressed="${!i}">${list[0]}</button>`).join('')}</div>
-      <div class="emoji-name">${sections[0][0]}</div>
-      <div class="emoji-grid scroll">${grid(sections[0][1])}</div>
-      ${id || editId || !KumoSpaces.allowed('attach') ? '' : '<button class="emoji-gif option" data-act="gif"><b>GIF</b>Importer un GIF <small>3 Mo</small></button>'}`,
-    'emoji-menu',
-    true,
-  );
-  const tabs = pop.querySelectorAll('.emoji-tabs button');
-  tabs.forEach(
-    (tab, i) =>
-      (tab.onclick = () => {
-        tabs.forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
-        pop.querySelector('.emoji-name').textContent = sections[i][0];
-        const pane = pop.querySelector('.emoji-grid');
-        pane.innerHTML = grid(sections[i][1]);
-        pane.scrollTop = 0;
-      }),
-  );
-}
 function results(items, empty) {
   return items.length
     ? items
@@ -632,8 +685,8 @@ function results(items, empty) {
           const room = channels().find((c) => c.id === m.channel),
             p = person(m.author);
           return `<button class="result" data-act="result" data-id="${m.id}"><span class="byline">
-      ${face(p, 23)}${username(p)}<small class="cut">${room ? esc(nameOf(room)) : ''}</small><time>${clock(m.time)}</time></span>
-      <span class="snippet">${esc(m.text || m.image?.name)}</span></button>`;
+      ${face(p, 23)}${username(p)}<small class="cut">${room ? esc(nameOf(room)) : ''}</small><time>${esc(KumoMessages.stamp(m.time))}</time></span>
+      <span class="snippet">${esc(KumoMessages.plain(m.text) || m.image?.name || KumoMedias.label(m))}</span></button>`;
         })
         .join('')
     : '<p class="hint">' + esc(empty) + '</p>';
@@ -650,7 +703,7 @@ function searchResults() {
     .filter(
       (m) =>
         ids.includes(m.channel) &&
-        clean([m.text, m.image?.name, person(m.author).name].join(' ')).includes(lookup),
+        clean([m.text, m.image?.name, KumoMedias.label(m), person(m.author).name].join(' ')).includes(lookup),
     )
     .reverse();
   $('#results').innerHTML = results(items, 'Aucun message trouvé.');
@@ -661,7 +714,7 @@ function modal(title, body, cls = '') {
   dialog.innerHTML = `<div class="modal-head"><h2>${esc(title)}</h2>${button('close', 'X', 'Fermer')}</div>${body}`;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
-  if (cls !== 'pf-modal') dialog.querySelector('input:not([type=hidden],[type=radio]),select')?.focus();
+  if (!cls.includes('pf-modal')) dialog.querySelector('input:not([type=hidden],[type=radio]),select')?.focus();
 }
 function form(title, kind, fields, label, extra = '') {
   modal(
@@ -702,7 +755,7 @@ function browse() {
       .map(
         (s) => `<button class="option" data-act="join-server" data-id="${s.id}">
       <span class="kg-symbol">${KumoGroups.symbol(s)}</span><span class="cut">${esc(s.name)}</span>
-      <small>${s.members.includes(who) ? 'Ouvrir' : 'Rejoindre'}</small></button>`,
+      <small>${esc(T(s.members.includes(who) ? 'Ouvrir' : 'Rejoindre'))}</small></button>`,
       )
       .join('')}</div>
       <button class="secondary wide" data-act="invite-code">${icon('Compass', 18)}Rejoindre par code</button>
@@ -729,7 +782,7 @@ function voicePrompt(c) {
   if (!window.isSecureContext) return notify('Le vocal nécessite l’application ou une connexion HTTPS.');
   if (Voice.room === c.id) return;
   modal(
-    'Rejoindre « ' + c.name + ' »',
+    TR('Rejoindre « {nom} »', { nom: c.name }),
     `
     <p class="hint">Autorise le micro pour discuter avec les membres de ce salon.</p>
     <div class="form-actions"><button class="secondary" data-act="close">Annuler</button>
@@ -745,6 +798,7 @@ function startReply(id, editing = false) {
     replyId = null;
     editId = id;
     attachment = null;
+    KumoMedias.clear();
     draft.value = message.text;
   } else replyId = id;
   drawComposer();
@@ -809,20 +863,12 @@ document.addEventListener('click', async (e) => {
   }
   if (!data || same) return;
   const { act, id = '', emoji } = target.dataset;
-  if (
-    emoji &&
-    (act === 'insert' || act === 'react') &&
-    emojiSections.some(([, list]) => list.includes(emoji))
-  ) {
-    const index = recentEmojis.indexOf(emoji);
-    if (index !== -1) recentEmojis.splice(index, 1);
-    recentEmojis.unshift(emoji);
-    if (recentEmojis.length > 28) recentEmojis.pop();
-  }
   if (act.startsWith('kf-')) return KumoFriends.action(target);
   if (act.startsWith('kg-')) return KumoGroups.action(target);
   const other = person(Number(id));
   const m = findMsg(id);
+  if (act.startsWith('th-') || (m?.thread && ['reply', 'edit', 'result'].includes(act)))
+    return KumoThreads.act(target);
   switch (act) {
     case 'hide-drawers':
       hideDrawers();
@@ -848,7 +894,7 @@ document.addEventListener('click', async (e) => {
       if (data.serverConsole?.[sid]) KumoSpaces.settings('console');
       break;
     case 'admin':
-      if (data.moderation) KumoSettings.terminal();
+      KumoFounder.open();
       break;
     case 'activity':
       KumoActivity.open();
@@ -882,10 +928,14 @@ document.addEventListener('click', async (e) => {
           (KumoSpacesModel.can(server(), who, 'invite')
             ? option('add-member', 'UserRoundPlus', 'Ajouter un membre')
             : '') +
-          option('kg-settings', 'Settings', 'Paramètres du serveur') +
+          (KumoMedias.mayManage(server()) ? option('server-emojis', 'Smile', KumoI18n.t('Émojis et stickers')) : '') +
+          '<hr>' +
           option('mark', 'CheckCheck', 'Tout marquer comme lu') +
-          option('browse', 'Compass', 'Explorer les serveurs'),
+          option('kg-settings', 'Settings', 'Paramètres du serveur'),
       );
+      break;
+    case 'server-emojis':
+      KumoMedias.manage(sid);
       break;
     case 'mark':
       for (const c of channels()) markRead(c.id);
@@ -898,10 +948,10 @@ document.addEventListener('click', async (e) => {
       KumoSpaces.join();
       break;
     case 'add-category':
-      KumoSpaces.editCategory();
+      KumoSpaceSettings.category();
       break;
     case 'add-channel':
-      KumoSpaces.editChannel(null, id);
+      KumoSpaceSettings.room(null, id);
       break;
     case 'add-member':
       if (KumoGroups.isGroup()) KumoGroups.invite();
@@ -941,7 +991,7 @@ document.addEventListener('click', async (e) => {
     case 'unfriend':
       modal(
         'Retirer cet ami ?',
-        `<p class="hint">La conversation avec ${esc(other.name)} restera masquée jusqu’à ce que vous soyez à nouveau amis.</p><div class="form-actions"><button data-act="close" class="secondary">Annuler</button><button class="primary" data-act="remove-friend" data-id="${id}">Retirer</button></div>`,
+        `<p class="hint">${esc(TR('La conversation avec {nom} restera masquée jusqu’à ce que vous soyez à nouveau amis.', { nom: other.name }))}</p><div class="form-actions"><button data-act="close" class="secondary">Annuler</button><button class="primary" data-act="remove-friend" data-id="${id}">Retirer</button></div>`,
       );
       break;
     case 'accept':
@@ -966,7 +1016,7 @@ document.addEventListener('click', async (e) => {
       if (await commit({ type: 'member', server: sid, member: other.id })) {
         dialog.close();
         render(atEnd());
-        notify(other.name + ' a rejoint le serveur.');
+        notify(TR('{nom} a rejoint le serveur.', { nom: other.name }));
       }
       break;
     case 'browse':
@@ -994,6 +1044,7 @@ document.addEventListener('click', async (e) => {
         Voice.muted = false;
       } else Voice.muted = !Voice.muted;
       Voice.update();
+      KumoSounds.call(Voice.muted ? 'mute' : 'unmute');
       notify(
         Voice.muted ? 'Micro coupé' : Voice.room ? 'Micro actif' : 'Micro activé pour le prochain appel',
       );
@@ -1002,14 +1053,19 @@ document.addEventListener('click', async (e) => {
       if (Voice.locked('sound')) break;
       Voice.deaf = !Voice.deaf;
       Voice.update();
+      KumoSounds.call(Voice.deaf ? 'deafen' : 'undeafen');
       notify(Voice.deaf ? 'Son et micro coupés' : 'Son activé');
+      break;
+    case 'dm-call':
+      await KumoCalls.call(dm(who,Number(id)));
       break;
     case 'voice':
       voicePrompt(channels().find((c) => c.id === id));
       break;
     case 'connect':
       dialog.close();
-      await Voice.join(id, who);
+      if (await KumoSpaceSettings.seat(id)) await Voice.join(id, who);
+      if (Voice.room === id && !dialog.open) KumoRoom.open(id);
       break;
     case 'leave':
       Voice.stop();
@@ -1035,7 +1091,7 @@ document.addEventListener('click', async (e) => {
     case 'search':
       query = '';
       modal(
-        sid ? 'Rechercher dans ' + server().name : 'Rechercher dans la conversation',
+        sid ? TR('Rechercher dans {nom}', { nom: server().name }) : 'Rechercher dans la conversation',
         '<div class="filter">' +
           icon('Search', 19) +
           '<input type="search" aria-label="Rechercher un message" id="query" placeholder="Message ou pseudo…" autocomplete="off"></div><div id="results"></div>',
@@ -1068,36 +1124,11 @@ document.addEventListener('click', async (e) => {
       toEnd();
       break;
     case 'image':
-      modal(
-        m.image.name,
-        `<img src="${m.image.url}" alt="${esc(m.image.name)}"><a class="download" href="${m.image.url}" download="${esc(m.image.url.startsWith('assets/') ? 'coucher-de-soleil.webp' : m.image.name)}">${icon('Download', 16)}Télécharger</a>`,
-        'lightbox',
-      );
+      KumoMedias.view(id, Number(target.dataset.index) || 0);
       break;
     case 'emoji':
     case 'reactions':
-      emojiMenu(target, id);
-      break;
-    case 'gif': {
-      if (editId || !KumoSpaces.allowed('attach')) return;
-      const picker = document.createElement('input');
-      const room = cid;
-      picker.type = 'file';
-      picker.accept = 'image/gif';
-      picker.onchange = () => {
-        if (room !== cid || !picker.files.length) return;
-        if (picker.files[0].type !== 'image/gif') return notify('Choisis un fichier GIF.');
-        attach(picker.files[0]);
-      };
-      picker.click();
-      break;
-    }
-    case 'insert':
-      if (draft.value.length + emoji.length - (draft.selectionEnd - draft.selectionStart) > draft.maxLength)
-        return notify('Ton message atteint la limite de caractères.');
-      draft.focus();
-      draft.setRangeText(emoji, draft.selectionStart, draft.selectionEnd, 'end');
-      draft.dispatchEvent(new Event('input', { bubbles: true }));
+      KumoPanel.open(target, id);
       break;
     case 'react':
       await updateMessage({ type: 'react', id, emoji });
@@ -1106,11 +1137,14 @@ document.addEventListener('click', async (e) => {
       popup(
         target,
         (KumoSpaces.allowed('write') ? option('reply', 'Reply', 'Répondre', id) : '') +
-          (KumoSpaces.allowed('pin')
+          KumoThreads.option(m) +
+          (KumoSpaces.allowed('pin') && !m.thread
             ? option('pin', m.pinned ? 'PinOff' : 'Pin', m.pinned ? 'Désépingler' : 'Épingler', id)
             : '') +
           (m.text && !m.locked ? option('copy', 'Copy', 'Copier le texte', id) : '') +
-          (m.author !== who && sid && (me().admin || KumoSpacesModel.can(server(), who, 'moderate'))
+          (m.author !== who && sid && (me().admin ||
+            KumoSpacesModel.can(server(), who, 'moderate') ||
+            (me().moderator && !KumoGroups.isGroup() && !person(m.author)?.admin && !person(m.author)?.moderator))
             ? option('delete', 'Trash2', 'Modérer ce message', id, 'danger')
             : '') +
           (m.author === who
@@ -1155,6 +1189,21 @@ document.addEventListener('click', async (e) => {
         id,
       );
       break;
+    case 'resend':
+      // Reprendre depuis ce message avec ceux qui le suivent dans la discussion.
+      for (const item of outbox) if (item.channel === cid && item.error) {
+          delete item.error;
+          KumoMedias.resume(item);
+        }
+      drawMessages(atEnd());
+      deliver();
+      break;
+    case 'discard': {
+      const i = outbox.findIndex((item) => item.id === id);
+      if (i >= 0) KumoMedias.abandon(outbox.splice(i, 1)[0]);
+      drawMessages(atEnd());
+      break;
+    }
     case 'cancel':
       if (editId) clearContext();
       else {
@@ -1173,19 +1222,19 @@ document.addEventListener('click', async (e) => {
   }
 });
 $('#file').addEventListener('change', (e) => {
-  attach(e.target.files[0]);
+  if (!KumoMedias.attach(e.target.files)) attach(e.target.files[0]);
   e.target.value = '';
 });
 draft.addEventListener('paste', (e) => {
   if (e.clipboardData.files.length) {
     e.preventDefault();
-    attach(e.clipboardData.files[0]);
+    if (!KumoMedias.attach(e.clipboardData.files)) attach(e.clipboardData.files[0]);
   }
 });
 $('#chat').addEventListener('dragover', (e) => e.preventDefault());
 $('#chat').addEventListener('drop', (e) => {
   e.preventDefault();
-  attach(e.dataTransfer.files[0]);
+  if (!KumoMedias.attach(e.dataTransfer.files)) attach(e.dataTransfer.files[0]);
 });
 $('#composer').addEventListener('submit', send);
 draft.addEventListener('input', () => {
@@ -1202,7 +1251,7 @@ draft.addEventListener('keydown', (e) => {
     e.preventDefault();
     $('#composer').requestSubmit();
   }
-  if (e.key === 'ArrowUp' && !draft.value && !attachment && !replyId && !editId) {
+  if (e.key === 'ArrowUp' && !draft.value && !attachment && !KumoMedias.count() && !replyId && !editId) {
     const previous = msgs().findLast((m) => m.author === who && !m.poll && !m.locked);
     if (previous) {
       e.preventDefault();
@@ -1212,7 +1261,7 @@ draft.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (!data || document.querySelector('dialog[open]')) return;
-  if (!home() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+  if (!home() && KumoShortcuts.is('search', e)) {
     e.preventDefault();
     $('.search').click();
   }
@@ -1220,7 +1269,7 @@ document.addEventListener('keydown', (e) => {
     if (!pop.hidden) closePop();
     else if (app.matches('.left-open,.right-open')) hideDrawers();
     else if (editId || replyId) $('#context button')?.click();
-    else if (attachment) $('#file-preview button')?.click();
+    else if (attachment || KumoMedias.count()) $('#file-preview button')?.click();
   }
 });
 timeline.addEventListener('scroll', () => {
@@ -1241,7 +1290,100 @@ for (const mq of [narrow, mobile])
   mq.addEventListener('change', () => {
     if (data) hideDrawers();
   });
-KumoStore.on(async (msg) => {
+// Remplace l'instantané affiché, après un envoi ou une notification du serveur.
+function adopt(next, presence = false, scroll = atEnd()) {
+  if (next.revision < data.revision) return;
+  if (next.revision === data.revision) {
+    if (presence) {
+      data = next;
+      KumoActivity.sync();
+      drawSidebar();
+      drawHeader();
+    }
+    return;
+  }
+  const previousIncoming = incoming().length;
+  const newest = data.messages.at(-1)?.time || 0;
+  const last = next.messages.findLast(
+    (m) => m.author !== who && !m.thread && m.time >= newest && !findMsg(m.id),
+  );
+  const arrived = KumoAlerts.arrived(next);
+  const fresh = !!last;
+  const celebrate = next.messages
+    .slice(-12)
+    .filter(
+      (m) =>
+        m.channel === cid &&
+        m.text === '/sana' &&
+        !m.edited &&
+        m.author !== who &&
+        !next.settings.blocked.includes(m.author) &&
+        !findMsg(m.id) &&
+        m.time >= Date.now() - 12000,
+    ).length;
+  data = next;
+  KumoAlerts.show(arrived);
+  if (KumoGroups.reconcile()) return;
+  if (!home() && !sid && !allDms().some((p) => dm(who, p.id) === cid)) {
+    dialog.close();
+    go('', 'friends');
+    return;
+  }
+  if (data.settings.friendAlerts && incoming().length > previousIncoming)
+    notify('Nouvelle demande d’ami.');
+  if (
+    data.settings.notifications &&
+    !data.settings.blocked.includes(last?.author) &&
+    fresh &&
+    last.channel !== cid &&
+    !muted[profileKey(last.channel)] &&
+    me().status !== 'busy'
+  ) {
+    const c = data.servers
+      .filter((s) => s.members.includes(who))
+      .flatMap((s) => s.channels)
+      .find((c) => c.id === last.channel);
+    if (data.settings.sounds) KumoSettings.tone();
+    if (c || last.channel === dm(who, last.author))
+      notify(
+        TR(c ? '{nom} dans {salon}' : '{nom} en privé', { nom: person(last.author).name, salon: nameOf(c) }) +
+          ' · ' +
+          (!data.settings.previews
+            ? T('Nouveau message')
+            : last.encrypted
+              ? T('Message chiffré')
+              : (KumoMessages.plain(last.text) || KumoMedias.label(last) || T('Image')).slice(0, 60)),
+      );
+  }
+  markRead(cid);
+  if ((editId || replyId) && !findMsg(editId || replyId)) clearContext();
+  render(scroll);
+  if (celebrate) KumoCelebrate.play(celebrate);
+  if (dialog.open && $('#query')) searchResults();
+}
+// Les notifications rapprochées sont regroupées : une seule lecture à la fois.
+let refreshing = false,
+  stale = null;
+async function refresh(presence) {
+  stale = { presence: presence || stale?.presence };
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    while (stale) {
+      // La réponse d'un envoi contient déjà les nouveautés. L'attendre évite un doublon.
+      if (delivering && !outbox.some((m) => !m.error && m.image)) await delivering;
+      const wanted = stale;
+      stale = null;
+      adopt(await KumoStore.state(), wanted?.presence);
+    }
+  } catch {
+    stale = null;
+    notify('Synchronisation interrompue.');
+  } finally {
+    refreshing = false;
+  }
+}
+KumoStore.on((msg) => {
   if (msg.type === 'upgrade') return KumoRelease.requireUpdate(msg.release);
   if (!data) return;
   if (msg.type === 'signed-out') {
@@ -1256,79 +1398,8 @@ KumoStore.on(async (msg) => {
     notify('Connexion interrompue. Nouvelle tentative en cours…');
     return;
   }
-  if (msg.type === 'refresh') {
-    try {
-      const next = await KumoStore.state();
-      if (next.revision < data.revision) return;
-      if (next.revision === data.revision) {
-        if (msg.presence) {
-          data = next;
-          KumoActivity.sync();
-          drawSidebar();
-          drawHeader();
-        }
-        return;
-      }
-      const previousIncoming = incoming().length;
-      const scroll = atEnd(),
-        last = next.messages.at(-1);
-      const fresh = last && !findMsg(last.id);
-      const celebrate = next.messages
-        .slice(-12)
-        .some(
-          (m) =>
-            m.channel === cid &&
-            m.text === '/sana' &&
-            !m.edited &&
-            m.author !== who &&
-            !next.settings.blocked.includes(m.author) &&
-            !findMsg(m.id) &&
-            m.time >= Date.now() - 12000,
-        );
-      data = next;
-      if (KumoGroups.reconcile()) return;
-      if (!home() && !sid && !allDms().some((p) => dm(who, p.id) === cid)) {
-        dialog.close();
-        go('', 'friends');
-        return;
-      }
-      if (data.settings.friendAlerts && incoming().length > previousIncoming)
-        notify('Nouvelle demande d’ami.');
-      if (
-        data.settings.notifications &&
-        !data.settings.blocked.includes(last?.author) &&
-        fresh &&
-        last.channel !== cid &&
-        last.author !== who &&
-        !muted[profileKey(last.channel)] &&
-        me().status !== 'busy'
-      ) {
-        const c = data.servers
-          .filter((s) => s.members.includes(who))
-          .flatMap((s) => s.channels)
-          .find((c) => c.id === last.channel);
-        if (data.settings.sounds) KumoSettings.tone();
-        if (c || last.channel === dm(who, last.author))
-          notify(
-            person(last.author).name +
-              (c ? ' dans ' + nameOf(c) : ' en privé') +
-              ' · ' +
-              (!data.settings.previews
-                ? 'Nouveau message'
-                : last.encrypted
-                  ? 'Message chiffré'
-                  : (last.text || 'Image').slice(0, 60)),
-          );
-      }
-      markRead(cid);
-      if ((editId || replyId) && !findMsg(editId || replyId)) clearContext();
-      render(scroll);
-      if (celebrate) KumoCelebrate.play();
-      if (dialog.open && $('#query')) searchResults();
-    } catch {
-      notify('Synchronisation interrompue.');
-    }
-  }
+  if (msg.type === 'reconnected') return notify('Connexion rétablie.');
+  if (msg.type === 'refresh') return refresh(msg.presence);
   if (msg.type === 'typing') {
     clearTimeout(typists.get(msg.from)?.timeout);
     if (!msg.active) typists.delete(msg.from);

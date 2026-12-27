@@ -1,6 +1,7 @@
 'use strict';
 // Aucune préférence privée ne transite dans une fiche publique.
 const KumoCommunity = (() => {
+  const extras = typeof module === 'undefined' ? KumoProfileModel : require('./profile-model.js');
   const languages = Object.freeze({
     fr: 'Français',
     en: 'Anglais',
@@ -24,6 +25,7 @@ const KumoCommunity = (() => {
     shareActivity: false,
     typing: true,
     showOnline: true,
+    bubbleFriends: false,
     notifications: true,
     friendAlerts: true,
     previews: true,
@@ -36,11 +38,15 @@ const KumoCommunity = (() => {
     largeText: false,
     enterSend: true,
     clock24: true,
+    systemAlerts: true,
+    systemContent: true,
     muteJoin: false,
     echo: true,
     noise: true,
     gain: true,
     volume: 80,
+    callSounds: true,
+    callEffects: true,
   };
   const ensure = (ok, reason = 'Action indisponible.') => {
     if (!ok) throw Error(reason);
@@ -55,6 +61,10 @@ const KumoCommunity = (() => {
   function admin(s, id) {
     return active(s, id) && id === (s.founderId ?? 0) && s.founderVerified === true;
   }
+  // Nommé par le fondateur, sans aucun droit sur lui ni sur les autres modérateurs.
+  function moderator(s, id) {
+    return active(s, id) && s.people[id].moderator === true && !admin(s, id);
+  }
   // Les politiques sont communes à cet hôte, indépendantes des rôles de chaque serveur.
   const rules = Object.freeze({
     registrations: 'Inscriptions',
@@ -63,7 +73,7 @@ const KumoCommunity = (() => {
     groups: 'Création de groupes',
     invitations: 'Invitations et codes',
     posting: 'Écriture dans les salons et groupes',
-    images: 'Images en pièce jointe',
+    images: 'Images et fichiers joints',
     polls: 'Création de sondages',
     reactions: 'Réactions',
     pins: 'Épinglage de messages',
@@ -94,7 +104,7 @@ const KumoCommunity = (() => {
   function guard(s, who, op) {
     if (admin(s, who)) return;
     const requireRule = (key) =>
-      ensure(permitted(s, who, key), rules[key] + ' · option désactivée par l’administration.');
+      ensure(permitted(s, who, key), '{libelle} · option désactivée par l’administration.'.replace('{libelle}', rules[key]));
     if (op.type === 'profile' && !permitted(s, who, 'profiles')) {
       // Même sous restriction, le membre garde la possibilité de masquer sa présence.
       const user = s.people[who];
@@ -132,12 +142,12 @@ const KumoCommunity = (() => {
       (['group', 'server'].includes(op.type) && op.members?.length)
     )
       requireRule('invitations');
-    if (!['post', 'edit', 'poll', 'react', 'vote', 'pin', 'close-poll'].includes(op.type)) return;
+    if (!['post', 'edit', 'poll', 'react', 'vote', 'pin', 'close-poll', 'thread-create', 'thread-edit'].includes(op.type)) return;
     const now = Date.now();
     const until = s.timeouts?.[who];
     if (until > now)
       throw Error(
-        'Envoi suspendu temporairement. Réessaie dans ' + Math.ceil((until - now) / 60000) + ' min.',
+        'Envoi suspendu temporairement. Réessaie dans {n} min.'.replace('{n}', Math.ceil((until - now) / 60000)),
       );
     const sends = op.type === 'post' || op.type === 'poll';
     const channel = sends ? op.channel : s.messages.find((m) => m.id === op.id)?.channel;
@@ -149,16 +159,16 @@ const KumoCommunity = (() => {
     if (space?.readOnly) throw Error('Cet espace a été placé en lecture seule par l’administration.');
     if (op.type === 'react') requireRule('reactions');
     if (op.type === 'poll') requireRule('polls');
-    if (op.type === 'post' && op.image) requireRule('images');
+    if (op.type === 'post' && (op.image || op.files?.length || op.gif)) requireRule('images');
     if (sends && space?.slow) {
       const remaining = (s.spacePosts?.[space.id]?.[who] || 0) + space.slow * 1000 - now;
       if (remaining > 0)
-        throw Error('Mode lent de cet espace · réessaie dans ' + Math.ceil(remaining / 1000) + ' s.');
+        throw Error('Mode lent de cet espace · réessaie dans {n} s.'.replace('{n}', Math.ceil(remaining / 1000)));
     }
     if (sends && s.policy?.slow) {
       const last = s.lastPost?.[who] || 0;
       const remaining = last + s.policy.slow * 1000 - now;
-      if (remaining > 0) throw Error('Mode lent · réessaie dans ' + Math.ceil(remaining / 1000) + ' s.');
+      if (remaining > 0) throw Error('Mode lent · réessaie dans {n} s.'.replace('{n}', Math.ceil(remaining / 1000)));
     }
   }
   function recordPost(s, who, op) {
@@ -264,20 +274,24 @@ const KumoCommunity = (() => {
       bannerY: p.bannerY ?? 50,
       bannerZoom: p.bannerZoom ?? 100,
       pronouns: limited ? '' : p.pronouns || '',
-      hearts: Number.isInteger(p.hearts) ? Math.min(3, Math.max(0, p.hearts)) : 0,
+      hearts: admin(s, p.id) ? 3 : Number.isInteger(p.hearts) ? Math.min(3, Math.max(0, p.hearts)) : 0,
       bio: limited ? '' : p.bio || '',
       langue: p.langue || 'fr',
       createdAt: p.createdAt || null,
       trackedAt: p.trackedAt || null,
       admin: admin(s, p.id),
-      betaTester: !!p.betaTester,
-      ogAt: p.ogAt || null,
+      moderator: moderator(s, p.id),
+      grants: (p.grants || []).filter((g) => typeof g === 'string'),
+      betaTester: !!p.betaTester || !!p.grants?.includes('beta'),
+      ogAt: p.ogAt || (p.grants?.includes('og') && p.grantedAt?.og) || null,
       langueAt: p.langueAt || null,
       adminAt: p.adminAt || null,
+      ...extras.visible(s, who, p, { own, hidden, limited, prefs: privatePrefs }),
     };
   }
   function directory(s, who) {
     const meta = {
+      ...extras.directory(s, who),
       activityAllowed: permitted(s, who, 'activity'),
       settings: settings(s, who),
       locale: s.people[who].locale || '',
@@ -358,7 +372,8 @@ const KumoCommunity = (() => {
     list(s, a, 'favorites', b, false);
     list(s, b, 'favorites', a, false);
   }
-  function apply(s, who, op, spaces) {
+  // authorized : la matrice de admin-model.js a déjà validé ce modérateur pour cette action.
+  function apply(s, who, op, spaces, authorized = false) {
     const id = op.member;
     if (op.type === 'preferences') {
       const patch = {};
@@ -393,7 +408,7 @@ const KumoCommunity = (() => {
       }
       return;
     }
-    ensure(op.type === 'moderate' && admin(s, who), 'Accès réservé à l’administration.');
+    ensure(op.type === 'moderate' && (admin(s, who) || authorized), 'Accès réservé à l’administration.');
     let description = '';
     if (op.action === 'policy') {
       const key = op.key;
@@ -459,7 +474,7 @@ const KumoCommunity = (() => {
         target.langue = code;
         description = 'Badge de langue modifié';
       } else if (op.action === 'role') {
-        throw Error('Le rôle ADMIN est réservé au fondateur.');
+        throw Error('Le rôle de fondateur ne se transmet pas.');
       } else {
         ensure(id !== who && !admin(s, id), 'Ce compte est protégé.');
         if (op.action === 'permission') {
@@ -473,7 +488,7 @@ const KumoCommunity = (() => {
           description = (op.value ? 'Fin de restriction · ' : 'Restriction · ') + rules[op.key];
         } else if (op.action === 'timeout') {
           ensure(active(s, id) && !admin(s, id), 'Ce compte est protégé.');
-          ensure([0, 10, 60, 1440, 10080].includes(op.minutes), 'Durée non prise en charge.');
+          ensure([0, 10, 60, 1440, 10080, 43200].includes(op.minutes), 'Durée non prise en charge.');
           const timeouts = (s.timeouts ||= {});
           if (op.minutes) timeouts[id] = Date.now() + op.minutes * 60000;
           else delete timeouts[id];
@@ -501,12 +516,17 @@ const KumoCommunity = (() => {
             photo: 'Photo',
             banner: 'Bannière',
             activity: 'Activité',
+            bubble: 'Bulle du jour',
+            games: 'Jeux favoris',
           };
           ensure(typeof op.key === 'string' && Object.hasOwn(fields, op.key));
-          target[op.key] = '';
+          if (['bubble', 'games'].includes(op.key)) delete target[op.key];
+          else target[op.key] = '';
           description = 'Retrait du profil · ' + fields[op.key];
         } else if (op.action === 'clear-profile') {
           Object.assign(target, { pronouns: '', bio: '', photo: '', banner: '', activity: '' });
+          delete target.bubble;
+          delete target.games;
           description = 'Retrait des éléments du profil';
         } else if (op.action === 'remove') {
           const space = s.servers.find((x) => x.id === op.server);
@@ -542,7 +562,7 @@ const KumoCommunity = (() => {
         time: Date.now(),
       },
       ...(s.moderationLog || []),
-    ].slice(0, 100);
+    ].slice(0, 400);
   }
   // Chaque commande est traduite en une opération de modération ordinaire puis revalidée par apply.
   function command(m, line, who) {
@@ -565,7 +585,7 @@ const KumoCommunity = (() => {
       };
     }
     if (cmd === 'lent') {
-      ensure(!value && slowValues.map(String).includes(arg), 'Durée en secondes · ' + slowValues.join(', '));
+      ensure(!value && slowValues.map(String).includes(arg), 'Durée en secondes · {liste}'.replace('{liste}', slowValues.join(', ')));
       return {
         action: 'policy',
         key: 'slow',
@@ -618,6 +638,7 @@ const KumoCommunity = (() => {
     language,
     active,
     admin,
+    moderator,
     rules,
     slowValues,
     permitted,

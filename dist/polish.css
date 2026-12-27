@@ -1,0 +1,149 @@
+/* Interface générale : moins de traits, une hiérarchie plus nette, les mêmes repères.
+   Galaxy garde son dessin d'origine : ses écrans ne sont visés par aucune de ces règles. */
+#popover hr {
+  height: 1px;
+  margin: 6px 11px;
+  border: 0;
+  background: var(--line);
+}
+#popover hr:is(:first-child, :last-child) {
+  display: none;
+}
+/* Zone tactile élargie sans changer le dessin des icônes */
+@media (max-width: 760px) {
+  :where(#app .icon) {
+    position: relative;
+  }
+  #app .icon:not(.send)::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 40px;
+    height: 40px;
+    transform: translate(-50%, -50%);
+  }
+}
+:root:not([data-theme='galaxy']) {
+  & #top {
+    border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  /* Titres de section en casse normale : on lit des mots, pas des étiquettes. */
+  & :is(.category, .kf-section h2, .kf-section-title, .st-side nav small, .st-section h3, .st-caption) {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.82rem;
+    font-weight: 660;
+  }
+  & .channel {
+    margin-block: 2px;
+    font-weight: 540;
+  }
+  & .channel:not(.active, .unread) {
+    color: var(--soft);
+  }
+  & .channel.unread {
+    font-weight: 740;
+  }
+  /* Liste d'amis : des lignes respirantes, sans filets. */
+  & .kf-row {
+    margin-inline: -12px;
+    padding: 9px 12px;
+    border-bottom: 0;
+    border-radius: calc(var(--corner) + 4px);
+  }
+  & .kf-row:is(:hover, :focus-within) {
+    background: var(--hover);
+  }
+  & .kf-row > .kf-row-actions .icon {
+    background: transparent;
+  }
+  & .kf-row > .kf-row-actions .icon:hover {
+    background: var(--interactive);
+  }
+  & #friends .kumo-online {
+    margin-block: 10px 0;
+    padding-block: 9px;
+    font-size: 0.89rem;
+    font-weight: 620;
+    background: none;
+  }
+  & #friends .kumo-online:hover {
+    background: var(--hover);
+  }
+  /* Messages */
+  & .date::before,
+  & .date::after {
+    opacity: 0.6;
+  }
+  & .msg:is(:hover, :focus-within) {
+    background: color-mix(in srgb, var(--raised) 52%, transparent);
+  }
+  & .msg-actions {
+    top: -15px;
+    padding: 3px;
+    border-radius: min(12px, calc(var(--corner) + 3px));
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--shade) 22%, transparent);
+  }
+  & .react {
+    border-radius: 14px;
+  }
+  & #composer {
+    border-radius: min(18px, calc(var(--corner) + 6px));
+  }
+  /* États vides : le nuage de Kumo porte l'icône. */
+  & .kf-blank {
+    gap: 7px;
+  }
+  & .kf-blank > svg {
+    box-sizing: content-box;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 10px;
+    padding: 34px 41px 22px;
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+    -webkit-mask: none;
+    clip-path: path('M24 84C-6 84 -3 48 22 45C22 12 66 0 80 26C96 20 108 32 106 47C124 54 116 84 94 84Z');
+  }
+  & .kf-blank p {
+    max-width: 40ch;
+  }
+  & .empty {
+    text-align: center;
+  }
+  & .empty > .avatar {
+    margin: -58px auto 0;
+    position: relative;
+    outline: 6px solid var(--main);
+  }
+  & .empty .panorama {
+    margin-bottom: 22px;
+  }
+  /* Menus et fenêtres */
+  & #popover {
+    padding: 6px;
+    border-radius: min(15px, calc(var(--corner) + 5px));
+  }
+  & .option {
+    min-height: 38px;
+    border-radius: min(10px, var(--corner));
+    font-weight: 540;
+  }
+  & .option.danger:hover {
+    background: color-mix(in srgb, var(--error) 13%, transparent);
+  }
+  & .st-set {
+    border-color: transparent;
+  }
+  & .st-side button svg {
+    opacity: 0.82;
+  }
+}
+@media (max-width: 760px) {
+  :root:not([data-theme='galaxy']) :is(.channel, .option, .kf-thread, #members .add-first) {
+    min-height: 42px;
+  }
+  :root:not([data-theme='galaxy']) .kf-row {
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+}

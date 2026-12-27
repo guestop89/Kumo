@@ -1,0 +1,12 @@
+{$KUMO_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 7MB
+	}
+	# Les réponses privées ne sont pas compressées, seulement les fichiers de l'application.
+	@fichiers not path /api/* /fichiers/* /gifs/*
+	encode @fichiers zstd gzip
+	reverse_proxy kumo:8080 {
+		flush_interval -1
+	}
+}

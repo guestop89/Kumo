@@ -76,7 +76,7 @@
 [data-palette='liquid'] {
   color-scheme: light;
   --type: Quicksand, sans-serif;
-  --theme-image: url(assets/themes/liquid-wall.webp);
+  --theme-image: url(assets/themes/liquid-decor.svg);
   --rail: #c2e9fa;
   --side: #d7f4ff;
   --main: #edfaff;
@@ -104,7 +104,7 @@
 [data-palette='dark-matter'] {
   --type: Manrope, sans-serif;
   --display: 'Grenze Gotisch', Georgia, serif;
-  --theme-image: url(assets/themes/dark-matter-wall.webp);
+  --theme-image: url(assets/themes/dark-matter-decor.svg);
   --rail: #030107;
   --side: #0d0819;
   --main: #07040e;
@@ -129,7 +129,7 @@
 [data-palette='light'] {
   color-scheme: light;
   --type: Inter, system-ui, sans-serif;
-  --theme-image: url(assets/themes/light-wall.webp);
+  --theme-image: url(assets/themes/light-decor.svg);
   --rail: #e3e7ed;
   --side: #f2f4f7;
   --main: #fafbfc;
@@ -154,29 +154,55 @@
 [data-palette='save'] {
   --type: system-ui, sans-serif;
   --theme-image: none;
-  --rail: #101615;
-  --side: #161d1c;
-  --main: #1b2422;
-  --raised: #232e2a;
-  --outline: #4c6158;
+  --rail: #0e1413;
+  --side: #151c1a;
+  --main: #1a2220;
+  --raised: #24302c;
+  --outline: #5a7268;
   --white: #fcfffe;
-  --text: #edf3ee;
-  --soft: #cfddd4;
-  --sub: #abbfb8;
+  --text: #eff5f1;
+  --soft: #d2dfd8;
+  --sub: #b0c3bb;
   --accent: #a3e4c2;
   --action: #97ddbf;
-  --selected: #344c43;
+  --selected: #2f463d;
   --mint: #69efaa;
   --secondary-accent: #83b1af;
-  --theme-ink: #112d22;
+  --theme-ink: #0f281e;
   --theme-gradient: var(--action);
+  --decor-max: 0%;
   --corner: 6px;
   --card-radius: 10px;
+}
+[data-theme='nuit'],
+[data-palette='nuit'] {
+  --type: Inter, system-ui, sans-serif;
+  --theme-image: none;
+  --rail: #121213;
+  --side: #19191b;
+  --main: #1f1f21;
+  --raised: #29292c;
+  --outline: #4a4a50;
+  --white: #fafafa;
+  --text: #e9e9eb;
+  --soft: #cdcdd2;
+  --sub: #a8a8b0;
+  --accent: #b9c2f5;
+  --action: #c4cbf2;
+  --selected: #34343a;
+  --mint: #7fd6ab;
+  --secondary-accent: #8f8f99;
+  --theme-ink: #17171c;
+  --theme-gradient: var(--action);
+  --shade: #000;
+  --decor-max: 0%;
+  --corner: 8px;
+  --card-radius: 12px;
 }
 [data-theme='neko'],
 [data-palette='neko'] {
   --type: Nunito, sans-serif;
-  --theme-image: url(assets/themes/neko-wall.webp);
+  --theme-image: url(assets/themes/neko-decor.svg);
   --rail: #19141f;
   --side: #241e2e;
   --main: #2b2334;
@@ -545,9 +571,6 @@ form[data-kind='delete'] .primary {
 .count {
   color: var(--main);
 }
-[data-theme='light'] .username {
-  color: color-mix(in oklab, var(--color, var(--text)) 25%, var(--white));
-}
 .faded .username {
   color: var(--soft);
 }
@@ -763,144 +786,6 @@ label select {
     0 28px 84px #00082755,
     inset 0 1px #fff1;
 }
-:is([data-theme='liquid'], [data-theme='light']) :is(.empty .panorama, .username) {
-  color: var(--white);
-  text-shadow: none;
-}
-[data-theme='liquid'] :is(.brand, .gate-foot) {
-  color: white;
-  text-shadow: 0 2px 6px #002b69;
-}
-[data-theme='liquid'] .gate-foot button {
-  color: white;
-  background: #004073a6;
-}
-[data-theme='liquid'] #app {
-  background: var(--theme-image) 28% center/cover;
-}
-[data-theme='liquid']
-  :is(#sidebar, #servers, #top, #members, #account, #composer, .access, dialog, #popover) {
-  border-color: #fffc;
-  backdrop-filter: blur(19px) saturate(1.12);
-  box-shadow:
-    inset 0 1px 2px #fffd,
-    inset 0 -2px 3px #0185ae21,
-    0 6px 24px #004a8721;
-}
-[data-theme='liquid'] :is(#sidebar, #members, #top, #account) {
-  background: #e5faffbc;
-}
-[data-theme='liquid'] #servers {
-  background: #a9deffad;
-}
-[data-theme='liquid'] #composer {
-  background: #ffffffbf;
-}
-[data-theme='liquid'] .access {
-  border-width: 2px;
-}
-[data-theme='liquid'] .entry {
-  background: #ffffffad;
-  box-shadow: inset 0 2px 4px #00618026;
-}
-[data-theme='liquid'] .channel.active {
-  background: linear-gradient(#fff9, #bbecff);
-  box-shadow: inset 0 0 0 1px white;
-}
-[data-theme='liquid'] :is(.primary, .send) {
-  border: 1px solid #006090;
-  box-shadow:
-    inset 0 1px #ffffffcc,
-    inset 0 -2px 8px #2cfefa88,
-    0 3px 4px #005c8f20;
-}
-[data-theme='liquid'] :is(#friends:has(.night-view), #chat:has(.panorama)) {
-  background: #edfbffcf;
-}
-[data-theme='dark-matter'] :is(.brand, .dm-title, h1, h2, .banner),
-[data-palette='dark-matter'] strong {
-  letter-spacing: 0.015em;
-  font-weight: 550;
-}
-[data-theme='dark-matter'] .brand {
-  font-size: 2.22rem;
-}
-[data-theme='dark-matter'] .access #welcome {
-  font-size: 2.55rem;
-}
-[data-theme='dark-matter'] .dm-title {
-  font-size: 1.55rem;
-}
-[data-theme='dark-matter'] #gate {
-  background-image: none;
-}
-[data-theme='dark-matter'] #gate::after,
-[data-theme='dark-matter'] #chat:not(:has(.panorama))::before,
-[data-theme='dark-matter'] #friends:not(:has(.night-view))::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    linear-gradient(#7634f3, #a777ff),
-    var(--theme-image) center/cover;
-  background-blend-mode: color;
-  animation: orbit-drift 16s ease-in-out infinite alternate;
-}
-[data-theme='dark-matter'] #gate::after {
-  position: fixed;
-  z-index: -2;
-}
-[data-theme='dark-matter']
-  #app:not(.custom-wallpaper)
-  :is(#friends:not(:has(.night-view)), #chat:not(:has(.panorama))) {
-  position: relative;
-  isolation: isolate;
-  background: var(--main);
-}
-[data-theme='dark-matter'] #app :is(#chat, #friends)::before {
-  opacity: calc(var(--decor) * 0.55);
-}
-[data-theme='dark-matter'] #app.custom-wallpaper :is(#chat, #friends)::before {
-  display: none;
-}
-@keyframes orbit-drift {
-  from {
-    background-size: cover;
-    background-position:
-      center,
-      45% 49%;
-  }
-  to {
-    background-size: cover;
-    background-position:
-      center,
-      55% 51%;
-    filter: brightness(1.14) hue-rotate(-8deg);
-  }
-}
-[data-theme='dark-matter'] .access {
-  background: linear-gradient(145deg, #19161bcc, #070609ee);
-  border-color: #ba9fca59;
-}
-[data-theme='neko'] .tile.home {
-  border-radius: 50%;
-}
-[data-theme='neko'] :is(.brand, .dm-title, h1, h2, .banner) {
-  font-weight: 880;
-  letter-spacing: -0.02em;
-}
-[data-theme='neko'] .channel.active {
-  background: linear-gradient(110deg, #5f425d, #42304e);
-}
-[data-theme='neko'] .access {
-  background: linear-gradient(160deg, #382940eb, #221b2af5);
-}
-[data-theme='neko'] :is(.night-view, .panorama, .banner),
-[data-palette='neko'] .theme-art {
-  background-position: 27% 68%;
-}
 [data-theme='perso'] #gate {
   background-position: center;
 }
@@ -1050,12 +935,6 @@ label select {
   width: 64px;
   height: 64px;
 }
-[data-palette='dark-matter'] .theme-art {
-  background:
-    linear-gradient(#753ef2, #ac76fe),
-    var(--theme-image) center/cover;
-  background-blend-mode: color;
-}
 .theme-label {
   display: grid;
   min-width: 0;
@@ -1064,9 +943,6 @@ label select {
 }
 .theme-label strong {
   font: 740 1.12rem/1.25rem var(--display);
-}
-[data-palette='dark-matter'] strong {
-  font-size: 1.45rem;
 }
 .theme-label small {
   font:
@@ -1083,30 +959,6 @@ label select {
     14px 0 var(--secondary-accent),
     28px 0 var(--mint);
   margin: 0 44px 0 8px;
-}
-.theme-choice:has([value='perso']) {
-  grid-column: 1/-1;
-}
-[data-palette='perso'] {
-  grid-template-columns: 18% minmax(0, 1fr) auto;
-}
-[data-palette='perso'] .theme-art {
-  grid-column: 1;
-  align-self: stretch;
-  height: auto;
-  justify-content: center;
-  align-items: center;
-}
-[data-palette='perso'] .theme-dots {
-  margin-right: 230px;
-}
-#appearance [data-edit] {
-  position: absolute;
-  bottom: 15px;
-  right: 14px;
-  height: 40px;
-  background: var(--raised);
-  border: 1px solid var(--outline);
 }
 #appearance [data-edit]:hover {
   background: var(--interactive);
@@ -1329,15 +1181,6 @@ label select {
     top: 7px;
     left: 7px;
   }
-  [data-palette='perso'] .theme-art {
-    min-height: 58px;
-  }
-  #appearance [data-edit] {
-    bottom: 9px;
-    right: 8px;
-    padding: 8px;
-    font-size: 0.82rem;
-  }
   .theme-level {
     grid-template-columns: 1fr auto;
     gap: 5px;
@@ -1461,20 +1304,6 @@ label select {
     scroll-behavior: auto !important;
   }
 }
-[data-theme='dark-matter'] :is(.night-view, .panorama) {
-  animation: orbit-drift 16s ease-in-out infinite alternate;
-}
-[data-theme='dark-matter'] .panorama {
-  background-image: linear-gradient(#6834de, #be89ff), var(--theme-image);
-  background-blend-mode: color;
-}
-[data-theme='dark-matter'] .empty .panorama {
-  text-shadow: 0 1px 5px #000;
-}
-[data-theme='liquid'] .gate-foot #location {
-  color: var(--text);
-  text-shadow: 0 1px 3px #fff;
-}
 body.opt-contrast #app :is(#friends, #chat) {
   background: var(--main) !important;
 }
@@ -1497,59 +1326,6 @@ body.opt-contrast #app :is(#friends, #chat)::before {
   .theme-art {
     height: 84px;
   }
-}
-
-/* Les couleurs du décor ne sont jamais appliquées au texte. */
-[data-theme='dark-matter'] :is(.banner, .night-view, .st-scene) {
-  background-image: linear-gradient(#7634f3, #b080ff), var(--theme-image);
-  background-blend-mode: color;
-}
-[data-theme='dark-matter'] .channel.active {
-  background: linear-gradient(90deg, var(--selected), #211439);
-  box-shadow: inset 3px 0 #b18bff;
-}
-[data-theme='dark-matter'] #top {
-  background: linear-gradient(90deg, var(--side), #170b28);
-}
-[data-theme='dark-matter'] #gate:before {
-  background: radial-gradient(ellipse at center, transparent, #07021065 62%, #14072e 100%);
-}
-[data-theme='neko'] #gate {
-  background-position: 29% 56%;
-  background-color: #9c668d;
-  background-blend-mode: soft-light;
-}
-[data-theme='neko'] #gate::before {
-  background: linear-gradient(155deg, #180e22a8, #31152822 47%, #170d26dc);
-}
-[data-theme='neko'] :is(.night-view, .panorama, .banner),
-[data-palette='neko'] .theme-art {
-  background-color: #c587ac;
-  background-blend-mode: luminosity;
-}
-[data-theme='neko'] #app:not(.custom-wallpaper) :is(#friends, #chat):not(:has(.night-view, .panorama)) {
-  background:
-    linear-gradient(var(--matte), var(--matte)),
-    var(--theme-image) 32% 56% / cover,
-    #9c668d;
-  background-blend-mode: normal, luminosity;
-}
-[data-theme='neko'] .channel.active {
-  border-radius: 22px 22px 22px 5px;
-}
-[data-theme='light'] #gate::before {
-  background: linear-gradient(#f7faffbc, #e1e9fa33, #edf2ffbd);
-}
-[data-theme='light'] #app :is(#top, #sidebar) {
-  border-color: #c7d4e5;
-}
-[data-theme='liquid'] :is(.night-view, .panorama) {
-  box-shadow:
-    inset 0 0 0 2px #ffffff9e,
-    inset 0 -18px 34px #00a2b642;
-}
-[data-theme='liquid'] #gate::before {
-  background: linear-gradient(#ccf4ff99, #56cef328, #00597684);
 }
 .theme-credits,
 .theme-position {

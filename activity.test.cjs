@@ -60,7 +60,9 @@ test('Activité · partage du vocal et des métadonnées musicales uniquement ap
 
 test('Partage d’écran · une sélection tardive ne peut pas passer dans un autre salon', async () => {
   const { runInNewContext } = require('node:vm');
-  const code = require('node:fs').readFileSync(require.resolve('./dist/voice.js'), 'utf8');
+  const code = ['sounds', 'voice-quality', 'voice']
+    .map((name) => require('node:fs').readFileSync(require.resolve('./dist/' + name + '.js'), 'utf8'))
+    .join('\n');
   let click,
     approve,
     capture,

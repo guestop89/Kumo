@@ -1,23 +1,41 @@
 # Chiffrement dans Kumo
 
-À l’ouverture d’une discussion privée, choisis si tu veux chiffrer les nouveaux messages. Pour discuter en clair, les deux personnes doivent accepter. Le serveur peut alors lire les messages et pièces jointes. Chacun peut réactiver le chiffrement. Une fois le mode chiffré choisi, les deux correspondants doivent préparer leurs clés avant d’échanger.
+Les messages privés sont chiffrés de bout en bout automatiquement. Il n’y a ni phrase ni clé à gérer : ton mot de passe suffit. Le texte, les images jointes et leur nom sont chiffrés sur ton appareil. Les messages des groupes et des salons, eux, sont lisibles par le serveur.
 
-Le mode chiffré protège sur l’appareil le texte, les images jointes et leur nom. Un changement de mode ne réécrit pas l’historique. Les messages chiffrés restent chiffrés et les anciens messages en clair restent lisibles sur le serveur, comme les messages des groupes et salons.
+## Ce que fait ton mot de passe
 
-## Activer et vérifier les MP
+Ton mot de passe reste dans la page ou l’application. Kumo en tire deux secrets indépendants :
 
-1. Dans ton profil, ouvre **Messages privés**. Choisis une phrase secrète de 12 à 256 caractères, longue, imprévisible et différente du mot de passe de connexion. Garde-la dans un gestionnaire de mots de passe. Ton ami active aussi ses clés.
-2. Ouvrez votre discussion et cliquez sur le symbole du bouclier ou du cadenas. Comparez les huit groupes de quatre caractères de **l’empreinte de conversation** en personne ou par un appel indépendant. L’empreinte personnelle affichée dans chaque profil est différente.
-3. En cas de changement de la clé de ton ami, Kumo bloque l’envoi. Ne confirme la nouvelle empreinte qu’après avoir comparé tous les groupes avec ton ami. Si les valeurs diffèrent, arrête la discussion et vérifie avec lui sur un autre canal.
-4. Sur un appareil partagé, utilise **Verrouiller les messages privés** et déconnecte-toi après usage.
+- une **preuve de connexion**, envoyée au serveur, qui n’en garde qu’une empreinte ;
+- une **clé de coffre**, jamais envoyée, qui protège la clé privée de tes messages.
 
-Le premier contact repose sur la confiance initiale. La vérification manuelle est particulièrement utile avant un échange sensible, comme l’illustre le [guide des numéros de sécurité de Signal](https://support.signal.org/hc/en-us/articles/360007060632-What-is-a-safety-number-and-why-do-I-see-that-it-changed). Le navigateur mémorise la clé publique du correspondant localement, par origine du site. Une nouvelle adresse de partage, un nouveau profil ou l’effacement des données du navigateur peuvent supprimer ce repère. Si possible, Kumo retrouve alors la clé du dernier MP envoyé et authentifié dans l’historique.
+Connaître la preuve ne permet pas de calculer la clé de coffre. En revanche, une personne qui possède la base du serveur peut essayer des mots de passe un par un. **Un mot de passe faible reste donc devinable** : choisis-le long et unique.
 
-## Mot de passe et phrase secrète
+## Changement, oubli et clé de secours
 
-- Une récupération du **mot de passe du compte** par e-mail (ou clé de secours en mode local) conserve le coffre et les messages. Pour les lire, il faut toujours la phrase secrète.
-- **Changer de phrase secrète** nécessite la phrase actuelle et le mot de passe du compte. Kumo protège la même clé privée avec la nouvelle phrase. Les empreintes restent identiques. Les autres sessions se verrouillent à leur prochain rafraîchissement.
-- Si la phrase est perdue, **Remplacer mes clés** supprime le coffre après confirmation du mot de passe. La nouvelle clé ne déchiffrera plus les anciens MP. Les amis qui ont conservé leur propre clé peuvent encore lire leur copie. Une réinitialisation ne révoque pas les copies déjà téléchargées.
+- **Changer de mot de passe** réemballe le même coffre dans la même écriture. Tes messages restent lisibles. Les autres sessions se ferment et la clé de secours précédente est annulée.
+- **Mot de passe oublié, avec une clé de secours récente** : le compte et les messages privés sont restaurés. La clé est créée sur ton appareil. Le serveur garde seulement une empreinte et une copie du coffre que cette clé seule peut ouvrir.
+- **Mot de passe oublié, avec un code par e-mail** : personne ne peut ouvrir l’ancien coffre. Kumo crée de nouvelles clés et **tes anciens messages privés deviennent illisibles** pour toi. Tes amis gardent leur copie lisible.
+- **Remplacer mes clés**, dans Sécurité, a le même effet sur l’historique.
+
+Si la clé d’un ami change, Kumo bloque l’envoi et t’avertit. C’est normal après un mot de passe oublié. En cas de doute, comparez les huit groupes du **code de sécurité** en personne ou pendant un appel, comme l’explique le [guide de Signal](https://support.signal.org/hc/en-us/articles/360007060632-What-is-a-safety-number-and-why-do-I-see-that-it-changed). Le premier contact repose sur la confiance : ce code est la seule façon de vérifier que le serveur a transmis la bonne clé.
+
+## Rester connecté
+
+La case est cochée par défaut. Décoche-la sur un appareil partagé.
+
+- Le serveur garde l’empreinte SHA-256 d’un jeton aléatoire de 256 bits, jamais le jeton. Il expire après 30 jours sans visite. Il est révoqué par un changement de mot de passe, un bannissement, une déconnexion ou **Fermer les autres sessions**.
+- Sur le Web, le jeton est dans le stockage local du navigateur et la clé privée dans IndexedDB, marquée non exportable. Un script ne peut pas la copier par les moyens normaux, mais un script malveillant dans la page pourrait s’en servir. **Une personne ou un logiciel qui accède aux fichiers de ta session d’ordinateur peut aussi récupérer ces données.** Protège l’appareil par un mot de passe et le chiffrement du disque.
+- Au bureau, le jeton est chiffré par le trousseau du système. Sans trousseau, Kumo ne l’enregistre pas.
+- Sans la case, rien de durable n’est écrit. La session s’arrête avec l’onglet, au redémarrage du serveur ou après 12 h d’inactivité. Recharger la page redemande le mot de passe pour ouvrir les messages privés.
+
+## Comptes créés avant cette version
+
+- Au premier démarrage, le serveur protège les anciennes empreintes de mot de passe. À la première connexion, l’appareil envoie une ancienne preuve une dernière fois, puis enregistre la nouvelle avec un nouveau sel. Le mot de passe lui-même n’est plus envoyé.
+- Si tu utilisais une **phrase secrète**, Kumo la demande une dernière fois. La clé reste la même, tes messages et tes amis ne voient aucune différence. Tant qu’elle n’est pas saisie, l’ancien coffre reste intact. Si elle est perdue, tu peux créer de nouvelles clés.
+- Une clé de secours créée avant cette version ouvre encore le compte, mais ne restaure pas les messages privés. Crée-en une nouvelle.
+- Une conversation que vous aviez **tous les deux** choisie sans chiffrement reste ainsi jusqu’à ce que l’un de vous réactive le chiffrement. Kumo ne le propose plus. Les anciens messages en clair restent en clair sur le serveur.
+- **Pour l’hébergeur :** les sauvegardes faites avant cette version contiennent les anciennes empreintes, utilisables pour ouvrir les comptes qui ne se sont pas encore reconnectés. Supprime-les une fois la mise à jour vérifiée.
 
 ## Inviter sur le réseau local
 
@@ -29,9 +47,17 @@ Le serveur de développement accepte HTTP sur `127.0.0.1` uniquement. Le client 
 
 ## Format cryptographique et limites
 
-- Chaque compte crée sa paire de clés ECDH P-256 avec WebCrypto. Le [coffre de la clé privée](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/unwrapKey) utilise PKCS#8 sous AES-256-GCM et une clé dérivée de la phrase par [PBKDF2-HMAC-SHA-256 avec 600 000 itérations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) et un sel aléatoire de 16 octets. Kumo remet au serveur la clé publique et le coffre chiffré. Une phrase faible reste exposée aux tentatives de devinette hors ligne.
-- Le client calcule un secret partagé par [ECDH](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey). À chaque envoi ou modification, [HKDF-SHA-256](https://www.rfc-editor.org/rfc/rfc5869.html) dérive une clé avec un nouveau sel aléatoire de 16 octets, les deux clés publiques et l’identifiant de conversation. [AES-256-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams) emploie un vecteur d’initialisation aléatoire de 12 octets et un tag de 128 bits. Les données authentifiées lient la version, le canal, l’auteur, les clés, l’identifiant du message, la référence de réponse, l’état de modification, le sel et le vecteur.
-- L’hôte voit les identifiants, les participants, les horaires, les tailles, les réponses liées, les réactions et les épingles. Une base altérée peut masquer, réordonner ou rétablir d’anciens messages. Le contrôle d’intégrité protège le contenu chiffré de chaque enveloppe.
-- Le protocole utilise des clés de compte persistantes. Une clé privée compromise peut exposer l’historique chiffré correspondant. Il n’y a pas de renouvellement automatique de type [Double Ratchet](https://signal.org/docs/specifications/doubleratchet/). Le client web suppose un hôte de confiance pour distribuer son code. Un appareil compromis ou un client modifié peut lire les messages ouverts et intercepter la phrase. Cette implémentation n’a pas fait l’objet d’un audit indépendant.
+- **Mot de passe** : [PBKDF2-HMAC-SHA-256, 600 000 itérations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), sel aléatoire de 16 octets précédé d’un préfixe propre à cette version. HKDF-SHA-256 sépare ensuite la preuve et la clé de coffre. L’appareil refuse moins de 600 000 itérations. Le préfixe empêche un serveur malveillant d’obtenir la racine en annonçant un ancien compte.
+- **Coffre** : clé privée ECDH P-256 au format PKCS#8 sous AES-256-GCM, avec une clé HKDF et un sel propres à chaque emballage. Le compte et la clé publique sont authentifiés.
+- **Clé de secours** : 128 bits aléatoires. Sa preuve est une empreinte SHA-256, sa clé de coffre vient de HKDF.
+- **Messages** : le client calcule un secret partagé par [ECDH](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey). À chaque envoi ou modification, [HKDF-SHA-256](https://www.rfc-editor.org/rfc/rfc5869.html) dérive une clé avec un nouveau sel aléatoire de 16 octets. [AES-256-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams) emploie un vecteur aléatoire de 12 octets et un tag de 128 bits. La version, le canal, l’auteur, les clés, l’identifiant, la réponse liée et l’état de modification sont authentifiés.
+- **Le serveur voit** les identifiants, les participants, les horaires, les tailles, les réponses liées, les réactions et les épingles. Il peut masquer, réordonner ou rétablir d’anciens messages. Avant la première connexion, il peut aussi indiquer si un compte ancien existe.
+- **Un serveur web malveillant ou piraté peut servir un autre code** qui enverrait ton mot de passe ou tes messages. Le chiffrement dans une page web ne protège pas contre cela. L’application de bureau garde son propre code et n’installe que des mises à jour signées, ce qui réduit ce risque.
+- **Pas de renouvellement automatique des clés** de type [Double Ratchet](https://signal.org/docs/specifications/doubleratchet/) : une clé privée volée ouvre tout l’historique correspondant.
+- Un appareil compromis peut lire ce que tu lis. Cette implémentation n’a pas fait l’objet d’un audit indépendant.
 
-Les tests ciblés s’exécutent depuis le répertoire du projet avec `node --test e2ee.test.cjs https.test.cjs`. Ils utilisent des comptes fictifs, un serveur en boucle locale et des fichiers temporaires.
+Les tests s’exécutent depuis le répertoire du projet avec `node --test compte.test.cjs e2ee.test.cjs https.test.cjs`. Ils utilisent des comptes fictifs, un serveur en boucle locale et des fichiers temporaires.
+
+## Fichiers joints
+
+Dans une conversation chiffrée, chaque fichier est chiffré dans le navigateur (AES-GCM 256 bits, par parties numérotées) avec une clé à usage unique. Le nom, le type et la clé voyagent dans la charge chiffrée du message. L’hôte connaît seulement l’auteur, la conversation, la date et la taille. Un GIF ou un sticker envoyé ici devient aussi un fichier chiffré, mais la recherche de GIF et le téléchargement qui précède l’envoi passent par l’hôte.

@@ -222,7 +222,9 @@ test('Le mode lisible par le serveur exige deux accords et une confirmation loca
   const choose = (who, choice, requestId) => act(who, { type: 'dm-choice', channel, choice, requestId });
   const plain = { type: 'post', channel, text: 'test' };
   await open();
-  assert.ok(a.status(channel).ask);
+  // Chiffré par défaut : aucun choix n'est demandé, il manque seulement les clés.
+  assert.equal(a.status(channel).plain, false);
+  assert.equal(a.status(channel).setup, true);
   await assert.rejects(a.seal(plain));
   assert.throws(() => act(0, plain));
   assert.throws(() => choose(2, 'request'));

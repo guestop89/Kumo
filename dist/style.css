@@ -717,6 +717,23 @@ h1 {
 .msg:focus-within {
   background: #ffffff03;
 }
+.msg.sending .content {
+  opacity: 0.6;
+}
+.msg.failed .body {
+  color: #ff9c91;
+}
+.send-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: #ff9c91;
+}
+.send-error button {
+  text-decoration: underline;
+}
 .msg.flash {
   animation: flash 1.6s ease-out;
 }

@@ -83,7 +83,7 @@ const KumoSoundboard = (() => {
       KumoVoiceControls.effect(
         'sound',
         msg.user,
-        (person(msg.user)?.name || 'Membre') + ' · ' + msg.clip.name,
+        (person(msg.user)?.name || T('Membre')) + ' · ' + msg.clip.name,
       );
     } catch {
       /* Un extrait invalide ne doit pas interrompre le vocal. */
@@ -166,17 +166,17 @@ const KumoSoundboard = (() => {
       `<form id="ks-upload" class="sp-body">
       <p class="hint">${
         shared
-          ? 'Tous les membres de « ' + esc(s.name) + ' » auront accès à cet extrait.'
+          ? esc(TR('Tous les membres de « {name} » auront accès à cet extrait.', { name: s.name }))
           : 'Ce son personnel sera accessible dans tes vocaux. Seuls les participants l’entendront quand tu le diffuseras.'
       }</p>
-      <label class="ks-file">Fichier audio ou MP4
+      <label class="ks-file">${T('Fichier audio ou MP4')}
       <input type="file" name="audioFile" required accept="video/mp4,audio/mp4,.mp4,.m4a,.mp3,.wav,.ogg,audio/*"></label>
-      <small>8 Mo et 1 minute maximum · Extrait de 5 secondes maximum</small>
+      <small>${T('8 Mo et 1 minute maximum · Extrait de 5 secondes maximum')}</small>
       ${field('Nom du son', 'name', 'Ex. Applaudissements', '', 24)}
       <div id="ks-selection" hidden>
         <label class="field">Début <output></output><input name="start" type="range" min="0" step="0.05" value="0"></label>
         <label class="field">Durée <output></output><input name="duration" type="range" min="0.1" max="5" step="0.05" value="5"></label>
-        <button type="button" class="secondary wide" data-preview>${icon('Headphones', 17)}Écouter sur cet appareil</button>
+        <button type="button" class="secondary wide" data-preview>${icon('Headphones', 17)}${T('Écouter sur cet appareil')}</button>
       </div>
       <p id="form-error" role="alert"></p>
       <div class="form-actions"><button class="secondary" type="button" data-back>Retour</button>
@@ -197,7 +197,7 @@ const KumoSoundboard = (() => {
     const sync = () => {
       duration.max = Math.max(0.1, Math.min(seconds, audio.duration - +start.value));
       for (const slider of [start, duration])
-        slider.previousElementSibling.textContent = (+slider.value).toLocaleString('fr-FR') + ' s';
+        slider.previousElementSibling.textContent = TR('{n} s', { n: (+slider.value).toLocaleString(KumoI18n.code) });
     };
     start.oninput = duration.oninput = sync;
     audioFile.onchange = async () => {
@@ -261,20 +261,20 @@ const KumoSoundboard = (() => {
       const editable = !shared || KumoSpacesModel.can(s, who, 'admin');
       const list = data.sounds.filter((clip) => (shared ? clip.server === space : clip.owner === who));
       const max = shared ? maxServer : maxPersonal;
-      const heading = shared ? 'Serveur' : 'Mes sons';
+      const heading = T(shared ? 'Serveur' : 'Mes sons');
       return `<div class="kg-section"><strong>${heading} · ${list.length}/${max}</strong>
-        ${editable && list.length < max ? `<button type="button" class="secondary" data-import="${shared}" aria-label="Importer · ${heading}">${icon('Plus', 15)}Importer</button>` : ''}
+        ${editable && list.length < max ? `<button type="button" class="secondary" data-import="${shared}" aria-label="${T('Importer')} · ${heading}">${icon('Plus', 15)}${T('Importer')}</button>` : ''}
         </div>${
           list
             .map(
               (clip) => `<div class="ks-sound" data-sound="${clip.id}">
-          <button type="button" data-send ${inRoom ? '' : 'disabled'} title="Diffuser dans le vocal">
-            ${icon('Volume2', 17)}<span class="cut">${esc(clip.name)}</span><small>${clip.duration.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s</small></button>
-          <button class="icon" data-hear title="Écouter seul" aria-label="Pré-écouter ${esc(clip.name)}">${icon('Headphones', 17)}</button>
-          ${editable ? `<button class="icon danger" data-delete title="Supprimer" aria-label="Supprimer ${esc(clip.name)}">${icon('Trash2', 16)}</button>` : ''}
+          <button type="button" data-send ${inRoom ? '' : 'disabled'} title="${T('Diffuser dans le vocal')}">
+            ${icon('Volume2', 17)}<span class="cut">${esc(clip.name)}</span><small>${TR('{n} s', { n: clip.duration.toLocaleString(KumoI18n.code, { maximumFractionDigits: 1 }) })}</small></button>
+          <button class="icon" data-hear title="${T('Écouter seul')}" aria-label="${esc(TR('Pré-écouter {name}', { name: clip.name }))}">${icon('Headphones', 17)}</button>
+          ${editable ? `<button class="icon danger" data-delete title="${T('Supprimer')}" aria-label="${esc(TR('Supprimer {name}', { name: clip.name }))}">${icon('Trash2', 16)}</button>` : ''}
           </div>`,
             )
-            .join('') || '<small>Aucun son pour le moment.</small>'
+            .join('') || '<small>' + T('Aucun son pour le moment.') + '</small>'
         }`;
     }
     modal(
@@ -282,13 +282,11 @@ const KumoSoundboard = (() => {
       `<div class="sp-body" id="ks-board">
       <p class="hint">${
         inRoom
-          ? 'Clique sur un son pour le diffuser dans le vocal de « ' +
-            esc(s.name) +
-            ' ». Le casque permet une écoute privée.'
-          : 'Rejoins un vocal de « ' + esc(s.name) + ' » pour diffuser. Le casque permet une écoute privée.'
+          ? esc(TR('Clique sur un son pour le diffuser dans le vocal de « {name} ». Le casque permet une écoute privée.', { name: s.name }))
+          : esc(TR('Rejoins un vocal de « {name} » pour diffuser. Le casque permet une écoute privée.', { name: s.name }))
       }</p>
       <label class="field">Volume des sons pour moi <output>${volume()} %</output>
-      <input type="range" min="0" max="100" step="1" value="${volume()}" aria-label="Volume des sons"></label>
+      <input type="range" min="0" max="100" step="1" value="${volume()}" aria-label="${T('Volume des sons')}"></label>
       ${section(false)}${section(true)}<p id="form-error" role="alert"></p>
       <div class="form-actions"><button class="secondary" data-stop>Arrêter pour moi</button>
       <button class="primary" data-act="close">Terminé</button></div></div>`,
@@ -314,10 +312,10 @@ const KumoSoundboard = (() => {
       try {
         if (b.hasAttribute('data-delete')) {
           if (!b.dataset.confirm) {
-            b.textContent = 'Confirmer';
+            b.textContent = T('Confirmer');
             b.className = 'danger ks-confirm';
             b.dataset.confirm = 'true';
-            b.setAttribute('aria-label', 'Confirmer la suppression de ' + clip.name);
+            b.setAttribute('aria-label', TR('Confirmer la suppression de {name}', { name: clip.name }));
           } else if (
             (await commit({ type: 'sound-delete', server: space, id })) &&
             board.isConnected &&
@@ -335,7 +333,7 @@ const KumoSoundboard = (() => {
         } else {
           await broadcast(s, clip);
           if (board.isConnected && dialog.open)
-            KumoVoiceControls.effect('sound', who, 'Diffusion · ' + clip.name);
+            KumoVoiceControls.effect('sound', who, T('Diffusion') + ' · ' + clip.name);
         }
       } catch (err) {
         board.querySelector('#form-error').textContent = err.message;

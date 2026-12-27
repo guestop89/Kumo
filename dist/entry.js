@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.7.0';
+const currentRelease = '0.8.0';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -29,6 +29,7 @@ $('#location').innerHTML =
       : 'Compte local à ce navigateur');
 $('#update-start').innerHTML = icon('RefreshCw', 15) + 'Mises à jour';
 $('#update-start').onclick = checkUpdate;
+$('#remember-wrap').hidden = !KumoStore.canRemember;
 $('#mode').onclick = () => {
   registering = !registering;
 
@@ -72,7 +73,7 @@ $('#reveal').onclick = () => {
   const visible = secret.type === 'password';
   secret.type = visible ? 'text' : 'password';
   $('#reveal').innerHTML = icon(visible ? 'EyeOff' : 'Eye', 19);
-  $('#reveal').setAttribute('aria-label', (visible ? 'Masquer' : 'Afficher') + ' le mot de passe');
+  $('#reveal').setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
   secret.focus();
 };
 handle.addEventListener('change', () => {
@@ -91,7 +92,11 @@ auth.onsubmit = async (e) => {
   $('#submit-auth').disabled = $('#mode').disabled = true;
   try {
     if (!registering) handle.value = KumoAccounts.loginName(handle.value);
-    const input = { name: handle.value, password: secret.value };
+    const input = {
+      name: handle.value,
+      password: secret.value,
+      remember: KumoStore.canRemember && $('#remember').checked,
+    };
     if (KumoStore.online) input.activation = $('#cloud-owner').value.trim();
     if (registering) {
       input.langue = KumoI18n.code;
@@ -103,10 +108,7 @@ auth.onsubmit = async (e) => {
         return;
       }
     }
-    const next = await KumoStore.login(registering ? 'register' : 'login', input);
-    auth.reset();
-    enter(next);
-    KumoAlpha.start(next);
+    KumoCompte.arrive(await KumoCompte.signIn(registering ? 'register' : 'login', input));
   } catch (err) {
     if (!registering && err.message === 'Identifiant ou mot de passe incorrect.') {
       const hint =
@@ -182,9 +184,9 @@ async function checkUpdate() {
       'Mises à jour',
       `<div class="release">${icon('CircleCheck', 30)}
     <strong>${release.unconfigured ? 'Version installée' : 'Kumo est à jour'}</strong>
-    <p class="hint">Version ${esc(release.version)}</p></div>
-    <p class="hint">${esc(release.notes)}</p>${release.unconfigured ? '<p class="hint">Aucune publication connectée. Configure un canal de mise à jour signé sur cet ordinateur.</p>' : ''}
-    ${desktop ? '<p class="hint profile-help">' + ('Canal de mises à jour signées · ' + (release.remote ? 'En ligne' : 'Local')) + '</p>' : ''}
+    <p class="hint">${esc(TR('Version {version}', { version: release.version }))}</p></div>
+    <p class="hint">${esc(T(release.notes))}</p>${release.unconfigured ? '<p class="hint">Aucune publication sur ce serveur pour le moment.</p>' : ''}
+    ${desktop ? '<p class="hint profile-help">' + esc(TR('Canal de mises à jour signées · {etat}', { etat: T(release.remote ? 'En ligne' : 'Local') })) + '</p>' : ''}
     <button class="primary wide" data-release="done">Terminé</button>`,
     );
   } catch (err) {
@@ -238,7 +240,8 @@ if (KumoStore.online) {
 document.addEventListener('click', async (e) => {
   if (desktop && e.target.closest('[data-switch-mode]')) return desktop.switchMode();
   if (!KumoStore.online || !e.target.closest('[data-copy-friend]')) return;
-  const url = 'https://kumo-entre-amis.topsiren2.chatgpt.site/app?ami=' + encodeURIComponent(me().name);
+  const origin = desktop ? (await desktop.server()).url : location.origin;
+  const url = origin + '/?ami=' + encodeURIComponent(me().name);
   try {
     await navigator.clipboard.writeText(url);
     notify('Lien copié · partage-le avec tes amis');
@@ -251,6 +254,6 @@ function openInvite() {
   const name = sessionStorage.getItem('cloud.friend');
   if (!name) return;
   sessionStorage.removeItem('cloud.friend');
-  if (!desktop) history.replaceState(null, '', '/app');
+  if (!desktop) history.replaceState(null, '', '/');
   if (me().name !== name) addFriend(name);
 }

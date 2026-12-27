@@ -5,3 +5,6 @@ kumo-accounts.json*
 sender.bin*
 .env
 .env.*
+
+donnees/
+/fichiers/

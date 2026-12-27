@@ -34,15 +34,17 @@ const KumoLayout = (() => {
     const status = $('#st-feedback');
     try {
       localStorage.setItem(key(), JSON.stringify({ edge, labels, picture }));
-      if (status) status.textContent = 'Enregistré sur cet appareil';
+      if (status) status.textContent = T('Enregistré sur cet appareil');
     } catch {
-      if (status) status.textContent = 'Stockage plein ou bloqué · réglage temporaire';
+      if (status) status.textContent = T('Stockage plein ou bloqué · réglage temporaire');
     }
     autoSize();
   }
   function choices() {
     return (
-      '<div class="nav-choices" role="group" aria-label="Position de la barre">' +
+      '<div class="nav-choices" role="group" aria-label="' +
+      esc(T('Position de la barre')) +
+      '">' +
       Object.entries(edges)
         .map(
           ([id, title]) =>
@@ -51,7 +53,7 @@ const KumoLayout = (() => {
             '" aria-pressed="' +
             (edge === id) +
             '"><span aria-hidden="true"></span>' +
-            title +
+            esc(T(title)) +
             '</button>',
         )
         .join('') +
@@ -66,7 +68,9 @@ const KumoLayout = (() => {
       '<div class="st-row wall-edit"><span class="wall-example"></span>' +
       '<span class="st-desc"><strong>Photo personnelle</strong><small>Sur cet appareil uniquement · 8 Mo maximum</small></span>' +
       '<input type="file" id="wall-file" accept="image/jpeg,image/png,image/webp" hidden>' +
-      '<button class="secondary compact" type="button" id="wall-pick">Choisir</button>' +
+      '<button class="secondary compact" type="button" id="wall-pick">' +
+      esc(T('Choisir')) +
+      '</button>' +
       '<button class="icon" id="wall-reset" type="button" aria-label="Retirer le fond" ' +
       (picture ? '' : 'hidden') +
       '>' +
@@ -113,7 +117,7 @@ const KumoLayout = (() => {
       canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
       updatePicture(canvas.toDataURL('image/webp', 0.79));
     } catch {
-      if ($('#st-feedback')) $('#st-feedback').textContent = 'Choisis un JPEG, PNG ou WebP de 8 Mo maximum.';
+      if ($('#st-feedback')) $('#st-feedback').textContent = T('Choisis un JPEG, PNG ou WebP de 8 Mo maximum.');
     } finally {
       bmp?.close();
     }
@@ -148,9 +152,9 @@ const KumoLayout = (() => {
     { passive: false },
   );
   function admin() {
-    return data?.moderation
-      ? '<button data-act="admin" class="nav-admin" title="Administration" aria-label="Administration">&gt;_</button>'
-      : '';
+    if (!KumoFounder.allowed()) return '';
+    const title = T(data.moderation ? 'Panneau du fondateur' : 'Modération');
+    return `<button data-act="admin" class="nav-admin" title="${title}" aria-label="${title}">${icon(data.moderation ? 'Crown' : 'ShieldCheck', 18)}</button>`;
   }
   return { sync, choices, wallpaper, admin, offset, rail };
 })();
