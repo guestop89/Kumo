@@ -16,4 +16,4 @@ Les icônes proviennent de [Lucide](dist/assets/lucide-license.txt). La police p
 
 Liquid Frutiger, Dark Matter, Light et Neko ont chacun un décor SVG composé forme par forme dans [tools/decors.cjs](tools/decors.cjs). Relance `node tools/decors.cjs` après une modification. Nuit et Save n’ont pas de décor. Le fond par défaut de Perso est un dégradé CSS calculé à partir des couleurs choisies.
 
-Les cadres de profil Nébuleuse, Éclipse et Chat de nuage sont peints par script ([tools/cadres](tools/cadres)) à partir de photos du domaine public ou CC0, listées dans [credits.txt](dist/assets/cadres/credits.txt). Aucun de ces cadres n’est généré par IA.
+Le cadre de profil Chat de nuage est entièrement dessiné dans [dist/frames.js](dist/frames.js). Nébuleuse et Éclipse sont peints par script ([tools/cadres](tools/cadres)) à partir de photos du domaine public ou CC0, listées dans [credits.txt](dist/assets/cadres/credits.txt). Aucun de ces cadres n’est généré par IA.

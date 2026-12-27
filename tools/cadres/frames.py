@@ -3,8 +3,6 @@ fire=[(0,'#1a0a12'),(.22,'#4a1622'),(.45,'#a5341f'),(.68,'#ee7a2a'),(.86,'#ffc26
 ember=[(0,'#12080f'),(.3,'#35131f'),(.6,'#7a2620'),(.85,'#d65f26'),(1,'#ffb458')]
 viol=[(0,'#2a1f6b'),(.25,'#5a3fc0'),(.5,'#9a74ee'),(.75,'#dba6ff'),(1,'#fff0ff')]
 deep=[(0,'#171245'),(.35,'#38298f'),(.65,'#6e54d6'),(.88,'#a79bff'),(1,'#e3e6ff')]
-milk=[(0,'#8f94dd'),(.25,'#b9b4f2'),(.5,'#e3cdf7'),(.72,'#ffe1ec'),(1,'#ffffff')]
-rose=[(0,'#8a78d0'),(.35,'#c79be6'),(.65,'#ffb9d6'),(1,'#fff0f4')]
 bank=lambda y0,y1:(1-step(Y,y0-14,y1-14))*step(np.minimum(X,404-X)-8*step(Y,84,112),2,16)
 side=lambda:np.maximum(1-step(Y,112,150),(1-step(Y,140,238))*np.maximum(1-step(X,30,52),step(X,352,374)))
 def bankset(A,B,front,gap=0):
@@ -61,33 +59,9 @@ if __name__=='__main__':
         t=np.clip((X+Y)/120,0,1); col=ramp(t,[(0.2,'#8df3ff'),(.5,'#ffb4e6'),(.8,'#8d6bff')])
         lay(q,col,np.exp(-((r-48)/6.)**2)*.45*(r>44)); lay(q,col,np.exp(-((r-47.5)/2.)**2)); place(q,A,20,97,46); place(q,B,40,106,44); place(q,sat,96,24,52,17)
     badge('nebula-avatar',rn)
-    # ---------- Chat de nuage
-    A=cloud('cumulus',warm,BOX_C,milk); B=cloud('cb',ckey,BOX_B,milk); D=cloud('cumulus',warm,BOX_C,rose,r=11)
-    b=blank(); glow(b,202,80,190,90,'#ffb3dc',.6); stars(b,12,26,'#fff6d8',100,[(202,60,75)])
-    place(b,D,80,96,210,0,False,bank(112,170)); place(b,D,326,98,200,0,True,bank(112,170))
-    i=load('cat')[70:720,700:1355]; h,w=i.shape[:2]
-    P=np.array([[104,52],[106,34],[126,28],[150,34],[186,64],[222,106],[256,132],[300,124],[350,122],[424,130],[456,104],[500,58],[544,36],[572,34],[588,52],[590,84],[580,134],[566,190],[566,236],[578,300],[588,370],[600,440],[600,560],[580,650],[130,650],[118,540],[106,440],[104,360],[106,290],[122,250],[116,206],[108,130]],np.int32)
-    m=np.zeros((h,w),np.uint8); cv2.fillPoly(m,[P],255,cv2.LINE_AA); a=cv2.GaussianBlur(m.astype(np.float32)/255,(0,0),2.5); a=step(a,.35,.75)
-    lift=np.clip(i*(1+1.7*step(np.mgrid[0:h,0:w][1],330,590)[...,None]),0,1)**.62
-    p=cv2.GaussianBlur(kuwahara(lift,6),(0,0),1.3); l=np.clip((lum(p)-.06)/.74,0,1)**.8
-    c=ramp(l,[(0,'#5b4a9c'),(.25,'#9a86d6'),(.48,'#d9bdf0'),(.7,'#ffe0ea'),(1,'#fffdfb')])
-    pink=step(p[...,2]-p[...,0],.16,.4)*step(l,.35,.6); c=c*(1-.45*pink[...,None])+hexc('#ff9fc4')*.45*pink[...,None]
-    np.save('cat_dbg.npy',c)
-    yy,xx=np.mgrid[0:h,0:w]
-    for ex,ey in [(243,333),(445,335)]:
-        r=np.hypot((xx-ex)/40.,(yy-ey)/35.); k=(1-step(r,.92,1.02))[...,None]; q=np.clip((yy-ey+35)/70.,0,1)
-        iris=ramp(q,[(0,'#2b4fb8'),(.5,'#4fa9f2'),(1,'#b8f4ff')]); pup=(1-step(np.hypot((xx-ex)/15.,(yy-ey)/25.),.85,1.05))[...,None]; iris=iris*(1-pup)+hexc('#1b1440')*pup
-        for hx,hy,hr in [(-13,-13,9),(12,12,4.5)]: hh=(1-step(np.hypot(xx-ex-hx,yy-ey-hy),hr-1.5,hr+1))[...,None]; iris=iris*(1-hh)+hh
-        rim=np.exp(-((r-1.02)/.1)**2)[...,None]; c=c*(1-k)+iris*k; c=c*(1-rim*.85)+hexc('#3a2b78')*rim*.85
-    cat=np.dstack([np.clip(c,0,1),a]).astype(np.float32); place(b,cat,202,86,178); save(b,'cloudcat-back')
-    f=blank(); bankset(A,B,f,6); save(f,'cloudcat-front')
-    def rc(q,r,X,Y):
-        e=np.zeros_like(q); place(e,cat,60,62,112); e*=((r>44)&(Y<44))[...,None]; over(q,e)
-        col=ramp(np.clip(Y/120,0,1),[(0,'#ffffff'),(.6,'#ffd3e6'),(1,'#b9b4f2')]); lay(q,col,np.exp(-((r-47.5)/2.6)**2)); place(q,A,22,97,46); place(q,B,41,106,44)
-    badge('cloudcat-avatar',rc)
     # aperçu
     rows=[]
-    for n,ed,bg in [('eclipse',(40,90,220),(30,18,70)),('nebula',(230,120,160),(110,40,60)),('cloudcat',(230,200,240),(150,90,120))]:
+    for n,ed,bg in [('eclipse',(40,90,220),(30,18,70)),('nebula',(230,120,160),(110,40,60))]:
         q=np.full((H,W,3),(26,22,22),np.float32)
         def put(s):
             z=cv2.imread(f'out/{n}-{s}.png',-1).astype(np.float32); al=z[...,3:]/255; q[:]=q*(1-al)+z[...,:3]*al
