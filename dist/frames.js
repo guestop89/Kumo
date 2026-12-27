@@ -40,8 +40,8 @@ const KumoFrames = (() => {
       <g class="kf-breathe"><path fill="#fffaf7" d="M168 122C164 84 192 58 232 56C276 54 306 80 308 122Z"/>
         <g clip-path="url(#${u}c)"><path fill="#a99adf" d="M206 50C214 74 246 82 262 70C274 62 272 50 262 44Z"/><path fill="#c8bcf2" d="M216 58C226 68 246 70 256 62C246 58 228 56 216 58Z"/><path fill="#dccff5" d="M160 126C176 112 186 100 184 78C194 98 230 106 262 100C284 96 300 92 312 98V126Z"/></g>
         ${line('M168 122C164 84 192 58 232 56C276 54 306 80 308 122', 2.4)}${line('M266 106C258 88 274 76 290 82', 2)}</g>`,
-    front: (u) => `<defs><linearGradient id="${u}f" x2="0" y2="1"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-        <mask id="${u}m" maskUnits="userSpaceOnUse" x="-10" y="60" width="424" height="150"><rect x="-10" y="60" width="424" height="84" fill="#fff"/><rect x="-10" y="144" width="424" height="58" fill="url(#${u}f)"/></mask><clipPath id="${u}h"><path d="${headShape}"/></clipPath></defs>
+    front: (u) => `<defs><linearGradient id="${u}f" x2="0" y2="1"><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <mask id="${u}m" maskUnits="userSpaceOnUse" x="-10" y="60" width="424" height="150"><rect x="-10" y="60" width="424" height="142" fill="url(#${u}f)"/></mask><clipPath id="${u}h"><path d="${headShape}"/></clipPath></defs>
       <g mask="url(#${u}m)"><g class="kf-float">
         ${puffs(u + 'i', [[22, 176, 12], [16, 158, 15], [27, 140, 17], [382, 178, 12], [389, 160, 15], [377, 141, 17]], milky)}
         ${puffs(u + 'j', [[20, 124, 16], [42, 111, 21], [68, 119, 14], [90, 118, 17], [116, 126, 13], [142, 126, 15], [170, 126, 12], [192, 121, 15], [218, 113, 20], [246, 121, 13], [270, 118, 18], [298, 122, 13], [322, 112, 20], [348, 117, 15], [368, 113, 19], [387, 125, 14]], milky)}</g></g>
