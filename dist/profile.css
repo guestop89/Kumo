@@ -826,9 +826,6 @@
 .kf-drift {
   animation: kf-float 9s ease-in-out infinite alternate-reverse;
 }
-.kf-ember {
-  animation: kf-ember 4.2s ease-out infinite;
-}
 @keyframes kf-twinkle {
   50% {
     opacity: 0.35;
@@ -841,16 +838,6 @@
   }
   to {
     transform: translateY(2px);
-  }
-}
-@keyframes kf-ember {
-  from {
-    transform: translateY(8px);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-34px);
-    opacity: 0;
   }
 }
 

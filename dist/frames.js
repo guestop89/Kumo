@@ -19,12 +19,10 @@ const KumoFrames = (() => {
     eclipse: {
       name: 'Éclipse',
       text: 'Un anneau de feu dans des nuées sombres.',
-      edge: 'linear-gradient(180deg,#ffc45e,#c23a12 22%,#4a1410 58%,#8a2c14)',
+      edge: 'linear-gradient(180deg,#d99a5b,#7a3a1c 26%,#24110f 62%,#5a2a18)',
       // L'anneau déborde du cercle de l'avatar : son image est plus grande que son repère.
       wide: true,
-      glints: [[92, 104], [150, 98], [226, 96], [318, 100], [352, 108]]
-        .map(([x, y], i) => `<circle class="kf-ember ${i % 2 ? 'kf-late' : ''}" cx="${x}" cy="${y}" r="${1.2 + (i % 3) * 0.3}" fill="#ffc46b"/>`)
-        .join(''),
+      glints: '',
     },
     cloudcat: {
       name: 'Floppa',

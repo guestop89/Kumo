@@ -12,7 +12,7 @@ Cadre Floppa (cloudcat-back, cloudcat-front, cloudcat-avatar)
 Cadre Éclipse (eclipse-back, eclipse-front, eclipse-avatar)
 - Eclipse-totale-2026-couronne-Luc-Viatour.jpg : Luc Viatour (Lviatour), CC BY-SA 4.0
   https://commons.wikimedia.org/wiki/File:Eclipse-totale-2026-couronne-Luc-Viatour.jpg
-  Modifications : fond retiré, filaments accentués, couleurs dorées, nuages, éclat et braises ajoutés.
+  Modifications : détourage (bleu du ciel retiré), léger réglage des couleurs, nuages ajoutés.
   Ces trois images sont donc elles aussi sous licence CC BY-SA 4.0 (lien ci-dessus).
 
 Domaine public

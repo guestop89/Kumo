@@ -73,7 +73,7 @@
   "Fragments de CSS et de sélecteurs, jamais affichés": [
    "%, transparent)",
    "linear-gradient(160deg,#dba6ff,#8f7bff 38%,#5a3fc0)",
-   "linear-gradient(180deg,#ffc45e,#c23a12 22%,#4a1410 58%,#8a2c14)",
+   "linear-gradient(180deg,#d99a5b,#7a3a1c 26%,#24110f 62%,#5a2a18)",
    "linear-gradient(170deg,#a9cf5f,#ee3f4a 38%,#1c5a2b)",
    "\"] .avatar",
    "brand img, .dm-title img, .tile.home img, .st-brand img, #kumo-start img",
