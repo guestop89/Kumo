@@ -823,48 +823,8 @@
 .kf-float {
   animation: kf-float 7s ease-in-out infinite alternate;
 }
-.kf-drift {
-  animation: kf-float 9s ease-in-out infinite alternate-reverse;
-}
-.kf-turn {
-  animation: kf-turn 70s linear infinite;
-}
-.kf-turn.kf-back {
-  animation-duration: 48s;
-  animation-direction: reverse;
-}
-.kf-orbit {
-  transform-origin: 60px 60px;
-  animation: kf-turn 26s linear infinite;
-}
-.kf-orbit.kf-slow {
-  animation-duration: 60s;
-}
 .kf-ember {
   animation: kf-ember 4.2s ease-out infinite;
-}
-.kf-breathe {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: kf-breathe 4.6s ease-in-out infinite alternate;
-}
-.kf-nod {
-  animation: kf-float 5.2s ease-in-out infinite alternate;
-}
-.kf-tail {
-  transform-origin: 330px 106px;
-  animation: kf-tail 5s ease-in-out infinite alternate;
-}
-.kf-swing {
-  transform-origin: 78px -8px;
-  animation: kf-swing 6s ease-in-out infinite alternate;
-}
-.kf-awake {
-  opacity: 0;
-  animation: kf-awake 11s steps(1) infinite;
-}
-.kf-asleep {
-  animation: kf-awake 11s steps(1) infinite reverse;
 }
 @keyframes kf-twinkle {
   50% {
@@ -880,11 +840,6 @@
     transform: translateY(2px);
   }
 }
-@keyframes kf-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes kf-ember {
   from {
     transform: translateY(8px);
@@ -892,44 +847,6 @@
   }
   to {
     transform: translateY(-34px);
-    opacity: 0;
-  }
-}
-@keyframes kf-breathe {
-  to {
-    transform: scale(1.012, 1.045);
-  }
-}
-@keyframes kf-tail {
-  from {
-    transform: rotate(-4deg);
-  }
-  to {
-    transform: rotate(7deg);
-  }
-}
-@keyframes kf-swing {
-  from {
-    transform: rotate(-5deg);
-  }
-  to {
-    transform: rotate(5deg);
-  }
-}
-@keyframes kf-awake {
-  0% {
-    opacity: 0;
-  }
-  78% {
-    opacity: 1;
-  }
-  92% {
-    opacity: 0;
-  }
-}
-/* Animation coupée : le chat dort, les braises restent posées. */
-@media (prefers-reduced-motion: reduce) {
-  .kf-awake {
     opacity: 0;
   }
 }
