@@ -33,8 +33,11 @@ if __name__=='__main__':
     side=np.maximum(1-step(X,14,58),step(X,346,390)); fd=np.maximum(1-step(Y,120,150),(1-step(Y,146,228))*side)*edge
     clouds(f,[('A',16,196,120,0),('A',390,190,120,1),('B',14,158,150,0),('B',392,156,150,1),('A',58,132,150,1),('A',350,133,150,0),('B',92,124,246,0),('B',318,126,246,1),('B',232,134,150,1),('A',196,139,168,0),('B',262,142,130,0)],fd); save(f,'eclipse-front')
     old=(P.W,P.H,P.X,P.Y,P.S); P.S=3.; N=480; P.Y,P.X=np.mgrid[0:N,0:N].astype(np.float32)/3; q=np.zeros((N,N,4),np.float32); R=np.hypot(P.X-80,P.Y-92)
-    place(q,E_,80,92,744/140*44.9); q*=(step(R,43.2,44.4)*(1-step(R,52,75)))[...,None]; t=np.zeros_like(q)
-    clouds(t,[('B',52,137,82,0)],1-step(P.Y,136,153),80,92,.34,62.); over(q,t); P.save(q,'eclipse-avatar'); P.W,P.H,P.X,P.Y,P.S=old
+    # couronne resserrée vers le disque sans la couper : les rayons gardent leur vraie forme et s'éteignent d'eux-mêmes
+    RA=44.; u=np.clip(R/RA-1,-1,3); rs=140.5*(1+np.where(u>0,u*1.35+u*u*1.55,u)); t=np.arctan2(P.Y-92,P.X-80); pm=E_.copy(); pm[...,:3]*=pm[...,3:]
+    q=cv2.remap(pm,(372+np.cos(t)*rs).astype(np.float32),(372+np.sin(t)*rs).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
+    q*=(step(R,42.9,44.6)*(1-step(R,66,79))*(.86+.14*np.exp(-np.clip(u,0,9)/.3)))[...,None]
+    sh=.62*np.exp(-(np.clip(R-44,0,99)/17.)**1.7)*step(R,42.9,44.6); n_=np.dstack([hexc('#140a12')[None,None]*sh[...,None],sh]).astype(np.float32); over(n_,q); q=n_; P.save(q,'eclipse-avatar'); P.W,P.H,P.X,P.Y,P.S=old
     q=np.full((H,W,3),(26,20,20),np.float32)
     def put(s):
         z=cv2.imread(f'out/eclipse-{s}.png',-1).astype(np.float32); al=z[...,3:]/255; q[:]=q*(1-al)+z[...,:3]*al

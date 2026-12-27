@@ -19,7 +19,7 @@ const KumoFrames = (() => {
     eclipse: {
       name: 'Éclipse',
       text: 'Un anneau de feu dans des nuées sombres.',
-      edge: 'linear-gradient(180deg,#d99a5b,#7a3a1c 26%,#24110f 62%,#5a2a18)',
+      edge: 'linear-gradient(180deg,#8a5a38,#4a281a 24%,#1c1110 60%,#2c1812)',
       // L'anneau déborde du cercle de l'avatar : son image est plus grande que son repère.
       wide: true,
       glints: '',
