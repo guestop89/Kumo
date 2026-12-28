@@ -1,0 +1,1411 @@
+/* Matières : chaque thème a la sienne, au-delà des couleurs et de l'image de fond (murs.css).
+   Aucun flou n'est posé sur un message. Celui des panneaux de Frutiger Aero est calculé une seule fois par matieres.js. Save reste sans matière. */
+
+/* ---- Frutiger Aero : verre liquide. Les panneaux flottent sur le lagon, visible partout. ---- */
+:root[data-theme='liquid'] {
+  --verre: linear-gradient(150deg, #ffffffbf, #eefffda6 42%, #dffaf6ad);
+  --verre-bord:
+    inset 0 0 0 1px #ffffffb3, inset 1.5px 1.5px 1px #fff, inset -1px -1px 1px #ffffffd9, inset 0 0 16px #ffffff8c,
+    inset 0 -20px 30px -16px #4fd0cb4d, 0 10px 28px #00496040, 0 1px 3px #0049602e;
+  --goutte: radial-gradient(130% 62% at 50% -8%, #ffffffeb 48%, #ffffff00 52%), linear-gradient(#ffffffb8, #a5ece4d9 58%, #d6fbf6);
+
+  & #app {
+    padding: 10px;
+    gap: 10px;
+    background: var(--wallpaper, var(--theme-image)) 50% 100% / cover;
+  }
+  & :is(#navigation, main, .workspace) {
+    gap: 10px;
+  }
+  & #app :is(#servers, #sidebar, #top, #members) {
+    background: var(--verre), var(--lentille, url(assets/murs/liquid-flou.webp)) 0 0 / 100% 100%;
+    border: 0;
+    box-shadow: var(--verre-bord);
+  }
+  & #app #servers {
+    border-radius: 30px;
+  }
+  & #app :is(#sidebar, #members, #chat, #friends) {
+    border-radius: 28px;
+  }
+  & #app :is(#sidebar, #members) {
+    overflow: hidden auto;
+  }
+  & #app #sidebar {
+    overflow: hidden;
+  }
+  & #app #top {
+    border-radius: 40px;
+    padding-left: 24px;
+  }
+  /* Le lagon reste net derrière la discussion : un voile clair suffit, sans flou à recalculer. */
+  & #app:not(.custom-wallpaper) :is(#chat, #friends) {
+    background: linear-gradient(color-mix(in srgb, var(--main) calc(94% - 24% * var(--decor)), transparent) 0 0);
+    box-shadow: inset 0 0 0 1px #ffffff8c, inset 0 1.5px 1px #ffffffd9, 0 10px 28px #00496026;
+  }
+  & #app:not(.custom-wallpaper) #chat::before {
+    display: none;
+  }
+  & #app #call:not(:empty),
+  & #app #account {
+    margin: 0 9px 9px;
+    border: 0;
+    border-radius: 22px;
+    background: linear-gradient(#ffffffb8, #ffffff66);
+    box-shadow: inset 0 0 0 1px #ffffffb3, 0 2px 8px #00496024;
+  }
+  & #server .banner {
+    width: calc(100% - 16px);
+    margin: 8px 8px 0;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px #ffffffa6, 0 3px 10px #0049602e;
+  }
+  & #server .banner:not([data-dk]) {
+    background-position: 50% 74%;
+  }
+  & #server .banner::after {
+    content: '';
+    position: absolute;
+    inset: 3px 5px auto;
+    height: 44%;
+    border-radius: 19px 19px 60px 60px / 19px 19px 18px 18px;
+    background: linear-gradient(#ffffff80, #ffffff0a);
+    pointer-events: none;
+  }
+  & .dm-title {
+    border-color: #ffffff99;
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 50%;
+    background: var(--goutte);
+    box-shadow: inset 0 0 0 1px #ffffffd9, inset 0 -5px 9px -3px #13a19c66, 0 3px 8px #0049603d;
+  }
+  & #app .tile.selected {
+    box-shadow: inset 0 0 0 1px #fff, 0 0 0 2.5px #fff, 0 0 0 4.5px var(--accent), 0 3px 14px #00a7a680 !important;
+  }
+  & #app[data-edge='left'] .tile.selected::before,
+  & #app:not([data-edge]) .tile.selected::before {
+    display: none;
+  }
+  & .tile.unseen::before {
+    left: -12px;
+    width: 7px;
+    border-radius: 50%;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 40px;
+    color: var(--white);
+    background: var(--goutte);
+    box-shadow: inset 0 0 0 1px #ffffffe6, inset 0 -5px 9px -4px #13a19c73, 0 3px 9px #00496033;
+  }
+  & :is(.channel, .kf-thread, .user-row, .option, .st-side button) {
+    border-radius: 40px;
+  }
+  & :is(.channel, .user-row, .my-profile, .st-side button):hover {
+    background: #ffffff80;
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: linear-gradient(90deg, #ffffff00, #ffffffa6 12% 88%, #ffffff00);
+  }
+  & .rule,
+  & .date::before,
+  & .date::after {
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #00596c00, #00596c40 20% 80%, #00596c00);
+    box-shadow: 0 1px 0 #fffc;
+  }
+  & #app #composer {
+    border: 0;
+    border-radius: 34px;
+    background: linear-gradient(#fffffff0, #ecfffce0 55%, #d3f7f2ed);
+    box-shadow: var(--verre-bord);
+  }
+  & #app #composer:focus-within {
+    box-shadow: var(--verre-bord), 0 0 0 2px var(--accent);
+  }
+  & :is(.primary, .secondary, .search, .kf-search, .entry, .react, label input:not([type='checkbox'], [type='radio'], [type='color']), label select, .filter) {
+    border-radius: 40px;
+  }
+  & :is(.primary, .send),
+  & :is(.primary, .send):hover {
+    border: 0;
+    background:
+      radial-gradient(110% 56% at 50% 2%, #ffffff4d 60%, #ffffff00 64%), radial-gradient(90% 60% at 50% 112%, #4fe3d6 0, #4fe3d600 74%),
+      linear-gradient(#0c6c80, #005468);
+    box-shadow: inset 0 0 0 1px #ffffff59, inset 0 1px 1px #ffffffd9, 0 4px 12px #00496066;
+    text-shadow: 0 1px 2px #00303d;
+  }
+  & :is(.search, .kf-search, .react, .home-actions .secondary, .empty .secondary) {
+    background-color: #ffffffa6;
+    border-color: #ffffffd9;
+    box-shadow: inset 0 2px 5px #0049601f, 0 1px 0 #fff;
+  }
+  & :is(#popover, #toast, .msg-actions, #kv-new, #jump button) {
+    background: linear-gradient(#fffffff7, #e6fbf8f2);
+    border-color: #fff;
+    box-shadow: var(--verre-bord);
+  }
+  & #popover {
+    border-radius: 24px;
+  }
+  & .msg-actions {
+    border-radius: 30px;
+    padding-inline: 8px;
+  }
+  & :is(.kn-card, .kn-voice) {
+    border: 0;
+    border-radius: 28px;
+    background: linear-gradient(150deg, #ffffffe0, #e4fbf8cc);
+    -webkit-backdrop-filter: blur(16px) saturate(1.7);
+    backdrop-filter: blur(16px) saturate(1.7);
+    box-shadow: var(--verre-bord);
+  }
+  & dialog:not(.lightbox)::backdrop {
+    background: #0049603d;
+    backdrop-filter: blur(3px);
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal, #upgrade) {
+    border: 0;
+    border-radius: 32px;
+    background: linear-gradient(150deg, #fffffff0, #effffde0 45%, #ddf8f4e8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    box-shadow: inset 0 0 0 1px #fff, inset 2px 2px 2px #fff, inset 0 0 22px #ffffffb3, 0 24px 70px #00364873;
+  }
+  & #settings .st-side {
+    background: linear-gradient(#ffffff80, #c9f4ef80);
+    border-color: #fffc;
+  }
+  & :is(.st-set, .st-summary, .st-person, .theme-extra) {
+    border-color: #ffffffd9;
+    border-radius: 24px;
+    background-color: #ffffffb8;
+    box-shadow: inset 0 1px 0 #fff, 0 2px 10px #0049601a;
+  }
+  & .st-save {
+    background: linear-gradient(#f1fcfae0, #f1fcfa 40%);
+    border-radius: 22px;
+  }
+  & .access {
+    border-radius: 36px;
+    background: linear-gradient(150deg, #ffffffeb, #ecfffdc7 45%, #d6f7f2e0);
+    box-shadow: var(--verre-bord), 0 24px 70px #00364859;
+  }
+  & #appearance button:not(.icon) {
+    border-radius: 40px;
+  }
+}
+@media (min-width: 1080px) {
+  :root[data-theme='liquid'] #app #members {
+    scrollbar-gutter: auto;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme='liquid'] {
+    & #app {
+      padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+      gap: 6px;
+    }
+    & :is(main, .workspace, #navigation) {
+      gap: 6px;
+    }
+    & #navigation {
+      inset: 6px auto 6px 6px;
+    }
+    & #app[data-edge='right'] #navigation {
+      inset: 6px 6px 6px auto;
+    }
+    & #app #top {
+      padding: 0 12px;
+    }
+    & #app :is(#chat, #friends) {
+      border-radius: 24px;
+    }
+    & #app .compose-area {
+      padding-inline: 5px;
+    }
+    & #app #servers,
+    & #app #sidebar {
+      --verre: linear-gradient(150deg, #fffffff0, #e6fcf9e6);
+    }
+    & #settings {
+      border-radius: 0 !important;
+    }
+  }
+}
+
+/* ---- Dark Matter : lentille gravitationnelle. Tout est noir, seule la lumière déviée dessine les bords. ---- */
+:root[data-theme='dark-matter'] {
+  --accretion: linear-gradient(100deg, #ffc383, #7a4d3e 26%, #3a2c40 52%, #6a4a90 78%, #c9a4ff);
+
+  & #app #servers {
+    background: radial-gradient(150% 34% at 0 42%, #3b2016 0, #14090f 46%, #050407 100%);
+  }
+  & #app #sidebar {
+    border-image: linear-gradient(#ffb56a00, #ffb56a99 34%, #b98cf080 66%, #b98cf000) 1;
+  }
+  & #app #members {
+    border-image: linear-gradient(#b98cf000, #b98cf080 40%, #ffb56a80 74%, #ffb56a00) 1;
+    background: radial-gradient(130% 40% at 100% 58%, #23172d, #0d0a12 70%);
+  }
+  & #app #top {
+    background: linear-gradient(90deg, #0a0810, #15101c 60%, #0a0810);
+    border-image: linear-gradient(90deg, #b98cf000, #b98cf066 30%, #ffc383b3 62%, #ffc38300) 1;
+  }
+  /* Une tuile est un petit trou noir et son disque. */
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side, #050307 84%, #05030700 88%), conic-gradient(from 210deg, #ffe0b4, #ff9d4d 17%, #7c3e86 40%, #2a1a34 62%, #a9744a 84%, #ffe0b4);
+    box-shadow: 0 0 14px #ff9d4d2e;
+  }
+  & #app .tile.selected {
+    box-shadow: 0 0 0 2px #050307, 0 0 0 3px #ffd5a3, 0 0 22px #ff9d4d8c !important;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 0 3px 3px 0;
+    color: var(--white);
+    background: radial-gradient(70% 150% at 0 50%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 76%), #0b080e;
+    box-shadow: inset 2px 0 var(--sp-room, var(--accent)), inset 0 1px #ffd5a324, inset 0 -1px #b98cf024;
+  }
+  & :is(.channel, .user-row, .my-profile, .option):hover {
+    background: linear-gradient(90deg, #ffd5a31f, #b98cf012 60%, transparent);
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: linear-gradient(90deg, #ffd5a31a, #0c091080 45%, transparent);
+    box-shadow: inset 1px 0 #ffd5a399;
+  }
+  & .date::before {
+    background: linear-gradient(90deg, transparent, #ffc383);
+  }
+  & .date::after {
+    background: linear-gradient(90deg, #b98cf0, transparent);
+  }
+  & .rule {
+    background: linear-gradient(90deg, #ffc383, #b98cf0);
+    height: 1px;
+  }
+  & :is(#app #composer, .access, #popover, #toast, .kn-card, dialog:not(#nul, .lightbox, .pf-modal, .pc-modal)) {
+    border: 1px solid transparent;
+    background: linear-gradient(170deg, #1d1624, #0e0b13 70%) padding-box, var(--accretion) border-box;
+  }
+  & #app #composer {
+    border-radius: 3px;
+    box-shadow: 0 -16px 44px -26px #ffb56a80, 0 0 0 4px #06040980;
+  }
+  & #app #composer:focus-within {
+    box-shadow: 0 -16px 50px -20px #ffb56ab3, 0 0 0 1px #ffc383;
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal) {
+    border-radius: 4px;
+    box-shadow: 0 0 90px #ff9d4d1f, 0 30px 90px #000;
+  }
+  & .kn-card {
+    border-radius: 4px;
+    box-shadow: 0 14px 40px #000a, -10px 0 34px -16px #ffb56a;
+  }
+  & :is(.st-set, .st-summary, .st-person, .theme-extra) {
+    border: 0;
+    border-radius: 3px;
+    background: #15101b;
+    box-shadow: inset 2px 0 #ffd5a34d;
+  }
+  & #settings .st-side {
+    background: radial-gradient(130% 40% at 0 30%, #28181d, #0b080f 70%);
+  }
+  & :is(.primary, .send, .send:hover, .primary:hover) {
+    border-radius: 2px;
+    background: linear-gradient(100deg, #fff0da, #ffd5a3 30%, #f7b673);
+    box-shadow: 0 0 20px #ffb56a47;
+  }
+  & .react {
+    border-radius: 3px;
+  }
+  & .scroll {
+    scrollbar-color: #a9744a transparent;
+  }
+}
+
+/* ---- Colosse : photo du hall d'assemblage, acier et feux de signalisation. Plaques biseautées, bandes de danger, règles graduées, repères de levage. ---- */
+:root[data-theme='colosse'] {
+  --danger: repeating-linear-gradient(-55deg, #e8683f 0 9px, #0c1115 9px 18px);
+  --biseau: polygon(var(--b, 12px) 0, 100% 0, 100% calc(100% - var(--b, 12px)), calc(100% - var(--b, 12px)) 100%, 0 100%, 0 var(--b, 12px));
+  --regle:
+    repeating-linear-gradient(#0000 0 59px, #ffb08a 59px 60px) 100% 0 / 12px 100% no-repeat,
+    repeating-linear-gradient(#0000 0 11px, #80919c 11px 12px) 100% 0 / 5px 100% no-repeat;
+
+  & :is(.brand, .dm-title, .banner, h1, h2, h3, .category, .count) {
+    font-family: var(--display);
+    font-stretch: 75%;
+    font-weight: 800;
+    letter-spacing: 0.035em;
+  }
+  & :is(.brand, .dm-title, #server .banner, #top h1, .modal-head h2, .st-body header h2, .access h1) {
+    text-transform: uppercase;
+  }
+  & #server .banner {
+    font-size: 1.5rem;
+    line-height: 1.05;
+    border-bottom: 7px solid;
+    border-image: var(--danger) 7;
+  }
+  & #server .banner:not([data-dk]) {
+    background-size: 190% auto;
+    background-position: 74% 12%;
+  }
+  & #app #servers {
+    background:
+      radial-gradient(circle, #80919c 0 1.5px, #05080a 2px 2.6px, #0000 3px) 4px 0 / 100% 64px repeat-y,
+      linear-gradient(90deg, #090d11, #19212a 40%, #0c1115);
+    box-shadow: inset -2px 0 #05080a;
+  }
+  & #app:is([data-edge='top'], [data-edge='bottom']) #servers {
+    background: var(--rail);
+  }
+  & #app:not(.custom-wallpaper) #sidebar {
+    border-color: #05080a;
+    background: var(--regle), linear-gradient(#141a20c4, #141a20e0), var(--theme-image) 22% 60% / auto 118%;
+  }
+  & #app #members {
+    border-color: #05080a;
+    background: linear-gradient(#141a20, #10161b);
+  }
+  & #app #top {
+    border-bottom: 1px solid #55646f;
+    background: linear-gradient(#202932, #181f26);
+    box-shadow: 0 2px #05080a;
+  }
+  /* Repères de levage aux coins de la discussion et position de la machine */
+  & #app:not(.custom-wallpaper) #chat::after {
+    content: '07 / 48.217  03.114';
+    position: absolute;
+    inset: 12px 14px 108px;
+    z-index: -1;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 6px 12px;
+    font: 600 0.68rem/1.4 ui-monospace, Consolas, monospace;
+    color: #80919c;
+    background:
+      linear-gradient(#80919c 0 0) 0 0 / 16px 2px, linear-gradient(#80919c 0 0) 0 0 / 2px 16px,
+      linear-gradient(#80919c 0 0) 100% 0 / 16px 2px, linear-gradient(#80919c 0 0) 100% 0 / 2px 16px,
+      linear-gradient(#80919c 0 0) 0 100% / 16px 2px, linear-gradient(#80919c 0 0) 0 100% / 2px 16px,
+      linear-gradient(#80919c 0 0) 100% 100% / 16px 2px, linear-gradient(#80919c 0 0) 100% 100% / 2px 16px;
+    background-repeat: no-repeat;
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 4px;
+    border: 1px solid #55646f;
+    background: linear-gradient(135deg, #e8683f 7px, #2c3843 7.5px 60%, #1b242c);
+    box-shadow: 0 2px 0 #05080a;
+  }
+  & #app .tile.selected {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #0c1115, 0 0 0 4px var(--accent) !important;
+  }
+  & #channels {
+    counter-reset: quai;
+  }
+  & #channels .group .category > button:first-child::after {
+    counter-increment: quai;
+    content: counter(quai, decimal-leading-zero);
+    margin-left: auto;
+    padding: 0 5px;
+    border: 1px solid #80919c80;
+    color: var(--sub);
+    font: 600 0.66rem/1.5 ui-monospace, Consolas, monospace;
+  }
+  & .category {
+    font-size: 0.9rem;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    --b: 9px;
+    clip-path: var(--biseau);
+    border-radius: 0;
+    color: var(--white);
+    background:
+      linear-gradient(90deg, var(--sp-room, var(--accent)) 0 4px, #0000 4px), var(--danger) 100% 0 / 5px 100% no-repeat,
+      linear-gradient(90deg, #6b3a2b, #33383a);
+    box-shadow: none;
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: #26303a99;
+    box-shadow: inset 3px 0 #e8683f;
+  }
+  & .date::before,
+  & .date::after {
+    height: 7px;
+    opacity: 0.8;
+    background: repeating-linear-gradient(90deg, #80919c 0 1px, #0000 1px 9px) 0 100% / 100% 7px, linear-gradient(#80919c 0 0) 0 100% / 100% 1px no-repeat;
+  }
+  & .rule {
+    background: var(--danger);
+    height: 5px;
+    border-radius: 0;
+  }
+  & :is(#app #composer, .kn-card) {
+    border: 16px solid transparent;
+    border-width: 0;
+    border-image: url(assets/themes/plaque.svg) 15 fill / 15px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  & #app #composer:focus-within {
+    border-image-source: url(assets/themes/plaque-vive.svg);
+  }
+  & .kn-card {
+    filter: drop-shadow(0 10px 18px #0009);
+  }
+  & .kn-card::before {
+    content: '';
+    position: absolute;
+    top: 15px;
+    bottom: 1px;
+    left: 1px;
+    width: 6px;
+    background: var(--danger);
+  }
+  & .kn-open {
+    padding-left: 20px;
+  }
+  & .kn-time {
+    left: 18px;
+    right: 24px;
+  }
+  & :is(.primary, .send, .send:hover, .primary:hover) {
+    --b: 8px;
+    clip-path: var(--biseau);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & :is(#popover, .msg-actions, .react, .secondary, .search, .kf-search) {
+    border-radius: 2px;
+  }
+  & #popover {
+    border-top: 5px solid;
+    border-image: var(--danger) 5 0 0;
+    background: linear-gradient(#2a3540, #1d262e);
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal) {
+    --b: 22px;
+    clip-path: var(--biseau);
+    border-radius: 0;
+    border-color: #80919c;
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal, #settings, #appearance) {
+    border-top: 8px solid;
+    border-image: var(--danger) 8 0 0;
+    background: linear-gradient(#26303a, #161d23);
+  }
+  & #settings .st-side {
+    background: var(--regle), #141a20;
+  }
+  & :is(#settings .st-body header, #appearance .modal-head) {
+    border-bottom: 4px solid;
+    border-image: var(--danger) 4;
+  }
+  & :is(.st-set, .st-summary, .st-person, .theme-extra) {
+    border-radius: 2px;
+    border-color: #55646f80;
+    background-image: linear-gradient(135deg, #e8683f 9px, #0000 9.5px);
+  }
+  & .access {
+    --b: 26px;
+    clip-path: var(--biseau);
+    border: 0;
+    border-radius: 0;
+    background: var(--danger) 0 0 / 100% 8px no-repeat, #181f26f7;
+  }
+  & .scroll {
+    scrollbar-color: #e8683f #0c111599;
+  }
+}
+
+/* ---- Neko : papier washi, coutures et petites oreilles. ---- */
+:root[data-theme='neko'] {
+  --couture: 1.5px dashed #ffc8d959;
+  --papier: url(assets/themes/grain.webp);
+
+  & #app #servers {
+    background: var(--papier), linear-gradient(#352539, #191521 50%);
+  }
+  & #app:not(.custom-wallpaper) #sidebar {
+    border: 0;
+    background:
+      var(--papier), linear-gradient(#261e30e6, #2a2035f5), var(--theme-image) 20% 60% / auto 118%;
+    box-shadow: inset -9px 0 0 -7.5px #0000;
+  }
+  & #app #sidebar #channels {
+    border-right: var(--couture);
+    margin-right: 5px;
+    padding-right: 6px;
+  }
+  & #app #members {
+    border: 0;
+    background: var(--papier), #261e30;
+  }
+  & #app #top {
+    border-bottom: var(--couture);
+    background: var(--papier), #2a2033;
+  }
+  & #server .banner {
+    border-radius: 0 0 30px 0;
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 17px;
+  }
+  & #servers .tile-list {
+    padding-top: 13px;
+  }
+  & #app .tile.selected:not(.home):not([data-forme])::after {
+    content: '';
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: -12px;
+    height: 12px;
+    background: url(assets/themes/oreilles.svg) center / 100% 100% no-repeat;
+  }
+  & #app #composer {
+    position: relative;
+    border: 1.5px solid #a37d9d;
+    border-radius: 28px;
+    background: var(--papier), #40324a;
+    box-shadow: inset 0 0 0 4px #40324a, inset 0 0 0 5px #ffc8d938, 0 8px 22px #120c1859;
+  }
+  & #app #composer::before,
+  & .kn-card::before {
+    content: '';
+    position: absolute;
+    right: 34px;
+    top: -17px;
+    width: 62px;
+    height: 17.5px;
+    background: url(assets/themes/oreilles.svg) center / contain no-repeat;
+    pointer-events: none;
+  }
+  & #app #composer:focus-within {
+    border-color: var(--accent);
+  }
+  & .kn-card {
+    border: 1.5px solid #a37d9d;
+    border-radius: 24px;
+    background: var(--papier), #40324a;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 18px 18px 18px 6px;
+    border: 1.5px dashed color-mix(in srgb, var(--sp-room, var(--accent)) 62%, #ffc8d9);
+    color: var(--white);
+    background: color-mix(in srgb, var(--selected) 82%, transparent);
+    box-shadow: none;
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: linear-gradient(90deg, #0000, #ffc8d917 6% 94%, #0000);
+  }
+  & .date::before,
+  & .date::after {
+    height: 5px;
+    background: radial-gradient(circle, #ffc8d9 0 1.6px, #0000 2px) 0 50% / 11px 5px;
+  }
+  & .rule {
+    height: 5px;
+    background: radial-gradient(circle, #ffc8d9 0 1.8px, #0000 2.2px) 50% 50% / 11px 5px;
+  }
+  & :is(.primary, .primary:hover) {
+    border-radius: 40px;
+    border: 1.5px dashed #3a1d2d73;
+    box-shadow: 0 0 0 2px #ffc6d6, 0 5px 14px #120c184d;
+    background-clip: border-box;
+  }
+  & :is(.send, .send:hover) {
+    border-radius: 50%;
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal) {
+    border: 1.5px solid #a37d9d;
+    border-radius: 30px;
+    background: var(--papier), #342940;
+    outline: var(--couture);
+    outline-offset: -9px;
+  }
+  & #settings .st-side {
+    background: var(--papier), #261e30;
+    border-right: var(--couture);
+  }
+  & :is(.st-set, .st-summary, .st-person, .theme-extra, #popover) {
+    border: var(--couture);
+    border-radius: 22px;
+  }
+}
+
+/* ---- Light : feuilles de papier posées sur un bureau clair. ---- */
+:root[data-theme='light'] {
+  --feuille: 0 1px 0 #c9d2de, 0 4px 0 -1px #fff, 0 5px 0 -1px #c9d2de, 0 8px 0 -2px #fbfcfd, 0 9px 0 -2px #d5dce6;
+
+  & #app #servers {
+    background: url(assets/themes/grain.webp), linear-gradient(90deg, #dfe4eb, #e8ecf1);
+  }
+  & #app #sidebar {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    background: linear-gradient(90deg, #e9edf3, #fff 7px, #fcfdfe);
+    box-shadow: 1px 0 0 #d5dce6, 5px 0 14px #2f3e5914;
+  }
+  & #app #members {
+    border: 0;
+    background: linear-gradient(#fcfdfe, #f4f6f9);
+    box-shadow: -1px 0 0 #d5dce6, -5px 0 14px #2f3e590f;
+  }
+  & #app #top {
+    background: #fff;
+    border-color: #d5dce6;
+  }
+  & #app #account {
+    border: 0;
+    background: #fff;
+    box-shadow: 0 -1px #d5dce6;
+  }
+  & #app #composer {
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #c9d2de, var(--feuille), 0 14px 26px #2f3e5921;
+  }
+  & #app .compose-area {
+    padding-bottom: 5px;
+  }
+  & #app #composer:focus-within {
+    box-shadow: 0 0 0 1.5px var(--accent), var(--feuille), 0 14px 26px #2f3e5921;
+  }
+  /* Onglet de papier au coin replié */
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 5px 5px 0 5px;
+    color: var(--accent);
+    background: linear-gradient(135deg, #b5c5e3 50%, #0000 52%) 100% 100% / 13px 13px no-repeat, linear-gradient(315deg, #0000 9px, #e6edf9 9.5px);
+    box-shadow: inset 3px 0 var(--sp-room, var(--accent));
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #cbd4e0, 2px 2px 0 1px #f4f6f9, 2px 2px 0 2px #cbd4e0;
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: #fff;
+    box-shadow: 0 1px 0 #dfe5ed, 0 -1px 0 #dfe5ed;
+  }
+  & :is(.kn-card, #popover) {
+    border: 0;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #c9d2de, var(--feuille), 0 18px 40px #2f3e5938;
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal) {
+    border: 0;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px #c9d2de, var(--feuille), 0 40px 90px #2f3e5966;
+  }
+  & #settings .st-side {
+    background: #f2f4f7 linear-gradient(270deg, #dfe5ed, #0000 6px);
+    border: 0;
+  }
+  & :is(.st-set, .st-summary, .st-person) {
+    border: 0;
+    border-radius: 7px;
+    box-shadow: 0 0 0 1px #dbe1ea, 0 2px 4px #2f3e5912;
+  }
+}
+
+/* ---- Brume des Alpes : carte de randonnée, crêtes et brouillard. ---- */
+:root[data-theme='alpes'] {
+  & #app #servers {
+    background: linear-gradient(#cbd9d6 50%, #cbd9d699) , url(assets/themes/cretes.svg) 40% 100% / 340px 150px no-repeat, #cbd9d6;
+  }
+  & #app:is([data-edge='top'], [data-edge='bottom']) #servers {
+    background: linear-gradient(90deg, #e4ebe9, #cbd9d6);
+  }
+  & #app:not(.custom-wallpaper) #sidebar {
+    border: 0;
+    background: url(assets/themes/courbes.svg) 0 118px / 320px 860px, linear-gradient(#f3f7f5f2, #e6eeebf5), var(--theme-image) 20% 60% / auto 118%;
+  }
+  & #app #account {
+    border: 0;
+    background: linear-gradient(#e1eae700, #e1eae7 26%);
+  }
+  & #app #members {
+    border: 0;
+    background: url(assets/themes/courbes.svg) 40% 0 / 320px 860px, linear-gradient(90deg, #fafbf9, #e9f0ed 24px);
+  }
+  & #app #top {
+    border: 0;
+    background: linear-gradient(#edf2ef, #fafbf9);
+    box-shadow: 0 10px 22px #fafbf9;
+  }
+  /* La brume monte du champ de saisie. */
+  & #app .compose-area {
+    background: linear-gradient(#fafbf900, #fafbf9e6 60%);
+  }
+  & #app #composer {
+    border: 1px solid #a9c0bb;
+    border-radius: 14px;
+    background: linear-gradient(#fff, #f1f6f4);
+    box-shadow: 0 0 46px 16px #fafbf9e6, 0 6px 20px #24433f24;
+  }
+  & #app #composer:focus-within {
+    border-color: var(--accent);
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    color: var(--white);
+    background: linear-gradient(90deg, #fff 38%, #ffffff8c 78%), url(assets/themes/cretes.svg) 100% 100% / 62% 26px no-repeat, #fff;
+    box-shadow: inset 0 0 0 1px #a9c0bb, inset 3px 0 var(--sp-room, var(--accent));
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 14px 18px 12px 20px / 18px 13px 20px 14px;
+    background: linear-gradient(#ffffffd9, #b9d3cc);
+    box-shadow: 0 2px 6px #24433f33;
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: linear-gradient(90deg, #0000, #ffffffd9 10% 80%, #0000);
+  }
+  & .date::before,
+  & .date::after {
+    background: repeating-linear-gradient(90deg, #125951 0 9px, #0000 9px 14px, #125951 14px 16px, #0000 16px 21px);
+  }
+  & :is(dialog:not(#nul, .lightbox, .pf-modal, .pc-modal), .kn-card, #popover) {
+    border: 1px solid #c4d4d0;
+    box-shadow: 0 0 0 5px #ffffff73, 0 24px 60px #24433f4d;
+  }
+  & #settings .st-side {
+    background: url(assets/themes/courbes.svg) 0 0 / 320px 860px, #edf2ef;
+    border: 0;
+  }
+  & :is(.st-set, .st-summary, .st-person) {
+    border-color: #d5e0dc;
+  }
+}
+
+/* ---- Nuit : des aplats, sans bordure ni ombre. ---- */
+:root[data-theme='nuit'] {
+  & :is(#sidebar, #top, #members, #account, #call, #composer, .search, .kf-search, .react, .home-actions .secondary, .st-side, .st-body header, .st-row, .st-set, .st-summary, .st-person, .pf-id, .tile, .kn-card, #popover, .msg-actions, .theme-extra) {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  & #server .banner {
+    border: 0;
+  }
+  & #app :is(#account, #call:not(:empty)) {
+    background: none;
+  }
+  & #app #composer:focus-within {
+    border-color: var(--sub);
+    box-shadow: none;
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 50%;
+    background: var(--raised);
+    color: var(--white);
+  }
+  & #app .tile.selected {
+    background: var(--white);
+    color: #17171c;
+    box-shadow: none !important;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    color: var(--white);
+    background: var(--selected);
+    box-shadow: none;
+  }
+  & .date::before,
+  & .date::after,
+  & .rule {
+    background: none;
+  }
+  & :is(.kn-card, #popover, .msg-actions, dialog) {
+    background: var(--raised);
+  }
+  & dialog {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  & #settings {
+    background: var(--main);
+  }
+}
+
+/* ---- Ardoise : dalles de pierre mate, joints fins, gravures. ---- */
+:root[data-theme='slate'] {
+  --pierre: url(assets/themes/grain.webp);
+  --dalle: inset 0 1px #ffffff1a, inset 1px 0 #ffffff0d, inset 0 -1px #00000080;
+  --gravure: inset 0 2px 5px #0009, inset 0 0 0 1px #0006, 0 1px #ffffff1a;
+
+  & #app,
+  & :is(#navigation, main, .workspace) {
+    gap: 3px;
+    background: #0a0b0e;
+  }
+  & #app :is(#servers, #sidebar, #top, #members) {
+    border: 0;
+    box-shadow: var(--dalle);
+  }
+  & #app #servers {
+    background: var(--pierre), #161a24;
+  }
+  & #app #sidebar {
+    background: var(--pierre), #1c2130;
+  }
+  & #app :is(#top, #members) {
+    background: var(--pierre), #1f2433;
+  }
+  & #app:not(.custom-wallpaper) :is(#chat, #friends) {
+    background: var(--pierre), var(--main);
+    box-shadow: var(--dalle);
+  }
+  & #server .banner:not([data-dk]) {
+    background: var(--pierre), #242b3f;
+    box-shadow: var(--dalle), 0 3px #0a0b0e;
+    text-shadow: 0 -1px #0009, 0 1px #ffffff1f;
+  }
+  & #app :is(#account, #call:not(:empty)) {
+    background: var(--pierre), #181c28;
+    border-top: 3px solid #0a0b0e;
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile) {
+    border-radius: 6px;
+    background: var(--pierre), linear-gradient(150deg, #484f66, #31374a);
+    box-shadow: inset 1px 1px #ffffff33, inset -1px -1px #0008, 0 2px 4px #0007;
+  }
+  & #app .tile.selected {
+    box-shadow: inset 1px 1px #ffffff33, 0 0 0 2px #161a24, 0 0 0 4px var(--accent) !important;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 5px;
+    color: var(--white);
+    background: #12151e;
+    box-shadow: var(--gravure), inset 3px 0 var(--sp-room, var(--accent));
+  }
+  & #app #composer,
+  & :is(.search, .kf-search) {
+    border: 0;
+    border-radius: 6px;
+    background: #141824;
+    box-shadow: var(--gravure);
+  }
+  & #app #composer:focus-within {
+    box-shadow: var(--gravure), 0 0 0 2px var(--accent);
+  }
+  & .date::before,
+  & .date::after,
+  & .rule {
+    height: 2px;
+    border-radius: 0;
+    opacity: 1;
+    background: linear-gradient(#0a0b0e 50%, #ffffff1f 50%);
+  }
+  & #app .msg:is(:hover, :focus-within) {
+    background: #ffffff0a;
+    box-shadow: inset 0 1px #0004, inset 0 -1px #ffffff0d;
+  }
+  & :is(.primary, .send, .primary:hover, .send:hover, .react) {
+    border-radius: 5px;
+    box-shadow: inset 1px 1px #ffffff3d, inset -1px -1px #0006, 0 2px 4px #0006;
+  }
+  & :is(.kn-card, #popover, dialog:not(#nul, .lightbox, .pf-modal, .pc-modal)) {
+    border: 0;
+    border-radius: 8px;
+    background: var(--pierre), #282e40;
+    box-shadow: var(--dalle), 0 0 0 3px #0a0b0e, 0 24px 60px #000a;
+  }
+  & #settings .st-side {
+    background: var(--pierre), #1c2130;
+    border-right: 3px solid #0a0b0e;
+  }
+  & :is(.st-set, .st-summary, .st-person) {
+    border: 0;
+    border-radius: 6px;
+    background-color: #30364a;
+    box-shadow: var(--dalle);
+  }
+  & .st-row + .st-row {
+    border-top: 2px solid #20263a;
+  }
+}
+
+/* ---- Perso : la matière suit les deux couleurs, l'angle et l'arrondi choisis. ---- */
+:root[data-theme='perso'] {
+  --ruban: linear-gradient(var(--own-angle), var(--action), color-mix(in srgb, var(--action) 25%, var(--outline)) 45%, var(--secondary-accent));
+
+  & :is(#app #composer, .kn-card, #popover) {
+    border: 1px solid transparent;
+    background: linear-gradient(var(--raised) 0 0) padding-box, var(--ruban) border-box;
+  }
+  & #app #top {
+    border-image: linear-gradient(90deg, var(--action), var(--line) 40%, var(--secondary-accent)) 1;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page']) {
+    background: linear-gradient(100deg, var(--selected), color-mix(in srgb, var(--selected) 30%, transparent));
+  }
+}
+
+/* ---- Galaxy : le ciel passe derrière les panneaux, les séparateurs deviennent des constellations. ---- */
+:root[data-theme='galaxy'] {
+  --semis:
+    radial-gradient(1px 1px at 22px 31px, #fffc, #0000), radial-gradient(1.3px 1.3px at 97px 88px, #cfe2ff, #0000),
+    radial-gradient(1px 1px at 151px 19px, #fff9, #0000), radial-gradient(1px 1px at 63px 141px, #fff8, #0000),
+    radial-gradient(1.5px 1.5px at 178px 158px, #ffe7b8cc, #0000);
+
+  & #app #servers {
+    background: var(--semis) 0 0 / 200px 180px, linear-gradient(#0a1531, #050b1c);
+  }
+  & #app #sidebar {
+    background: var(--semis) 40px 60px / 230px 260px, linear-gradient(#0b1733, #0a152c 60%, #101b41);
+  }
+  & #app #composer {
+    border-color: #5b7fc073;
+    background: linear-gradient(#1c3260e6, #13244aed);
+    box-shadow: inset 0 1px #cfe2ff33, 0 10px 30px #02081e66;
+  }
+  & #app #composer:focus-within {
+    border-color: var(--accent);
+    box-shadow: inset 0 1px #cfe2ff33, 0 0 0 3px var(--hover);
+  }
+  & .date::before,
+  & .date::after {
+    height: 5px;
+    background:
+      radial-gradient(circle, #dbe8ff 0 1.5px, #0000 2px) 0 50% / 74px 5px, linear-gradient(#5b7fc080 0 0) 0 50% / 100% 1px no-repeat;
+  }
+  & :is(.kn-card, #popover) {
+    background: var(--semis) 0 0 / 200px 180px, linear-gradient(150deg, #1c3464, #132144);
+  }
+}
+
+/* ---- Tableaux : salle de musée. Bannière et fenêtres encadrées, cartel gravé pour le salon ouvert, toile sous les messages. ---- */
+:root[data-famille='tableaux'] {
+  --toile: url(assets/themes/toile.webp);
+  --bois: linear-gradient(135deg, #f0d79a, #a57a34 24%, #7a5520 46%, #d9b566 60%, #8d6428 82%, #e8cb86);
+  --filet: #d9b566;
+  --cartel: linear-gradient(170deg, #f1dca6, #cfab62 60%, #dcbc78);
+  --cartel-encre: #2b1d06;
+  --mur: linear-gradient(#0000 0 0);
+  --corner: 4px;
+  --card-radius: 6px;
+
+  & #server .banner {
+    width: calc(100% - 18px);
+    margin: 9px 9px 2px;
+    padding-inline: 11px 9px;
+    border: 7px solid;
+    border-image: var(--bois) 1;
+    box-shadow: inset 0 0 0 1px #0006, inset 0 5px 12px #0007, 0 5px 12px #0005;
+  }
+  & #server .banner::before {
+    inset: 0;
+  }
+  & #app #servers {
+    background: var(--mur), var(--toile), var(--rail);
+  }
+  & #app #timeline {
+    background: var(--toile);
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 2px;
+    background: var(--cartel);
+    box-shadow: inset 0 0 0 1px #0003, inset 0 0 0 2.5px #0000, inset 0 1px 1px #ffffffa6, 0 2px 5px #0005;
+    color: var(--cartel-encre);
+    & :is(svg, .icon, small, time, strong.cut, .cut) {
+      color: var(--cartel-encre);
+    }
+  }
+  /* La petite roue du salon ouvert est posée sur le cartel. */
+  & #channels .channel.active + .icon {
+    color: var(--cartel-encre);
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile):not([data-forme]) {
+    border-radius: 3px;
+    border: 3px solid;
+    border-image: var(--bois) 1;
+    box-shadow: 0 2px 6px #0006;
+  }
+  & #app #composer {
+    border-radius: 3px;
+    border: 1px solid var(--filet);
+    box-shadow: inset 0 0 0 3px var(--raised), inset 0 0 0 4px color-mix(in srgb, var(--filet) 55%, transparent), 0 6px 18px #0003;
+  }
+  & #app #composer:focus-within {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 3px var(--raised), inset 0 0 0 4px var(--filet), 0 0 0 2px var(--hover);
+  }
+  & #gate .access {
+    border: 10px solid;
+    border-image: var(--bois) 1;
+    border-radius: 0;
+  }
+  & .kn-card {
+    border-radius: 2px;
+    border: 5px solid;
+    border-image: var(--bois) 1;
+    background: var(--toile), var(--raised);
+  }
+  & #popover {
+    border-radius: 3px;
+    border-color: var(--filet);
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal) {
+    border: 9px solid;
+    border-image: var(--bois) 1;
+    border-radius: 0;
+    box-shadow: 0 0 0 1px #0006, 0 30px 80px #0009;
+  }
+  & #settings .st-side {
+    background: var(--toile), var(--side);
+  }
+  & :is(.st-set, .st-summary, .st-person, .theme-extra) {
+    border-radius: 3px;
+    border-color: color-mix(in srgb, var(--filet) 40%, transparent);
+  }
+  & :is(.primary, .send, .react) {
+    border-radius: 3px;
+  }
+  & .date::before {
+    background: linear-gradient(90deg, #0000, var(--filet));
+  }
+  & .date::after {
+    background: linear-gradient(90deg, var(--filet), #0000);
+  }
+  & .rule {
+    background: var(--filet);
+  }
+}
+/* Aurore boréale : cadre de bronze, rideaux de lumière dans la salle */
+:is(:root[data-theme='aurore'], [data-palette='aurore']) {
+  --bois: linear-gradient(135deg, #b9d8c4, #47685a 26%, #26413a 50%, #7fa08c 64%, #2f4c44);
+  --filet: #6fae9b;
+  --cartel: linear-gradient(170deg, #c8f2e2, #7cc9b3 60%, #97dcc7);
+  --cartel-encre: #06261f;
+  --mur: linear-gradient(170deg, #4fe0ba4d, #0000 34%, #f08a5a2e 74%, #0000);
+  & #app:not(.custom-wallpaper) #sidebar {
+    background:
+      linear-gradient(97deg, #0000 12%, #63f0c826 18%, #0000 29% 40%, #63f0c81f 47%, #0000 58%, #f08a5a24 78%, #0000 90%),
+      linear-gradient(#0f1e1de0, #0f1e1df5), var(--theme-image) 20% 60% / auto 118%;
+  }
+}
+/* Crépuscule : acajou et ligne de braise */
+:is(:root[data-theme='crepuscule'], [data-palette='crepuscule']) {
+  --bois: linear-gradient(135deg, #b4694a, #5a241a 26%, #34110d 50%, #8d4632 66%, #451a13);
+  --filet: #c97a54;
+  --cartel: linear-gradient(170deg, #ffdcb4, #f0a467 60%, #fabd85);
+  --cartel-encre: #351408;
+  & #app #top {
+    border-bottom: 2px solid;
+    border-image: linear-gradient(90deg, #0000, #e2574c 25%, #ffc08a 55%, #e2574c 80%, #0000) 1;
+    box-shadow: 0 6px 22px -8px #e2574c80;
+  }
+}
+/* Nuit étoilée : dorure, halos concentriques et touches en spirale */
+:is(:root[data-theme='etoilee'], [data-palette='etoilee']) {
+  --bois: linear-gradient(135deg, #f0d79a, #a57a34 24%, #7a5520 46%, #d9b566 60%, #8d6428 82%, #e8cb86);
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile):not([data-forme]) {
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #0a1130, 0 0 0 3px #ffe07a80, 0 0 0 5px #0a1130, 0 0 0 6px #6fa2f059;
+  }
+  & #app .tile.selected:not([data-forme]) {
+    box-shadow: 0 0 0 2px #0a1130, 0 0 0 4px #ffe07a, 0 0 0 6px #0a1130, 0 0 0 7px #ffe07a99, 0 0 20px #ffe07a80 !important;
+  }
+  & .date::before,
+  & .date::after {
+    height: 24px;
+    opacity: 1;
+    background: url(assets/themes/tourbillon.svg) center / 200px 24px repeat-x;
+  }
+}
+/* Nymphéas : cadre de frêne clair, feuilles de nénuphar et ronds dans l'eau */
+:is(:root[data-theme='nympheas'], [data-palette='nympheas']) {
+  --bois: linear-gradient(135deg, #f2ead9, #b7a98c 28%, #8f8268 50%, #ddd1b6 66%, #a39576);
+  --filet: #7fb0c4;
+  --cartel: linear-gradient(170deg, #ffe3ea, #f5b3c4 60%, #ffcbd7);
+  --cartel-encre: #3a1524;
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile, :has(img)):not([data-forme]) {
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    background: conic-gradient(from 32deg, #2f6b50, #24543f 40%, #2f6b50 78%, #3f7c5e 88%, #0000 88.4%);
+    box-shadow: none;
+  }
+  & #app .tile.selected:not([data-forme], :has(img)) {
+    box-shadow: 0 0 0 3px #0c1c30, 0 0 0 4.5px #ffbccb, 0 0 0 9px #ffbccb21 !important;
+  }
+  & #app #sidebar #channels {
+    background:
+      radial-gradient(ellipse 150px 46px at 30% 100%, #0000 40%, #7db4e82e 42% 44%, #0000 46% 62%, #7db4e821 64% 66%, #0000 68% 86%, #7db4e817 88% 90%, #0000 92%) no-repeat;
+  }
+}
+/* Grande vague : estampe. Traits d'encre, aplats décalés, écailles d'eau et cachet rouge */
+:is(:root[data-theme='vague'], [data-palette='vague']) {
+  --bois: linear-gradient(#10233f 0 0);
+  --filet: #10233f;
+  --cartel: linear-gradient(#1c4680 0 0);
+  --cartel-encre: #fffcf4;
+  & #app #servers {
+    background: linear-gradient(#dccfb000, #dccfb0 0 46%, #dccfb000 78%), url(assets/themes/ecailles.svg) 50% 100% / 40px 20px, #dccfb0;
+    border-right: 2px solid #10233f;
+  }
+  & #app #sidebar {
+    border-right: 2px solid #10233f;
+  }
+  & #app #top {
+    border-bottom: 2px solid #10233f;
+    background: #f9f3e6;
+  }
+  & #app #members {
+    border-left: 2px solid #10233f;
+  }
+  & #server .banner,
+  & .kn-card {
+    border-width: 2px;
+    box-shadow: 4px 4px 0 #a3472f;
+  }
+  & #server .banner {
+    width: calc(100% - 24px);
+    margin: 10px 14px 8px 10px;
+  }
+  & #app .tile:not(.home, .browse, .updates, .theme-tile, .ka-tile):not([data-forme]) {
+    border-width: 2px;
+    background: #fffcf4;
+    color: #10233f;
+    box-shadow: 3px 3px 0 #1c468066;
+  }
+  & #channels .group .channel.active,
+  & :is(.channel.active, .kf-thread.active, .st-side nav button[aria-current='page'], .st-tabs button.active) {
+    border-radius: 0;
+    box-shadow: 3px 3px 0 #10233f59;
+  }
+  & #app #composer {
+    border: 2px solid #10233f;
+    border-radius: 0;
+    box-shadow: 4px 4px 0 #1c46804d;
+  }
+  & #app #composer:focus-within {
+    border-color: var(--accent);
+    box-shadow: 4px 4px 0 #1c4680b3;
+  }
+  & :is(.send, .send:hover) {
+    border-radius: 5px 3px 6px 3px;
+    color: #fffcf4;
+    background: #a3372a;
+    box-shadow: inset 0 0 0 2px #a3372a, inset 0 0 0 3.5px #fffcf4b3;
+  }
+  & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal) {
+    border-width: 3px;
+    box-shadow: 9px 9px 0 #10233f73;
+  }
+}
+/* Amandier en fleurs : bois clair, porcelaine et fleur sur le salon ouvert */
+:is(:root[data-theme='amandier'], [data-palette='amandier']) {
+  --bois: linear-gradient(135deg, #fffaf0, #dcc7a4 28%, #c2a67c 50%, #f1e2c8 66%, #cdb48c);
+  --filet: #a98f66;
+  --cartel: linear-gradient(170deg, #fffdf8, #f3e6d0 70%, #fbf3e4);
+  --cartel-encre: #12353b;
+  & #channels .group .channel.active::after,
+  & .kf-thread.active::after {
+    content: '';
+    flex: none;
+    order: 5;
+    width: 20px;
+    height: 20px;
+    background: url(assets/themes/fleur.svg) center / contain no-repeat;
+  }
+  & #app #servers {
+    background: linear-gradient(90deg, #ffffff80, #0000 30%), linear-gradient(#b9dfe0, #94c6c9);
+  }
+  & #app .date::before,
+  & #app .date::after {
+    height: 14px;
+    opacity: 1;
+    background: url(assets/themes/fleur.svg) 50% 50% / 14px 14px no-repeat, linear-gradient(#a98f66 0 0) 50% 50% / 100% 1.5px no-repeat;
+  }
+}
+
+/* ---- Menu Apparence : la fenêtre miniature et la carte montrent la matière. ---- */
+.theme-family {
+  & [data-palette='liquid'] {
+    background: var(--theme-image) 50% 100% / cover;
+    & .theme-art::before {
+      height: 60px;
+      border-radius: 11px;
+      background:
+        linear-gradient(var(--accent) 0 0) 50px 13px / 20px 4px, linear-gradient(var(--sub) 0 0) 50px 23px / 38px 3px,
+        linear-gradient(#ffffff, #ffffff) 50px calc(100% - 8px) / calc(100% - 60px) 9px, linear-gradient(#ffffffe0, #7fe3da) 19px 11px / 21px 7px,
+        linear-gradient(#ffffffb8 0 0) 5px 5px / 9px calc(100% - 10px), linear-gradient(#ffffff85 0 0) 17px 5px / 25px calc(100% - 10px),
+        linear-gradient(#ffffff9e 0 0) 45px 5px / calc(100% - 50px) calc(100% - 10px);
+      background-repeat: no-repeat;
+      backdrop-filter: blur(3px) saturate(1.5);
+      box-shadow: inset 0 0 0 1px #ffffffd9, inset 1px 1px 1px #fff, 0 6px 16px #00496059;
+    }
+    & .theme-art {
+      background: none;
+    }
+    & .theme-label {
+      grid-column: 1 / -1;
+      margin: 0 7px 7px;
+      padding: 8px 12px 9px;
+      border-radius: 14px;
+      background: linear-gradient(150deg, #fffffff0, #e2fbf8d9);
+      box-shadow: inset 0 0 0 1px #fff, 0 3px 10px #0049602e;
+    }
+  }
+  & [data-palette='galaxy'] {
+    background:
+      radial-gradient(1px 1px at 20% 80%, #fff, #0000), radial-gradient(1.3px 1.3px at 64% 92%, #cfe2ff, #0000), radial-gradient(1px 1px at 86% 78%, #fffc, #0000),
+      linear-gradient(#0b1733, #14204d);
+  }
+  & [data-palette='dark-matter'] {
+    border: 1px solid #0000;
+    background: linear-gradient(#0e0b13 0 0) padding-box, linear-gradient(100deg, #ffc383, #3a2c40 50%, #c9a4ff) border-box;
+    box-shadow: none;
+    & .theme-art::before {
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px #ffc383b3, 0 0 22px #ff9d4d73;
+    }
+  }
+  & [data-palette='colosse'] {
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+    border-radius: 0;
+    background: repeating-linear-gradient(-55deg, #e8683f 0 7px, #0c1115 7px 14px) 0 100% / 100% 6px no-repeat, #141a20;
+    & .theme-art::before {
+      border-radius: 0;
+      clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+    }
+    & strong {
+      font-stretch: 75%;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+  }
+  & [data-palette='neko'] {
+    background: url(assets/themes/grain.webp), #2e2436;
+    & .theme-art {
+      border-bottom: 1.5px dashed #ffc8d973;
+    }
+    & .theme-art::before {
+      border-radius: 13px;
+      box-shadow: 0 0 0 2px #261e30, 0 0 0 3.5px #ffc8d9a6;
+    }
+    & .theme-art::after {
+      content: '';
+      position: absolute;
+      left: 26px;
+      bottom: 71px;
+      width: 40px;
+      height: 11px;
+      background: url(assets/themes/oreilles.svg) center / contain no-repeat;
+    }
+  }
+  & [data-palette='light'] .theme-art::before {
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px #c9d2de, 0 4px 0 -1px #fff, 0 5px 0 -1px #c9d2de, 0 8px 0 -2px #fff, 0 9px 0 -2px #c9d2de;
+  }
+  & [data-palette='alpes'] {
+    background: url(assets/themes/courbes.svg) 20% 40% / 320px 860px, #edf2ef;
+    & .theme-art::before {
+      box-shadow: 0 0 0 3px #ffffffa6, 0 0 22px 8px #fafbf9b3;
+    }
+  }
+  & [data-palette='nuit'] :is(.theme-art, .theme-art::before) {
+    box-shadow: none;
+  }
+  & [data-palette='slate'] {
+    background: url(assets/themes/grain.webp), #1c2130;
+    & .theme-art {
+      background: url(assets/themes/grain.webp), #30384f;
+      border-bottom: 3px solid #0a0b0e;
+    }
+    & .theme-art::before {
+      border-radius: 3px;
+      box-shadow: inset 0 1px #ffffff33, inset 0 -1px #0009, 0 0 0 2.5px #0a0b0e;
+    }
+  }
+  & [data-palette] .theme-label {
+    padding-right: 10px;
+  }
+}
+[data-family='tableaux'] .theme-card {
+  border-radius: 3px;
+  background: url(assets/themes/toile.webp), var(--side);
+  & .theme-art {
+    border: 7px solid;
+    border-image: var(--bois) 1;
+    box-shadow: inset 0 2px 8px #0008;
+  }
+  & .theme-art::before {
+    border-radius: 2px;
+  }
+}
+[data-family='tableaux'] [data-palette='vague'] .theme-art {
+  border-width: 3px;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .theme-family [data-palette='liquid'] .theme-label {
+    background: #f1fcfa;
+  }
+}
+
+/* Bannière choisie pour un serveur : son texte est blanc, le voile du bas reste donc sombre dans les thèmes clairs. */
+:root:is([data-theme='light'], [data-mur='clair']) #server .banner[data-dk]::before {
+  background: linear-gradient(0deg, #0c1220b3, #0c122000 80%);
+}
+
+/* Écrans étroits : la fenêtre occupe tout, son cadre devient un filet. */
+@media (max-width: 755px) {
+  :root[data-theme='colosse'] #app #chat::after {
+    font-size: 0 !important;
+  }
+  :root[data-famille='tableaux'] :is(#settings, #appearance) {
+    border-width: 4px !important;
+  }
+  :root[data-theme='colosse'] #settings {
+    clip-path: none !important;
+  }
+  :root:is([data-theme='neko'], [data-theme='dark-matter'], [data-theme='light'], [data-theme='alpes'], [data-theme='slate']) #settings {
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: none !important;
+  }
+}
+
+/* ---- Accessibilité : contraste renforcé ou transparence réduite, tout redevient opaque. ---- */
+:root[data-theme='liquid'] body.opt-contrast #app :is(#servers, #sidebar, #top, #members) {
+  background: var(--side) !important;
+}
+body.opt-contrast #app :is(#timeline, #sidebar #channels) {
+  background: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme='liquid'] {
+    --verre: linear-gradient(#f6fffd, #dcf7f4);
+    & #app:not(.custom-wallpaper) :is(#chat, #friends) {
+      background: var(--main);
+    }
+    & dialog:not(#nul, .lightbox, .pf-modal, .pc-modal, #upgrade),
+    & :is(.kn-card, .kn-voice) {
+      background: var(--raised);
+    }
+  }
+}
+/* L'ouverture vers les jeux épouse le bout arrondi de la barre de verre. */
+:root[data-theme='liquid'] #app #top:has(.jx-porte) { padding-right: 0 !important; }
+:root[data-theme='liquid'] #app #top .jx-porte { border-radius: 0 38px 38px 0; overflow: hidden; }

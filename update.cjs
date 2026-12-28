@@ -97,6 +97,7 @@ function pack(dir, key) {
   for (const name of [
     'dist',
     'main.cjs',
+    'bureau.cjs',
     'package.json',
     'kumo.png',
     'update.cjs',

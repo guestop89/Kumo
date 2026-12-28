@@ -22,3 +22,6 @@ dark-matter NASA's Goddard Space Flight Center / Jeremy Schnittman, 2019. La NAS
             science.nasa.gov/svs/black-hole-desktop-and-phone-wallpapers
 alpes       Michael Dennler, Misty mountain, CC0 1.0
             commons.wikimedia.org/wiki/File:Misty_mountain_(Unsplash).jpg
+colosse     NASA / Bill White, hall d'assemblage du centre Kennedy, 2017, domaine public.
+            Recadrée, lumière et teintes ajustées. La NASA ne parraine pas Kumo.
+            commons.wikimedia.org/wiki/File:Engineering_Management_Board_Tour_VAB_(KSC-20170322-PH_SWW01_0046).jpg

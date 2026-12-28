@@ -826,6 +826,53 @@
 .kf-drift {
   animation: kf-float 9s ease-in-out infinite alternate-reverse;
 }
+/* Cadres en pixels : par à-coups d'un pixel entier, jamais en glissant */
+.kf-clin {
+  animation: kf-clin 1.8s step-end infinite;
+}
+.kf-saut {
+  animation: kf-saut 2.4s step-end infinite;
+}
+/* La queue alterne entre deux dessins ; sans animation, seul le premier reste. */
+.kf-queue {
+  animation: kf-queue 2.4s step-end infinite;
+}
+.kf-contre {
+  opacity: 0;
+  animation-name: kf-contre;
+}
+.kf-oeil {
+  opacity: 0;
+  animation: kf-oeil 9s step-end infinite;
+}
+@keyframes kf-queue {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes kf-contre {
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes kf-oeil {
+  82% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes kf-clin {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes kf-saut {
+  50% {
+    transform: translateY(4px);
+  }
+}
 @keyframes kf-twinkle {
   50% {
     opacity: 0.35;

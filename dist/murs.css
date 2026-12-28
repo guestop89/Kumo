@@ -1,4 +1,4 @@
-/* Dix ambiances à image : les décors de la 0.7 retravaillés et six tableaux du domaine public. Plus Ardoise.
+/* Onze ambiances à image : les décors de la 0.7 retravaillés, Colosse et six tableaux du domaine public. Plus Ardoise.
    Images et crédits : IMAGES.md. Les cartes du menu ne chargent que les vignettes. */
 
 [data-theme='liquid'],
@@ -54,13 +54,49 @@
   --secondary-accent: #b98cf0;
   --theme-ink: #2a1812;
   --shade: #000000;
-  --corner: 7px;
-  --card-radius: 13px;
-  --decor-max: 40%;
+  --corner: 3px;
+  --card-radius: 4px;
+  --decor-max: 34%;
   --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
 }
 [data-palette='dark-matter'] {
   --theme-image: url(assets/murs/dark-matter-mini.webp);
+}
+@font-face {
+  font-family: Anton;
+  src: url(assets/themes/anton.woff2);
+  font-weight: 400 900;
+  font-display: swap;
+}
+[data-theme='colosse'],
+[data-palette='colosse'] {
+  --type: 'DM Sans', system-ui, sans-serif;
+  --display: Anton, Bahnschrift, 'Roboto Condensed', sans-serif-condensed, 'Avenir Next Condensed', 'Arial Narrow', 'Liberation Sans Narrow', 'DM Sans', sans-serif;
+  --theme-image: url(assets/murs/colosse.webp);
+  --scene-position: 50% 50%;
+  --rail: #0c1115;
+  --side: #141a20;
+  --main: #181f26;
+  --raised: #26303a;
+  --outline: #66757f;
+  --white: #f6f3ec;
+  --text: #e6e5e0;
+  --soft: #ccd0d1;
+  --sub: #b9c3c8;
+  --accent: #ffb765;
+  --action: #ef7a45;
+  --selected: #43302a;
+  --mint: #93dfba;
+  --secondary-accent: #c8322b;
+  --theme-ink: #1f0b04;
+  --shade: #05080a;
+  --corner: 3px;
+  --card-radius: 5px;
+  --decor-max: 52%;
+  --theme-gradient: linear-gradient(#f79a62, #ea7440);
+}
+[data-palette='colosse'] {
+  --theme-image: url(assets/murs/colosse-mini.webp);
 }
 [data-theme='alpes'],
 [data-palette='alpes'] {
@@ -88,7 +124,7 @@
   --shade: #24433f;
   --corner: 10px;
   --card-radius: 18px;
-  --decor-max: 36%;
+  --decor-max: 29%;
   --theme-gradient: var(--action);
 }
 [data-palette='alpes'] {
@@ -117,7 +153,7 @@
   --shade: #120c18;
   --corner: 18px;
   --card-radius: 26px;
-  --decor-max: 34%;
+  --decor-max: 26%;
   --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
 }
 [data-palette='neko'] {
@@ -146,7 +182,7 @@
   --shade: #030b0a;
   --corner: 13px;
   --card-radius: 22px;
-  --decor-max: 40%;
+  --decor-max: 34%;
   --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
 }
 [data-palette='aurore'] {
@@ -176,7 +212,7 @@
   --shade: #0d0504;
   --corner: 10px;
   --card-radius: 18px;
-  --decor-max: 38%;
+  --decor-max: 32%;
   --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
 }
 [data-palette='crepuscule'] {
@@ -208,7 +244,7 @@
   --shade: #2a3850;
   --corner: 7px;
   --card-radius: 12px;
-  --decor-max: 30%;
+  --decor-max: 25%;
   --theme-gradient: var(--action);
 }
 [data-palette='vague'] {
@@ -238,7 +274,7 @@
   --shade: #040924;
   --corner: 15px;
   --card-radius: 24px;
-  --decor-max: 32%;
+  --decor-max: 29%;
   --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
 }
 [data-palette='etoilee'] {
@@ -267,7 +303,7 @@
   --shade: #04101d;
   --corner: 18px;
   --card-radius: 28px;
-  --decor-max: 34%;
+  --decor-max: 27%;
   --theme-gradient: linear-gradient(115deg, var(--action) 45%, color-mix(in srgb, var(--action) 72%, var(--secondary-accent)));
 }
 [data-palette='nympheas'] {
@@ -299,7 +335,7 @@
   --shade: #1e4d57;
   --corner: 14px;
   --card-radius: 22px;
-  --decor-max: 32%;
+  --decor-max: 25%;
   --theme-gradient: var(--action);
 }
 [data-palette='amandier'] {
@@ -343,6 +379,10 @@
   [data-theme='neko'] #gate {
     background-size: 120vw auto;
     background-position: 100% 60%;
+  }
+  [data-theme='colosse'] #gate {
+    background-size: 190vw auto;
+    background-position: 50% 0;
   }
   [data-theme='liquid'] #gate {
     background-size: 126vw auto;
@@ -393,7 +433,17 @@
   text-shadow: 0 0 14px var(--main), 0 0 4px var(--main);
 }
 [data-mur='clair'] .username {
-  color: color-mix(in oklab, var(--color, var(--text)) 34%, var(--white));
+  color: color-mix(in oklab, var(--color, var(--text)) 24%, var(--white));
+}
+/* Sur une image, les pseudos sont éclaircis et l'heure prend un ton plus franc. */
+[data-mur='sombre'] #app .username {
+  color: color-mix(in oklab, var(--color, var(--text)) 56%, #fff);
+}
+[data-mur='sombre'] #app .faded .username {
+  color: var(--soft);
+}
+[data-mur] #messages :is(time, .byline small, .date) {
+  color: var(--soft);
 }
 [data-mur='clair'] .faded .username {
   color: var(--soft);
@@ -511,7 +561,7 @@
   z-index: -1;
   pointer-events: none;
   background: url(assets/themes/petales.svg) 0 0 / 900px 700px;
-  opacity: calc(0.12 + var(--decor) * 0.5);
+  opacity: calc(0.12 + var(--decor) * 0.26);
   animation: ap-fall 46s linear infinite;
 }
 body.opt-reducedMotion #chat::before {
@@ -574,7 +624,7 @@ body.opt-reducedMotion #chat::before {
   position: relative;
 }
 .theme-family [data-family='kumo'] {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .theme-family [data-family='tableaux'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));

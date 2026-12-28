@@ -2,16 +2,17 @@
 
 window.KumoThemes = (() => {
   const themes = new Map([
-    ['galaxy', ['Galaxy', 'Ciel étoilé · DM Sans']],
-    ['liquid', ['Frutiger Aero', 'Lagon de Bora Bora · Quicksand']],
-    ['dark-matter', ['Dark Matter', 'Trou noir · Grenze Gotisch']],
-    ['light', ['Light', 'Brume alpine · Inter']],
-    ['nuit', ['Nuit', 'Gris neutres, sans décor · Inter']],
-    ['save', ['Save', 'Sans effets · Système']],
-    ['neko', ['Neko', 'Cerisiers en fleurs · Nunito']],
+    ['galaxy', ['Galaxy', 'Verre nocturne et constellations']],
+    ['liquid', ['Frutiger Aero', 'Verre liquide sur un lagon']],
+    ['dark-matter', ['Dark Matter', 'Lentille gravitationnelle et ambre']],
+    ['colosse', ['Colosse', 'Hangar géant, acier et feux de signalisation']],
+    ['light', ['Light', 'Feuilles de papier et brume']],
+    ['nuit', ['Nuit', 'Aplats gris, sans décor']],
+    ['save', ['Save', 'Sans effets, ultra léger']],
+    ['neko', ['Neko', 'Papier doux et coutures']],
     ['perso', ['Perso', 'Ton image, tes couleurs et tes polices']],
-    ['alpes', ['Brume des Alpes', 'Forêt et montagnes · Inter']],
-    ['slate', ['Ardoise', 'Bleu nuit, sans image']],
+    ['alpes', ['Brume des Alpes', 'Courbes de niveau et brume']],
+    ['slate', ['Ardoise', 'Pierre mate et joints fins']],
     ['aurore', ['Aurore boréale', 'Frederic Edwin Church, 1865']],
     ['crepuscule', ['Crépuscule', 'Frederic Edwin Church, 1860']],
     ['etoilee', ['Nuit étoilée', 'Vincent van Gogh, 1889']],
@@ -20,7 +21,7 @@ window.KumoThemes = (() => {
     ['amandier', ['Amandier en fleurs', 'Vincent van Gogh, 1890']],
   ]);
   const families = [
-    ['kumo', 'Kumo', '', ['galaxy', 'liquid', 'dark-matter', 'neko', 'light', 'alpes', 'nuit', 'slate', 'save', 'perso']],
+    ['kumo', 'Kumo', '', ['galaxy', 'liquid', 'dark-matter', 'colosse', 'neko', 'light', 'alpes', 'nuit', 'slate', 'save', 'perso']],
     ['tableaux', 'Tableaux', 'De vraies œuvres, peintes ou gravées à la main.', ['aurore', 'crepuscule', 'etoilee', 'nympheas', 'vague', 'amandier']],
   ];
   // Thèmes avec une image : « clair » ou « sombre » règle la lisibilité des textes posés dessus.
@@ -31,6 +32,7 @@ window.KumoThemes = (() => {
     amandier: 'clair',
     'dark-matter': 'sombre',
     neko: 'sombre',
+    colosse: 'sombre',
     aurore: 'sombre',
     crepuscule: 'sombre',
     etoilee: 'sombre',
@@ -259,6 +261,9 @@ window.KumoThemes = (() => {
     }
     if (options[id]) root.dataset.extra = extra(id, extras) ? 'on' : 'off';
     else delete root.dataset.extra;
+    // Les tableaux partagent leur cadre et leur cartel, voir matieres.css.
+    if (families[1][3].includes(id)) root.dataset.famille = 'tableaux';
+    else delete root.dataset.famille;
     if (walls[id]) root.dataset.mur = walls[id];
     else delete root.dataset.mur;
     daylight();

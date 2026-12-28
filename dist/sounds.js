@@ -43,19 +43,28 @@ const KumoSounds = (() => {
       [294, 392, 0.09, 0.24, 0.08, 'sine'],
     ],
     // Salon : trois étoiles qui s'allument, ou deux qui s'éteignent.
+    // Assez forts pour passer au-dessus d'un jeu, sans jamais saturer.
     join: [
-      [523, 523, 0, 0.16, 0.05, 'sine'],
-      [784, 784, 0.08, 0.18, 0.05, 'sine'],
-      [1175, 1175, 0.16, 0.34, 0.035, 'sine'],
+      [523, 523, 0, 0.18, 0.17, 'triangle'],
+      [784, 784, 0.09, 0.2, 0.17, 'triangle'],
+      [1175, 1175, 0.18, 0.42, 0.13, 'sine'],
     ],
     leave: [
-      [784, 784, 0, 0.16, 0.05, 'sine'],
-      [440, 415, 0.11, 0.34, 0.05, 'sine'],
+      [784, 784, 0, 0.18, 0.17, 'triangle'],
+      [440, 392, 0.12, 0.42, 0.18, 'triangle'],
     ],
   };
-  function render(ctx, name, at = ctx.currentTime, target = output(ctx)) {
+  // Réglage de cet appareil : volume des arrivées et des départs, de 0 à 200 %.
+  let visits = 100;
+  try {
+    const saved = Number(localStorage.getItem('kumo.arrivees') ?? 100);
+    if (saved >= 0 && saved <= 200) visits = saved;
+  } catch {}
+  function render(ctx, name, at = ctx.currentTime, target = output(ctx), scale = 1) {
     let end = at;
-    for (const [from, to, start, length, level, type] of recipes[name]) {
+    if (scale <= 0) return 0;
+    for (const [from, to, start, length, base, type] of recipes[name]) {
+      const level = base * scale;
       const osc = ctx.createOscillator(),
         gain = ctx.createGain(),
         t = at + start;
@@ -79,7 +88,7 @@ const KumoSounds = (() => {
       context ||= new AudioContext();
       out ||= output(context);
       if (context.state === 'suspended') context.resume().catch(() => {});
-      render(context, name, context.currentTime, out);
+      render(context, name, context.currentTime, out, name === 'join' || name === 'leave' ? visits / 100 : 1);
     } catch {
       /* Pas de sortie audio : l'interface reste utilisable. */
     }
@@ -102,5 +111,21 @@ const KumoSounds = (() => {
     button.append(ring);
     setTimeout(() => ring.remove(), 700);
   }
-  return { play, call, render, output, limiterCurve, recipes, BOOST };
+  const setting = (description) =>
+    `<label class="st-row">${description('Volume des arrivées et départs', 'Quand quelqu’un rejoint ou quitte le vocal.')}<input type="range" min="0" max="200" step="10" value="${visits}" id="st-visits"><output>${visits}%</output></label>`;
+  if (typeof document !== 'undefined') {
+    document.addEventListener('input', (e) => {
+      if (e.target.id !== 'st-visits') return;
+      visits = Number(e.target.value);
+      e.target.nextElementSibling.textContent = visits + '%';
+    });
+    document.addEventListener('change', (e) => {
+      if (e.target.id !== 'st-visits') return;
+      try {
+        localStorage.setItem('kumo.arrivees', String(visits));
+      } catch {}
+      play('join');
+    });
+  }
+  return { setting, play, call, render, output, limiterCurve, recipes, BOOST };
 })();

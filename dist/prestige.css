@@ -1,0 +1,62 @@
+/* Pseudos des paliers : couleurs figées dans les listes, en mouvement au survol et sur la fiche. */
+.username[class*='nm-'] {
+  --nm: linear-gradient(100deg, var(--color), var(--nm2, #fff), var(--color));
+  background: var(--nm) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.username[class*='nm-'] :is(sup, .pf-hearts) { -webkit-text-fill-color: #ff6b8b; }
+.nm-scintille { --nm: linear-gradient(100deg, var(--color) 30%, #fff 45%, #ffe9a8 50%, #fff 55%, var(--color) 70%) !important; }
+.nm-lune { --nm: linear-gradient(100deg, #b9c7ee, #fff6d6 50%, #b9c7ee) !important; }
+.nm-comete { --nm: linear-gradient(100deg, #7fd0ff, #fff 40%, #ffb36b 60%, #7fd0ff) !important; }
+.nm-constellation { --nm: linear-gradient(100deg, #8ea2ff, #e3d6ff 35%, #7fe3ff 65%, #8ea2ff) !important; }
+.nm-aurore { --nm: linear-gradient(100deg, #6ff0b7, #6fc8ff 35%, #c79bff 65%, #6ff0b7) !important; }
+.nm-galaxie { --nm: linear-gradient(100deg, #ffc36b, #ff7fb8 25%, #a98bff 50%, #6fd8ff 75%, #ffc36b) !important; }
+:is([data-theme='light'], [data-mur='clair']) .username[class*='nm-'] { filter: brightness(.42) saturate(1.9); }
+.faded .username[class*='nm-'] { filter: saturate(.4) brightness(.85); }
+.kv :is(button:hover, .pc-title, .pg-sample) > .username[class*='nm-'], .kv .user-line:hover .username[class*='nm-'] { animation: pg-flow 4s linear infinite; }
+@keyframes pg-flow { to { background-position: -200% 0; } }
+
+/* Halos : un seul pseudo-élément derrière le portrait. */
+.avatar[class*='ha-']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--d) * -.09);
+  border-radius: 50%;
+  background: var(--ha);
+}
+.avatar[class*='ha-'] { isolation: isolate; }
+.ha-brume { --ha: radial-gradient(circle, #cfe2ff 60%, #cfe2ff00 72%); }
+.ha-etoile { --ha: repeating-conic-gradient(#ffe9a8 0 6deg, #ffe9a800 6deg 45deg); }
+.ha-lune { --ha: conic-gradient(from 200deg, #fff6d6 0 48%, #fff6d600 52%); }
+.ha-comete { --ha: conic-gradient(from 90deg, #ff9b5400, #ff9b54 80%, #fff 92%, #ff9b5400); }
+.ha-planete { --ha: conic-gradient(#d9a5ff, #7f9bff, #d9a5ff); }
+.ha-constellation { --ha: repeating-conic-gradient(#9db2ff 0 3deg, #9db2ff55 3deg 60deg); }
+.ha-aurore { --ha: conic-gradient(#6ff0b7, #6fc8ff, #c79bff, #6ff0b7); }
+.ha-galaxie { --ha: conic-gradient(#ffc36b, #ff7fb8, #a98bff, #6fd8ff, #ffc36b); }
+.avatar.ha-planete::before { inset: calc(var(--d) * -.05) calc(var(--d) * -.2); transform: rotate(-22deg); -webkit-mask: radial-gradient(closest-side, #0000 78%, #000 80%); mask: radial-gradient(closest-side, #0000 78%, #000 80%); z-index: 1; clip-path: inset(48% 0 0 0); }
+.kv :is(button:hover > .avatar, .pg-sample .avatar, .pc-face .avatar)[class*='ha-']:not(.ha-planete, .ha-brume)::before { animation: pg-turn 7s linear infinite; }
+@keyframes pg-turn { to { transform: rotate(1turn); } }
+
+/* Page Niveaux */
+.pg { margin-top: 14px; }
+.pg ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.pg li { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+.pg-tier { display: flex; align-items: center; gap: 10px; }
+.pg-tier span { display: grid; }
+.pg-tier strong { color: var(--white); font-size: .92rem; }
+.pg-tier small { color: var(--sub); font-size: .8rem; }
+.pg li:not(.open) .pg-tier svg { filter: grayscale(.9); opacity: .5; }
+.pg .here .pg-tier strong { color: var(--accent); }
+.pg-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+#ka-page .pg-perk { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 5px 13px 5px 9px; border-radius: 13px; border: 1px solid var(--line); background: color-mix(in srgb, var(--raised) 60%, transparent); color: var(--soft); font-size: .86rem; }
+#ka-page .pg-perk:hover { border-color: var(--accent); }
+#ka-page .pg-perk[aria-pressed='true'] { border-color: var(--accent); background: var(--selected); color: var(--white); }
+.pg-shut .pg-sample { opacity: .55; }
+.pg-sample { display: inline-flex; padding: 4px; }
+.pg-sample .username { max-width: 90px; font-weight: 720; }
+.pg-note { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 20px; font-size: .8rem; color: var(--sub); background: color-mix(in srgb, var(--sub) 12%, transparent); }
+@container friends (max-width: 560px) { .pg li { grid-template-columns: 1fr; gap: 9px; } }

@@ -152,6 +152,7 @@ const KumoShortcuts = (() => {
     try {
       localStorage.setItem(store, JSON.stringify(custom));
     } catch {}
+    KumoBureau.keys();
   }
   function capture(e) {
     const id = listening;

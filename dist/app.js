@@ -81,6 +81,7 @@ function indexView() {
     written = new Map();
   for (const s of data.servers) for (const c of s.channels) spaceOf.set(c.id, s.id);
   for (const p of data.people) {
+    KumoPrestige.apply(p);
     members.set(p.id, p);
     direct.set(dm(who, p.id), p);
   }
@@ -132,10 +133,10 @@ function notify(text, ms = 3500) {
   toastTimer = setTimeout(() => (el.hidden = true), ms);
 }
 function face(p, size = 38, presence = false) {
-  return `<span class="avatar" data-face="${p.id}" style="--d:${size}px;--ink:${p.color}">${p.photo ? '<span class="pf-photo" style="background-image:var(--photo-' + p.id + ')"></span>' : '<b>' + esc([...p.name][0].toUpperCase()) + '</b>'}${presence ? `<span class="dot ${p.status}" title="${esc(T(statuses[p.status]))}"></span>${KumoProfile.mini(p)}` : ''}</span>`;
+  return `<span class="avatar${p.halo ? ' ha-' + p.halo : ''}" data-face="${p.id}" style="--d:${size}px;--ink:${p.color}">${p.photo ? '<span class="pf-photo" style="background-image:var(--photo-' + p.id + ')"></span>' : '<b>' + esc([...p.name][0].toUpperCase()) + '</b>'}${presence ? `<span class="dot ${p.status}" title="${esc(T(statuses[p.status]))}"></span>${KumoProfile.mini(p)}` : ''}</span>`;
 }
 function username(p, crown = false) {
-  return `<span class="username" style="--color:${p.color}">${esc(p.name)}${KumoSettings.hearts(p)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="' + esc(T('Propriétaire')) + '">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) + KumoProgress.mark(p) : ''}`;
+  return `<span class="username${p.nameStyle ? ' nm-' + p.nameStyle : ''}" style="--color:${p.color}${p.nameStyle ? ';--nm2:' + (p.accent || p.color) : ''}">${esc(p.name)}${KumoSettings.hearts(p)}</span>${crown && server()?.owner === p.id ? '<span class="crown" title="' + esc(T('Propriétaire')) + '">' + icon('Crown', 15) + '</span>' : ''}${crown ? KumoSpaces.badge(p.id) + KumoProgress.mark(p) : ''}`;
 }
 function unread(id) {
   if (id === cid || muted[profileKey(id)]) return 0;
@@ -577,6 +578,7 @@ async function send(e) {
   clearContext();
   setTyping(false);
   KumoVivant.sent(text);
+  KumoSpecial.react('envoi');
   drawMessages(true);
   draft.focus();
   deliver();

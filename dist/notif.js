@@ -151,6 +151,7 @@ const KumoNotif = (() => {
   function message(m, where, text) {
     const p = person(m.author);
     if (!p) return;
+    KumoSpecial.react('message');
     show({
       p,
       id: m.thread || m.channel,
@@ -182,6 +183,7 @@ const KumoNotif = (() => {
     const p = person(member);
     if (!p) return;
     const leaving = kind === 'leave';
+    if (!leaving && member !== who) KumoSpecial.react('vocal');
     document.querySelector('.kn-voice')?.remove();
     const node = document.createElement('div');
     node.className = `kn-voice ${leaving ? 'kn-out' : 'kn-in'}`;

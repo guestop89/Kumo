@@ -85,7 +85,7 @@ const KumoProfile = (() => {
         ${kit().banner({ ...p, accent: second(p) })}
         <div class="pc-body">
           <div class="pc-top">${portrait(p, preview)}${bubble(p, preview)}</div>
-          <div class="pc-title"><h2>${esc(p.name)}${kit().hearts(p)}</h2><span class="pc-level" data-level-slot="${p.id}">${KumoProgress.badge(p)}</span></div>
+          <div class="pc-title"><h2>${p.nameStyle ? `<span class="username nm-${p.nameStyle}" style="--color:currentColor;--nm2:${esc(p.accent || p.color)}">${esc(p.name)}</span>` : esc(p.name)}${kit().hearts(p)}</h2><span class="pc-level" data-level-slot="${p.id}">${KumoProgress.badge(p)}</span></div>
           <div class="pc-meta"><span>${esc(t(state))}</span>${p.pronouns ? `<span>${esc(p.pronouns)}</span>` : ''}${
             preview
               ? ''
@@ -152,7 +152,7 @@ const KumoProfile = (() => {
   }
 
   function frameTile(p, id) {
-    const owned = data.wardrobe.includes(id),
+    const owned = data.wardrobe.includes(id) || KumoPrestige.frames.includes(id),
       worn = p.frame === id;
     const [act, label, cls] = worn
       ? ['remove', 'Retirer', 'secondary']
@@ -168,7 +168,7 @@ const KumoProfile = (() => {
   function customize(p) {
     const b = p.bubble;
     const allowed = KumoCommunity.permitted ? data.rules?.profiles !== false || p.admin : true;
-    const mine = data.wardrobe.filter((id) => KumoFrames.has(id));
+    const mine = [...KumoPrestige.frames, ...data.wardrobe.filter((id) => KumoFrames.has(id))];
     const store = KumoFrames.ids.filter((id) => !mine.includes(id));
     const games = p.games || [];
     return (
@@ -363,10 +363,15 @@ const KumoProfile = (() => {
         return act(profile({ tint: el.dataset.a, accent: el.dataset.b }));
       case 'frame':
         el.disabled = true;
-        return act(
-          { type: 'frame', action: el.dataset.do, id: el.dataset.id },
-          { get: 'Cadre ajouté à ton inventaire.', wear: 'Cadre équipé.', remove: 'Cadre retiré.' }[el.dataset.do],
-        );
+        try {
+          await KumoPrestige.frame(el.dataset.do, el.dataset.id);
+          if (active()) draw();
+          notify(t({ get: 'Cadre ajouté à ton inventaire.', wear: 'Cadre équipé.', remove: 'Cadre retiré.' }[el.dataset.do]));
+        } catch (error) {
+          el.disabled = false;
+          showError(KumoI18n.message(error.message));
+        }
+        return;
       case 'favorite': {
         const list = [...p.games],
           [game] = list.splice(+el.dataset.id, 1);

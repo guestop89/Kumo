@@ -197,7 +197,8 @@ const KumoSpaceSettings = (() => {
       file.onchange = async () => {
         if (!file.files[0]) return;
         try {
-          change(await KumoDecor.picture(file.files[0]));
+          const url = await KumoDecor.picture(file.files[0]);
+          if (url) change(url);
         } catch (error) {
           page.status(KumoI18n.message(error.message), true);
         }

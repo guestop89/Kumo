@@ -189,6 +189,7 @@ const KumoProgress = (() => {
     if (!note || queue.length > 5) return;
     note.event = event;
     queue.push(note);
+    if (event.kind === 'level') KumoSpecial.react('niveau');
     // Un nouvel emblème, pas seulement un niveau de plus.
     if (event.kind === 'level' && rules.tierOf(event.value) > rules.tierOf(event.value - 1)) KumoParcours.ceremony(event.value);
     if (!showing) next();
@@ -249,7 +250,7 @@ const KumoProgress = (() => {
       ['SmilePlus', 'Réactions', '{n} XP par réaction au message d’une autre personne.', rules.gains.reaction, info.today.react, rules.gains.reactionCap],
     ];
     return `${KumoParcours.hero(info)}
-      ${KumoParcours.path(info)}
+      ${KumoParcours.path(info) + KumoPrestige.view()}
       <div class="pr-duo">
         <section class="pr-card pr-fire" aria-label="${esc(t('Flamme'))}">
           ${KumoArt.flame(info.flame, 84)}
@@ -336,6 +337,8 @@ const KumoProgress = (() => {
     for (const b of page.querySelectorAll('[data-pr-tab]')) b.setAttribute('aria-pressed', String(b.dataset.prTab === tab));
     $('#pr-levels').hidden = tab !== 'levels';
     $('#pr-stats').hidden = tab !== 'stats';
+    $('#pr-cinema').hidden = tab !== 'cinema';
+    if (tab === 'cinema') return KumoCinema.paint($('#pr-cinema'));
     if (tab === 'levels')
       put($('#pr-levels'), info ? levels() : `<p class="pr-wait">${esc(t(available ? 'Chargement…' : 'Disponible avec un serveur Kumo.'))}</p>`);
     if (tab === 'levels') KumoParcours.settle();
@@ -366,6 +369,7 @@ const KumoProgress = (() => {
     `<div class="ka-range pr-tabs" role="group" aria-label="${esc(t('Affichage'))}">${[
       ['levels', 'Sparkles', 'Niveaux'],
       ['stats', 'AudioLines', 'Statistiques'],
+      ['cinema', 'Clapperboard', 'Cinéma'],
     ]
       .map(([id, glyph, name]) => `<button type="button" data-pr-tab="${id}">${icon(glyph, 17)}${esc(t(name))}</button>`)
       .join('')}</div>`;

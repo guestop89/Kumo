@@ -66,6 +66,7 @@ const Voice = (() => {
       engine?.openSettings();
     },
     watch,
+    share,
     get joinedAt() {
       return joinedAt;
     },
@@ -194,6 +195,12 @@ const Voice = (() => {
     changed();
     if (room) update();
   }
+  // Partage lancé d'un clic, sans question : les participants du vocal sont les seuls à le voir.
+  async function share() {
+    if (screenTrack) return void stopDisplay();
+    await capture();
+    return !!screenTrack;
+  }
   async function capture() {
     if (!room || capturePending || screenTrack) return;
     if (!navigator.mediaDevices?.getDisplayMedia)
@@ -227,19 +234,8 @@ const Voice = (() => {
     if (!action || !room) return;
     if (action === 'watch') return watch();
     if (screenTrack) return stopDisplay();
-    const current = generation;
-    const returnToRoom = !!e.target.closest('[data-kr-panel]');
-    modal(
-      'Partager mon écran',
-      `<p class="hint">Les participants actuels du vocal et ceux qui le rejoindront pourront regarder la fenêtre ou l’écran choisi. Le son du système reste privé. Ferme les contenus sensibles avant de continuer.</p>
-    <div class="form-actions"><button class="secondary" data-act="close">Annuler</button><button class="primary" id="ka-start-screen">Choisir une source</button></div>`,
-    );
-    document.getElementById('ka-start-screen').onclick = () => {
-      dialog.close();
-      if (current === generation) capture().finally(()=>{
-        if (returnToRoom && current === generation && room && !dialog.open && typeof KumoRoom !== 'undefined') KumoRoom.open(room);
-      });
-    };
+    if (typeof KumoBureau !== 'undefined') KumoBureau.toggleShare();
+    else share();
   });
   function remove(id, redraw = true) {
     const entry = peers.get(id);

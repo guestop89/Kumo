@@ -54,6 +54,21 @@ function savedServer() {
 }
 const connected = (id) => cloudPages.has(id) && !!cloud.profile(id);
 
+const bureau = require('./bureau.cjs');
+// Toutes les fenêtres de Kumo reçoivent la demande ; seule celle qui est en vocal y répond.
+const tell = (event) => {
+  for (const w of BrowserWindow.getAllWindows())
+    if (!w.isDestroyed() && w.webContents.getURL() === entry) w.webContents.send('kumo:event', event);
+};
+function reveal() {
+  const view = BrowserWindow.getAllWindows()[0];
+  if (!view) return newWindow();
+  if (view.isMinimized()) view.restore();
+  view.show();
+  view.focus();
+}
+let desk;
+
 let service,
   network,
   url = '',
@@ -304,6 +319,14 @@ async function installBridge() {
     }
     return { url, fingerprint: network?.fingerprint };
   });
+  ipcMain.handle('kumo:shell', async (event, action, value) => {
+    if (!checked(event)) return { error: 'Fenêtre inconnue.' };
+    try {
+      return await desk.handle(action, value);
+    } catch (error) {
+      return { error: error.code ? 'Impossible d’enregistrer ce réglage.' : error.message };
+    }
+  });
   ipcMain.handle('kumo:update', async (event, apply) => {
     if (!checked(event)) return { error: 'Fenêtre inconnue.' };
     try {
@@ -331,6 +354,7 @@ function newWindow(local = false) {
     icon: path.join(__dirname, 'kumo.png'),
     width: 1400,
     height: 900,
+    ...(BrowserWindow.getAllWindows().length ? {} : desk.bounds()),
     minWidth: 375,
     minHeight: 460,
     show: false,
@@ -348,6 +372,7 @@ function newWindow(local = false) {
       navigateOnDragDrop: false,
     },
   });
+  desk.attach(view);
   const page = view.webContents;
   const sessionId = page.id;
   if (!local) cloudPages.add(sessionId);
@@ -382,7 +407,9 @@ function newWindow(local = false) {
       app.quit();
     }
   });
-  view.once('ready-to-show', () => view.show());
+  // Lancé avec l'ordinateur : Kumo démarre rangé près de l'horloge.
+  const discreet = desk.hidden(process.argv) && BrowserWindow.getAllWindows().length === 1;
+  view.once('ready-to-show', () => !discreet && view.show());
   view.loadFile(index).catch((err) => {
     dialog.showErrorBox('Kumo', 'Impossible de charger la conversation.\n' + err.message);
     view.close();
@@ -394,14 +421,16 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', (_e, argv) => {
     if (!service) return;
-    const view = BrowserWindow.getAllWindows()[0];
-    if (!view || argv.includes('--new-window')) return newWindow();
-    if (view.isMinimized()) view.restore();
-    view.show();
-    view.focus();
+    const action = bureau.commandOf(argv);
+    if (action) return tell({ type: 'shell', action });
+    if (argv.includes('--discret')) return;
+    if (argv.includes('--new-window')) return newWindow();
+    reveal();
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
+    desk = bureau.create({ electron: require('electron'), root: __dirname, send: tell, reveal, windows: () => BrowserWindow.getAllWindows() });
+    desk.start();
     await installBridge();
     Menu.setApplicationMenu(null);
     for (const ses of [session.defaultSession, session.fromPartition('persist:kumo-online')]) {
@@ -410,7 +439,7 @@ if (!app.requestSingleInstanceLock()) {
         !page.isDestroyed() &&
         page.getURL() === entry &&
         (service.has(page.id) || connected(page.id));
-      // Une source explicite par partage. Ne jamais sélectionner le premier écran automatiquement.
+      // Le partage ne part que d'un clic dans un vocal, et Kumo l'affiche tant qu'il dure.
       ses.setDisplayMediaRequestHandler(async (request, done) => {
         const view = BrowserWindow.getAllWindows().find((w) => w.webContents.mainFrame === request.frame);
         if (
@@ -421,38 +450,8 @@ if (!app.requestSingleInstanceLock()) {
           request.audioRequested
         )
           return done(null);
-        let selected = null;
-        try {
-          const sources = await require('electron').desktopCapturer.getSources({
-            types: ['window', 'screen'],
-            thumbnailSize: { width: 0, height: 0 },
-          });
-          let page = 0;
-          while (sources.length && !view.isDestroyed() && trusted(view.webContents)) {
-            const batch = sources.slice(page, page + 6);
-            const { response } = await dialog.showMessageBox(view, {
-              title: 'Kumo · Partage d’écran',
-              message: 'Que veux-tu diffuser aux participants du salon ?',
-              detail: batch
-                .map((s, i) => i + 1 + '  ·  ' + s.name.replace(/[\r\n]+/g, ' ').slice(0, 100))
-                .join('\n'),
-              buttons: [
-                'Annuler',
-                ...batch.map((_, i) => String(i + 1)),
-                ...(sources.length > 6 ? ['Suite'] : []),
-              ],
-              defaultId: 0,
-              cancelId: 0,
-              noLink: true,
-            });
-            if (response <= 0) break;
-            if (response <= batch.length) {
-              selected = batch[response - 1];
-              break;
-            }
-            page = page + 6 >= sources.length ? 0 : page + 6;
-          }
-        } catch {}
+        // Un seul clic : l'écran où se trouve Kumo, ou la source choisie dans l'application.
+        const selected = await desk.source(view).catch(() => null);
         done(selected && !view.isDestroyed() && trusted(view.webContents) ? { video: selected } : null);
       });
       ses.setPermissionCheckHandler(

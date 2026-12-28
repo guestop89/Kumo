@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('kumoDesktop', {
   currentGame: (titles) => ipcRenderer.invoke('kumo:current-game', titles),
   smtp: (operation, config) => ipcRenderer.invoke('kumo:smtp', operation, config),
   network: (action) => ipcRenderer.invoke('kumo:network', action),
+  shell: (action, value) => ipcRenderer.invoke('kumo:shell', action, value),
   update: (apply) => ipcRenderer.invoke('kumo:update', apply),
 });

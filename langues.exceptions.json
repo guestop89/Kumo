@@ -133,6 +133,18 @@
    "Message vocal",
    "Ctrl+Shift+F",
    "0.8.4 · Alpha"
+  ],
+  "Noms et décor du cinéma 0.8.5": [
+   "NOT OUT YET",
+   "Blockrun",
+   "Colosse",
+   "0.8.5 · Alpha"
+  ],
+  "Transformations et dégradés CSS": [
+   "px) scaleY",
+   "linear-gradient(170deg,#ffe9a8,#8d92d6 45%,#43467f)",
+   "px,0) scaleX",
+   "px,0) translateY(-100%)"
   ]
  },
  "aTraduire": {

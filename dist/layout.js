@@ -151,7 +151,9 @@ const KumoLayout = (() => {
     },
     { passive: false },
   );
-  function admin() {
+  // Fin de la barre du haut : le panneau du fondateur, puis l'entrée de la salle de jeux dans le coin.
+  const admin = () => founder() + (typeof KumoJeux === 'undefined' ? '' : KumoJeux.button());
+  function founder() {
     if (!KumoFounder.allowed()) return '';
     const title = T(data.moderation ? 'Panneau du fondateur' : 'Modération');
     return `<button data-act="admin" class="nav-admin" title="${title}" aria-label="${title}">${icon(data.moderation ? 'Crown' : 'ShieldCheck', 18)}</button>`;

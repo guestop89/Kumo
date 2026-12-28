@@ -64,7 +64,6 @@ test('Partage d’écran · une sélection tardive ne peut pas passer dans un au
     .map((name) => require('node:fs').readFileSync(require.resolve('./dist/' + name + '.js'), 'utf8'))
     .join('\n');
   let click,
-    approve,
     capture,
     requests = 0;
   const events = [];
@@ -109,9 +108,6 @@ test('Partage d’écran · une sélection tardive ne peut pas passer dans un au
   }
   await voice.join('salle-1', 0);
   share();
-  assert.equal(requests, 0);
-  approve = dialogAction.onclick;
-  approve();
   assert.equal(requests, 1);
   await voice.join('salle-2', 0);
   const first = display();
@@ -119,10 +115,8 @@ test('Partage d’écran · une sélection tardive ne peut pas passer dans un au
   assert.equal(first.readyState, 'ended');
   assert.equal(voice.streaming, false);
   assert.ok(!events.some((m) => m.streaming));
-  approve();
   assert.equal(requests, 1);
   share();
-  dialogAction.onclick();
   const second = display();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(voice.streaming, true);
@@ -132,7 +126,6 @@ test('Partage d’écran · une sélection tardive ne peut pas passer dans un au
   assert.equal(voice.streaming, false);
   assert.equal(events.at(-1).streaming, false);
   share();
-  dialogAction.onclick();
   const third = display();
   await new Promise((resolve) => setImmediate(resolve));
   voice.stop();

@@ -138,10 +138,11 @@ const KumoRelease = (() => {
     if (!before && !known) return;
     card(`<span class="maj-mark">${icon('Sparkles', 20)}</span><div><strong>${esc(fill('Kumo est passé en {version}', { version: currentRelease }))}</strong>
       <ul>${[
-        'Effets de notification et d’arrivée en vocal',
-        'Points d’écriture à la couleur du statut',
-        'Serveurs et soundboards à personnaliser',
-        'Mises à jour directement dans l’application',
+        'Une salle de jeux derrière le mur, en haut à droite',
+        'Thèmes refaits, dont Frutiger Aero en verre liquide et Colosse',
+        'Onglet Spécial : chat, curseurs et nuage qui se balade',
+        'Pseudos et halos à débloquer avec ton niveau',
+        ...(desktop ? ['Kumo reste ouvert près de l’horloge, avec des raccourcis partout'] : []),
       ]
         .map((x) => `<li>${esc(t(x))}</li>`)
         .join('')}</ul><div><button type="button" class="primary" data-maj="later">${esc(t('C’est noté'))}</button></div></div>`);

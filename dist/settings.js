@@ -21,6 +21,7 @@ const KumoSettings = (() => {
     ['sound', 'AudioLines', 'Voix et son'],
     ['access', 'Eye', 'Accessibilité'],
     ['keys', 'PanelLeft', 'Raccourcis'],
+    ['special', 'PawPrint', 'Spécial'],
     ['release', 'RefreshCw', 'Mises à jour'],
   ];
   let section = 'general',
@@ -237,6 +238,7 @@ const KumoSettings = (() => {
     feedback('');
     if (id === 'personnaliser') profileEditor();
     if (id === 'sound') KumoVoiceQuality.bind(pane);
+    if (id === 'special') KumoSpecial.bind(pane);
   }
   let feedbackTimer;
   function feedback(t, error = false) {
@@ -261,6 +263,7 @@ const KumoSettings = (() => {
           (typeof KumoAlpha !== 'undefined' && KumoAlpha.languageSettings
             ? KumoAlpha.languageSettings()
             : '') +
+          KumoBureau.setting(group) +
           group(
             'Mon compte',
             link(
@@ -437,7 +440,9 @@ const KumoSettings = (() => {
           group(
             'Pendant un appel',
             toggle('callSounds', 'Sons d’appel', 'Micro, sourdine, arrivées et départs.') +
-              toggle('callEffects', 'Effets visuels', 'Une onde brève sur les boutons et une bannière d’arrivée.'),
+              toggle('callEffects', 'Effets visuels', 'Une onde brève sur les boutons et une bannière d’arrivée.') +
+              KumoSounds.setting(description) +
+              KumoBureau.shareSetting(),
           ) +
           group(
             'Au prochain appel',
@@ -465,7 +470,7 @@ const KumoSettings = (() => {
             KumoVivant.setting(description),
         );
       case 'keys':
-        return KumoShortcuts.settings(description) + group(
+        return KumoShortcuts.settings(description) + KumoBureau.keySetting(group) + group(
           'Touches fixes',
           [
             ['Échap', 'Fermer ou annuler'],
@@ -483,6 +488,8 @@ const KumoSettings = (() => {
             .map(([k, t]) => `<div class="st-row">${description(t)}<kbd>${esc(T(k))}</kbd></div>`)
             .join(''),
         );
+      case 'special':
+        return KumoSpecial.page();
       case 'release':
         return (
           group(
@@ -494,7 +501,7 @@ const KumoSettings = (() => {
               'RefreshCw',
             ),
           ) +
-          intro('Dès qu’une version plus récente est détectée, installe-la pour continuer à utiliser Kumo.')
+          intro('Kumo installe les nouvelles versions au lancement. Pendant que tu l’utilises, un bouton vert les propose.')
         );
     }
   }
@@ -609,7 +616,7 @@ const KumoSettings = (() => {
       const save = form.querySelector('button[type=submit]');
       save.disabled = true;
       try {
-        const next = await KumoStore.state(who, { type: 'profile', ...values() });
+        const next = await KumoStore.state(who, { type: 'profile', ...values(), banner: KumoPrestige.write(draftMedia.banner, me().extra, me()) });
         if (next.revision >= data.revision) data = next;
         dirty = false;
         render();

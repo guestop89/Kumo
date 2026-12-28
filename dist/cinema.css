@@ -1,0 +1,173 @@
+/* Onglet Cinéma : la façade fermée. */
+.ci-cadre {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--corner) + 8px);
+  background: #0c0f2b;
+}
+.ci-scene {
+  display: block;
+  width: 100%;
+  height: clamp(400px, 62cqw, 560px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ci-scene [data-ci] {
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ci-scene [data-ci]:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.ci-ruban {
+  transform-origin: 0 0;
+}
+.ci-ruban text {
+  fill: #1d1a2b;
+  font: 850 21px 'DM Sans', system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+}
+.ci-ruban text {
+  text-anchor: start;
+}
+.ci-barriere,
+.ci-cone {
+  transform-origin: 0 0;
+}
+.ci-neon text {
+  fill: none;
+  stroke: #ff4f9a;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  font: 750 50px 'DM Sans', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+  filter: drop-shadow(0 0 9px #ff4f9a);
+}
+.ci-neon .ci-coeur {
+  stroke: #ffe3f0;
+  stroke-width: 1.8;
+  filter: none;
+}
+.ci-long text {
+  font-size: 36px;
+  stroke-width: 4;
+  translate: 0 -5px;
+}
+.ci-tube {
+  stroke: #6fe6ff;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 8px #38bff5);
+}
+.ci-lettres {
+  fill: #2b2145;
+  font: 850 22px 'DM Sans', system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+.ci-ampoules {
+  fill: #ffe7a3;
+}
+.ci-ampoules .ci-a1 {
+  opacity: 0.55;
+}
+.ci-halo {
+  opacity: 0.3;
+}
+.ci-note {
+  margin: 16px 4px 4px;
+  color: var(--soft);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.kv .ci-neon .ci-coeur {
+  animation: ci-tube 7s ease-in-out infinite;
+}
+.kv .ci-ampoules circle {
+  animation: ci-ampoule 3s ease-in-out infinite;
+}
+.kv .ci-ampoules .ci-a1 {
+  animation-delay: -1s;
+}
+.kv .ci-ampoules .ci-a2 {
+  animation-delay: -2s;
+}
+.kv .ci-halo {
+  transform-origin: 0 0;
+  animation: ci-halo 2.4s ease-in-out infinite;
+}
+.kv .ci-lampe {
+  animation: ci-lampe 2.4s ease-in-out infinite;
+}
+.kv .ci-e0,
+.kv .ci-e1 {
+  animation: ci-lampe 4.4s ease-in-out infinite;
+}
+.kv .ci-e1 {
+  animation-delay: -2s;
+}
+.kv .ci-rideau {
+  animation: ci-rideau 6s ease-in-out infinite;
+}
+@keyframes ci-tube {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.55;
+  }
+}
+@keyframes ci-ampoule {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes ci-halo {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1.12);
+  }
+  50% {
+    opacity: 0.08;
+    transform: scale(0.75);
+  }
+}
+@keyframes ci-lampe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes ci-rideau {
+  50% {
+    transform: translateX(3px);
+  }
+}
+/* Trois onglets sur un petit écran. */
+@container progress (max-width: 420px) {
+  #ka-page .pr-tabs {
+    width: 100%;
+  }
+  #ka-page .pr-tabs button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+    padding-inline: 6px;
+    gap: 5px;
+  }
+}

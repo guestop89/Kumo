@@ -157,16 +157,14 @@ const KumoDecor = (() => {
       throw Error('Choisis une image PNG, JPG ou WebP de 12 Mo maximum.');
     const map = await createImageBitmap(file).catch(() => null);
     if (!map) throw Error('Impossible de lire cette image.');
+    const at = await frame(map);
+    if (!at) return map.close(), null;
     try {
       for (const [w, q] of [[720, 0.82], [640, 0.74], [560, 0.66], [480, 0.58], [400, 0.5]]) {
-        const h = Math.round(w / 2.5),
-          c = document.createElement('canvas');
+        const c = document.createElement('canvas');
         c.width = w;
-        c.height = h;
-        const k = Math.max(w / map.width, h / map.height),
-          x = c.getContext('2d');
-        x.imageSmoothingQuality = 'high';
-        x.drawImage(map, (w - map.width * k) / 2, (h - map.height * k) / 2, map.width * k, map.height * k);
+        c.height = Math.round(w / 2.5);
+        paintAt(c, map, at);
         const url = c.toDataURL('image/webp', q);
         if (url.length < 88000) return url;
       }
@@ -174,6 +172,73 @@ const KumoDecor = (() => {
     } finally {
       map.close();
     }
+  }
+  function paintAt(c, map, { x, y, zoom }) {
+    const k = Math.max(c.width / map.width, c.height / map.height) * zoom,
+      g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(map, (c.width - map.width * k) * x, (c.height - map.height * k) * y, map.width * k, map.height * k);
+  }
+  // Cadrage : glisser l'image, ou les flèches, et un curseur de zoom.
+  function frame(map) {
+    return new Promise((done) => {
+      const at = { x: 0.5, y: 0.5, zoom: 1 };
+      modal(
+        t('Cadrer la bannière'),
+        `<div class="dk-crop"><canvas width="720" height="288" tabindex="0" role="img" aria-label="${esc(t('Aperçu'))}"></canvas><p class="hint">${esc(t('Fais glisser l’image pour la placer.'))}</p>
+        <label class="field">${esc(t('Zoom'))}<input type="range" min="1" max="3" step="0.02" value="1"></label>
+        <div class="form-actions"><button type="button" class="secondary" data-act="close">${esc(t('Annuler'))}</button><button type="button" class="primary" data-ok>${esc(t('Utiliser'))}</button></div></div>`,
+        'dk-window',
+      );
+      const root = dialog.querySelector('.dk-crop'),
+        c = root.querySelector('canvas');
+      const draw = () => paintAt(c, map, at);
+      const shift = (dx, dy) => {
+        const k = Math.max(c.width / map.width, c.height / map.height) * at.zoom,
+          room = [map.width * k - c.width, map.height * k - c.height];
+        const move = (v, d, r) => (r > 1 ? Math.max(0, Math.min(1, v - d / r)) : 0.5);
+        at.x = move(at.x, dx, room[0]);
+        at.y = move(at.y, dy, room[1]);
+        draw();
+      };
+      root.querySelector('input').oninput = (e) => {
+        at.zoom = Number(e.target.value);
+        draw();
+      };
+      c.onpointerdown = (e) => c.setPointerCapture(e.pointerId);
+      c.onpointermove = (e) => e.buttons && shift(e.movementX * (c.width / c.clientWidth), e.movementY * (c.width / c.clientWidth));
+      c.onkeydown = (e) => {
+        const step = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        shift(...step);
+      };
+      let result = null;
+      root.querySelector('[data-ok]').onclick = () => {
+        result = at;
+        dialog.close();
+      };
+      dialog.addEventListener('close', () => done(result), { once: true });
+      draw();
+    });
+  }
+  // Raccourci sur la bannière elle-même, pour le propriétaire.
+  async function edit(id) {
+    const s = data.servers.find((x) => x.id === id);
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/webp,image/avif';
+    input.onchange = async () => {
+      try {
+        const banner = input.files[0] && (await picture(input.files[0]));
+        if (!banner) return;
+        await KumoPage.send(op(data.servers.find((x) => x.id === id) || s, { banner }));
+        notify(t('Bannière enregistrée.'));
+      } catch (error) {
+        notify(KumoI18n.message(error.message), 6000);
+      }
+    };
+    input.click();
   }
 
   // ---- Affichage
@@ -190,6 +255,8 @@ const KumoDecor = (() => {
         banner.removeAttribute('data-design');
       }
     }
+    if (d && s.owner === who)
+      $('#server').insertAdjacentHTML('beforeend', button('dk-banner', 'Image', t(d.banner ? 'Changer la bannière' : 'Ajouter une bannière'), s.id, 'dk-edit', 16));
     // La couleur du serveur teinte les accents de l'interface tant qu'on y est.
     const tone = d?.tint ? s.color || '#85b9ff' : '';
     if ((app.dataset.dkTint || '') !== tone) {
@@ -285,7 +352,7 @@ const KumoDecor = (() => {
       tile,
       `<p class="dk-title cut" translate="no">${esc(s.name)}</p>` +
         item('settings', 'Settings', 'Paramètres du serveur') +
-        (s.owner === who ? item('style', 'Palette', 'Personnaliser l’apparence') : '') +
+        (s.owner === who ? item('banner', 'Image', d.banner ? 'Changer la bannière' : 'Ajouter une bannière') + item('style', 'Palette', 'Personnaliser l’apparence') : '') +
         (right('invite') ? item('invites', 'UserRoundPlus', 'Inviter des amis') : '') +
         item('sounds', 'Music', 'Soundboard') +
         (d.hello || d.rules ? item('welcome', 'BookOpen', 'Accueil et règles') : '') +
@@ -310,6 +377,8 @@ const KumoDecor = (() => {
   for (const type of ['pointerup', 'pointercancel', 'pointermove'])
     document.addEventListener(type, (e) => (type !== 'pointermove' || Math.hypot(e.movementX, e.movementY) > 5) && clearTimeout(press), { passive: true });
   document.addEventListener('click', (e) => {
+    const pen = e.target.closest('[data-act=dk-banner]');
+    if (pen) return edit(pen.dataset.id);
     const b = e.target.closest('[data-dk-do]');
     if (!b) return;
     const { dkDo, id } = b.dataset;
@@ -318,6 +387,7 @@ const KumoDecor = (() => {
     if (!s) return;
     if (dkDo === 'settings') return KumoSpaceSettings.open('overview', null, id);
     if (dkDo === 'welcome') return welcome(s);
+    if (dkDo === 'banner') return edit(id);
     if (dkDo === 'read') {
       for (const c of s.channels) markRead(c.id);
       return render(atEnd());

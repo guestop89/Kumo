@@ -1,0 +1,15 @@
+.bu-window { width: min(760px, calc(100vw - 22px)) !important; }
+.bu-pick h3 { margin: 14px 0 9px; color: var(--soft); font-size: .93rem; }
+.bu-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 11px; }
+.bu-source { flex-direction: column; gap: 8px; padding: 9px; border-radius: 14px; border: 1px solid var(--line); background: var(--main); min-width: 0; }
+.bu-source:hover { border-color: var(--accent); }
+.bu-source :is(img, span) { width: 100%; aspect-ratio: 16/9; object-fit: contain; border-radius: 8px; background: #0004; display: grid; place-items: center; }
+.bu-source strong { width: 100%; font-size: .85rem; color: var(--white); }
+.bu-note { padding: 4px 15px 13px; font-size: .86rem; color: var(--sub); }
+.bu-bad { color: var(--error); }
+.bu-more { color: var(--soft); font-size: .9rem; line-height: 1.5; }
+.bu-more summary { cursor: pointer; color: var(--accent); padding: 6px 0; }
+.bu-command { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.bu-command span { width: 84px; flex: none; }
+.bu-command code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 8px 10px; border-radius: 9px; background: var(--main); }
+#settings #st-visits { flex: 0 1 210px; width: 210px; min-width: 90px; }

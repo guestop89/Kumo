@@ -1,0 +1,15 @@
+<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ciel" x2=".6" y2="1"><stop stop-color="#3a4854"/><stop offset=".62" stop-color="#141a20"/><stop offset="1" stop-color="#7a3a22"/></linearGradient>
+    <linearGradient id="tole" x2="0" y2="1"><stop stop-color="#dfe5e8"/><stop offset="1" stop-color="#8795a0"/></linearGradient>
+  </defs>
+  <path d="M12 0h40l12 12v40L52 64H12L0 52V12Z" fill="url(#ciel)"/>
+  <path d="M44 14V5h3v9" fill="#d9643f"/>
+  <path d="M10 45V31l6-6h4l4-8 7-3h6l7 4 3 7h3l6 6v11l-5 5H15Z" fill="url(#tole)"/>
+  <path d="M10 39h46M24 17l3 8h12l4-8M27 25v4m12-4v4" stroke="#55646f" stroke-width="1.6"/>
+  <path d="M19 29h27v7H19Z" fill="#10161b"/>
+  <path d="M23 32.500h5m9 0h5" stroke="#ff9a63" stroke-width="3.400" stroke-linecap="round"/>
+  <path d="M14 42.500h1m36 0h1M21 21h1m21 0h1" stroke="#55646f" stroke-width="2" stroke-linecap="round"/>
+  <path d="M8 51h48v5H8Z" fill="#10161b"/>
+  <path d="m10 56 5-5h5l-5 5Zm12 0 5-5h5l-5 5Zm12 0 5-5h5l-5 5Zm12 0 5-5h5l-5 5Z" fill="#e8683f"/>
+</svg>

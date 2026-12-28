@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.8.4';
+const currentRelease = '0.8.5';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;

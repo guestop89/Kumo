@@ -110,3 +110,10 @@
 .kv .dk-tiles button:hover { transform: translateY(-2px); }
 :is(.kp-cover-icon, .kp-brand-icon):is([data-forme='hexa'], [data-forme='fleur']) { background: none; border-radius: 0; }
 :is(.kp-cover-icon, .kp-brand-icon) > .kg-initials { display: grid; place-items: center; width: 100%; height: 100%; }
+
+#server .dk-edit { position: absolute; z-index: 1; top: 9px; right: 50px; width: 32px; height: 32px; border-radius: 10px; color: #fff; background: #0b1020a8; }
+#server .dk-edit:hover { background: #0b1020e0; }
+@media (hover: hover) { #server:not(:hover, :focus-within) .dk-edit { opacity: 0; } }
+.dk-crop { display: grid; gap: 11px; }
+.dk-crop canvas { width: 100%; border-radius: 14px; cursor: grab; touch-action: none; background: var(--main); }
+.dk-crop canvas:active { cursor: grabbing; }
