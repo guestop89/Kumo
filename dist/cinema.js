@@ -69,7 +69,7 @@ const KumoCinema = (() => {
       <ellipse cx="400" cy="440" rx="230" ry="20" fill="#ffcf85" opacity=".1"/>
       ${tape('a', 400, 318, 13, 430, 'BEWARE!', 146)}${tape('b', 400, 322, -12, 430, 'NOT OUT YET', 196)}
       ${cone(184, 446, 1)}${cone(642, 440, 0.9)}
-      <g class="ci-nuage" data-ci="nuage" role="button" tabindex="0" aria-label="${esc(t('Saluer le petit nuage'))}"><rect class="ci-prise" x="392" y="334" width="112" height="112" fill="transparent"/><g class="ci-bonhomme"><svg x="394" y="334" width="112" height="108" overflow="visible">${KumoSpecial.nuage({ extra: 'chantier' })}</svg></g></g>
+      <g class="ci-nuage" data-ci="nuage" role="button" tabindex="0" aria-label="${esc(t('Saluer le petit nuage'))}"><rect class="ci-prise" x="388" y="310" width="112" height="112" fill="transparent"/><g class="ci-bonhomme"><svg x="388" y="306" width="112" height="108" overflow="visible">${KumoSpecial.nuage({ extra: 'chantier' })}</svg></g></g>
       ${barrier('a', 300, 470, 188)}${barrier('b', 524, 482, 160)}
     </svg>`;
   }
@@ -80,12 +80,10 @@ const KumoCinema = (() => {
   let last = 1;
   function mood(face, pose, ms) {
     const cloud = host.querySelector('.ci-nuage .ks-nuage');
-    cloud.dataset.face = face;
-    if (moving()) cloud.dataset.pose = pose;
+    KumoSpecial.humeur(cloud, moving() ? { face, pose } : { face });
     clearTimeout(calm);
     calm = setTimeout(() => {
-      cloud.dataset.face = 'normal';
-      cloud.dataset.pose = 'debout';
+      KumoSpecial.humeur(cloud, { face: 'normal', pose: 'debout' });
     }, ms);
   }
   function touch(node) {

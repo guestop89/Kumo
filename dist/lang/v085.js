@@ -1,11 +1,6 @@
 'use strict';
 // Kumo 0.8.5 : application de bureau, avantages des paliers, bannières. fr|en|es|ru|zh|ja
 KumoI18n.add(`
-Une salle de jeux derrière le mur, en haut à droite|A game room behind the wall, top right|Una sala de juegos tras el muro, arriba a la derecha|Игровая комната за стеной, справа вверху|右上角墙后的游戏室|右上の壁の向こうにゲームルーム
-Thèmes refaits, dont Frutiger Aero en verre liquide et Colosse|Reworked themes, including liquid-glass Frutiger Aero and Colosse|Temas renovados, como Frutiger Aero de cristal líquido y Colosse|Обновлённые темы: Frutiger Aero из жидкого стекла и Colosse|全新主题，包括液态玻璃 Frutiger Aero 和 Colosse|リキッドグラスの Frutiger Aero や Colosse など、テーマを刷新
-Onglet Spécial : chat, curseurs et nuage qui se balade|Special tab: a cat, cursors and a wandering cloud|Pestaña Especial: gato, cursores y una nube paseante|Вкладка «Особое»: кот, курсоры и гуляющее облачко|“特别”标签：猫咪、光标和散步的云朵|「スペシャル」タブ：猫、カーソル、お散歩する雲
-Pseudos et halos à débloquer avec ton niveau|Name styles and halos to unlock as you level up|Estilos de nombre y halos que se desbloquean con tu nivel|Стили ника и ореолы, открываемые с уровнем|随等级解锁的昵称样式和光环|レベルで解放される名前スタイルとハロー
-Kumo reste ouvert près de l’horloge, avec des raccourcis partout|Kumo stays open near the clock, with shortcuts everywhere|Kumo sigue abierto junto al reloj, con atajos en todas partes|Kumo остаётся у часов, а сочетания работают везде|Kumo 常驻时钟旁，快捷键随处可用|Kumo は時計のそばで動き続け、ショートカットはどこでも使えます
 Mini-jeux, thèmes refaits, onglet Spécial, avantages de niveau, arrière-plan et raccourcis hors de Kumo.|Mini-games, reworked themes, Special tab, level perks, background mode and shortcuts outside Kumo.|Minijuegos, temas renovados, pestaña Especial, ventajas por nivel, segundo plano y atajos fuera de Kumo.|Мини-игры, обновлённые темы, вкладка «Особое», бонусы уровней, фоновый режим и сочетания вне Kumo.|小游戏、全新主题、“特别”标签、等级特权、后台运行和全局快捷键。|ミニゲーム、テーマ刷新、「スペシャル」タブ、レベル特典、バックグラウンド動作、Kumo の外でも使えるショートカット。
 Choisir quoi partager|Choose what to share|Elegir qué compartir|Выбери, что показать|选择要共享的内容|共有するものを選ぶ
 Écrans|Screens|Pantallas|Экраны|屏幕|画面
@@ -30,6 +25,8 @@ Utiliser|Use|Usar|Использовать|使用|使う
 Bannière enregistrée.|Banner saved.|Banner guardado.|Баннер сохранён.|横幅已保存。|バナーを保存しました。
 Changer la bannière|Change the banner|Cambiar el banner|Сменить баннер|更换横幅|バナーを変更
 Ajouter une bannière|Add a banner|Añadir un banner|Добавить баннер|添加横幅|バナーを追加
+Chat compagnon et petit nuage redessinés en pixels|Companion cat and little cloud redrawn in pixels|Gato acompañante y nubecita redibujados en píxeles|Кот-спутник и облачко перерисованы в пикселях|陪伴猫咪和小云朵改为像素风格|おともの猫と小さな雲をドット絵で描き直し
+Le chat marche de face, de dos et de profil|The cat walks towards you, away and sideways|El gato camina de frente, de espaldas y de perfil|Кот ходит лицом, спиной и боком|猫咪可以正面、背面和侧面行走|猫が正面・背面・横向きに歩きます
 Chat de lune|Moon cat|Gato lunar|Лунный кот|月亮猫|月夜の猫
 Un chat noir endormi devant la pleine lune.|A black cat asleep before the full moon.|Un gato negro dormido ante la luna llena.|Чёрный кот спит на фоне полной луны.|一只在满月前熟睡的黑猫。|満月の前で眠る黒猫。
 Pseudo dégradé|Gradient name|Nombre degradado|Ник с градиентом|渐变昵称|グラデーションの名前

@@ -46,7 +46,7 @@ Version calme|Calm version|Versión tranquila|Спокойный режим|柔�
 Garde le dédoublement des couleurs, sans aucun saut d’image.|Keeps the colour split, without any jumps.|Mantiene el desdoblamiento de colores, sin ningún salto.|Оставляет раздвоение цветов, но без рывков.|保留色彩分离，没有任何跳动。|色ずれだけを残し、画像の飛びをなくします。
 Petit nuage|Little cloud|Nubecita|Облачко|小云朵|小さな雲
 Le nuage Kumo se promène|The Kumo cloud goes for a walk|La nube de Kumo sale de paseo|Облачко Kumo гуляет|Kumo 小云朵出来散步|Kumo の雲がおさんぽ
-Il passe la tête au bord de l’écran, marche sur la saisie, dort la nuit et fête tes niveaux. Tu peux l’attraper.|It peeks in from the edge, walks on the message box, sleeps at night and celebrates your levels. You can pick it up.|Se asoma por el borde, camina sobre el cuadro de mensaje, duerme de noche y celebra tus niveles. Puedes agarrarla.|Оно выглядывает из-за края, ходит по полю ввода, спит ночью и празднует твои уровни. Его можно поймать.|它会从屏幕边探头，在输入框上散步，夜里睡觉，还会庆祝你升级。你可以抓住它。|画面の端からのぞき、入力欄の上を歩き、夜は眠り、レベルアップを祝います。つかむこともできます。
+Il passe la tête au bord de l’écran, flotte au-dessus de la saisie, dort la nuit et fête tes niveaux. Tu peux l’attraper.|It peeks in from the edge, floats above the message box, sleeps at night and celebrates your levels. You can pick it up.|Se asoma por el borde, flota sobre el cuadro de mensaje, duerme de noche y celebra tus niveles. Puedes agarrarla.|Оно выглядывает из-за края, парит над полем ввода, спит ночью и празднует твои уровни. Его можно поймать.|它会从屏幕边探头，在输入框上方飘浮，夜里睡觉，还会庆祝你升级。你可以抓住它。|画面の端からのぞき、入力欄の上に浮かび、夜は眠り、レベルアップを祝います。つかむこともできます。
 Présence|Presence|Presencia|Присутствие|出现频率|出てくる頻度
 Discrète|Discreet|Discreta|Изредка|偶尔|ひかえめ
 Normale|Normal|Normal|Обычно|正常|ふつう
