@@ -20,6 +20,22 @@ const LIMIT = 16000000;
 // Les versions sont publiées dans le dépôt GitHub : un petit fichier version.json annonce le numéro,
 // le paquet signé n'est téléchargé que s'il est plus récent.
 const GITHUB = 'https://raw.githubusercontent.com/guestop89/Kumo/main/mises-a-jour/latest.json';
+// Une AppImage ou un dossier protégé ne peut pas être remplacé. La version suivante est alors rangée
+// dans le dossier de l'utilisateur, et l'application d'origine lui passe la main au démarrage.
+const shelf = path.join(path.dirname(directory), 'versions');
+const packed = (dir) => /\.asar$/.test(dir) || !!process.env.APPIMAGE;
+function overlay(dir, base = shelf) {
+  try {
+    const own = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
+    const found = fs
+      .readdirSync(base)
+      .filter((v) => /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(v) && fs.existsSync(path.join(base, v, 'main.cjs')))
+      .sort((a, b) => version(b) - version(a))[0];
+    return found && version(found) > version(own) ? path.join(base, found) : null;
+  } catch {
+    return null;
+  }
+}
 const serverFeed = (origin) => (origin ? origin + '/' + PUBLIC : feed);
 const distant = (location) => /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(location);
 // Kumo vérifie chaque minute : un serveur Kumo annonce d'abord la version, sans envoyer le paquet.
@@ -117,7 +133,7 @@ function verified(bundle, key) {
   version(release.version);
   return release;
 }
-async function check(dir, apply = false, location = feed, cache = null) {
+async function check(dir, apply = false, location = feed, cache = null, base = shelf) {
   const current = JSON.parse(fs.readFileSync(path.join(dir, 'dist/version.json'), 'utf8'));
   let raw;
   if (distant(location)) {
@@ -138,26 +154,59 @@ async function check(dir, apply = false, location = feed, cache = null) {
     fs.renameSync(cache + '.tmp', cache);
   }
   if (apply) {
-    const temp = fs.mkdtempSync(path.join(path.dirname(dir), 'kumo-next-'));
-    const backup = temp + '-previous';
-    for (const [name, body] of Object.entries(release.files)) {
-      if (!/^[a-zA-Z0-9._/-]+$/.test(name) || name.includes('..') || name.startsWith('/'))
-        throw Error('Paquet non valide.');
-      const dest = path.join(temp, name);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, Buffer.from(body, 'base64'), { flag: 'wx' });
-    }
-    if (!fs.existsSync(path.join(temp, 'main.cjs')) || !fs.existsSync(path.join(temp, 'dist/index.html')))
-      throw Error('Paquet incomplet.');
-    fs.renameSync(dir, backup);
-    try {
-      fs.renameSync(temp, dir);
-    } catch (error) {
-      fs.renameSync(backup, dir);
-      throw error;
-    }
+    const write = (root) => {
+      const temp = fs.mkdtempSync(path.join(root, 'kumo-next-'));
+      try {
+        for (const [name, body] of Object.entries(release.files)) {
+          if (!/^[a-zA-Z0-9._/-]+$/.test(name) || name.includes('..') || name.startsWith('/'))
+            throw Error('Paquet non valide.');
+          const dest = path.join(temp, name);
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          fs.writeFileSync(dest, Buffer.from(body, 'base64'), { flag: 'wx' });
+        }
+        if (!fs.existsSync(path.join(temp, 'main.cjs')) || !fs.existsSync(path.join(temp, 'dist/index.html')))
+          throw Error('Paquet incomplet.');
+      } catch (error) {
+        fs.rmSync(temp, { recursive: true, force: true });
+        throw error;
+      }
+      return temp;
+    };
+    const aside = () => {
+      fs.mkdirSync(base, { recursive: true, mode: 0o700 });
+      const temp = write(base),
+        dest = path.join(base, release.version);
+      fs.rmSync(dest, { recursive: true, force: true });
+      fs.renameSync(temp, dest);
+      // Garder la version en cours, au cas où une autre fenêtre l'utilise encore.
+      for (const old of fs.readdirSync(base))
+        if (![release.version, path.basename(dir)].includes(old))
+          fs.rmSync(path.join(base, old), { recursive: true, force: true });
+    };
+    if (packed(dir) || path.dirname(dir) === base) aside();
+    else
+      try {
+        const temp = write(path.dirname(dir));
+        const backup = temp + '-previous';
+        try {
+          fs.renameSync(dir, backup);
+          try {
+            fs.renameSync(temp, dir);
+          } catch (error) {
+            fs.renameSync(backup, dir);
+            throw error;
+          }
+        } catch (error) {
+          fs.rmSync(temp, { recursive: true, force: true });
+          throw error;
+        }
+      } catch (error) {
+        // Dossier protégé, disque en lecture seule ou fichiers ouverts (Windows).
+        if (!['EACCES', 'EPERM', 'EROFS', 'EBUSY', 'EXDEV'].includes(error.code)) throw error;
+        aside();
+      }
   }
-  return { version: release.version, notes: release.notes, available: true };
+  return { version: release.version, notes: release.notes, available: true, mandatory: release.mandatory === true };
 }
 // Seuls les paquets dont la signature a été vérifiée déclenchent le verrouillage.
 // Une publication déjà détectée reste installable même si le réseau disparaît.
@@ -202,7 +251,8 @@ function guard(dir, source = feed, cache = path.join(directory, 'required.json')
       throw e;
     }
   }
-  return { inspect, apply, required: () => required };
+  // Une mise à jour ordinaire attend le bon moment. Seule une publication « mandatory » verrouille.
+  return { inspect, apply, required: () => required, locked: () => (required?.mandatory ? required : null) };
 }
 // Kumo 0.7.4 n'installe que certains noms à la racine : les autres modules vont dans vendor/kumo.
 const ROOTS074 = ['dist', 'main.cjs', 'package.json', 'kumo.png', 'update.cjs', 'release.pub', 'preload.cjs', 'server.cjs', 'service.cjs', 'mail.cjs', 'media.cjs', 'vendor'];
@@ -225,4 +275,4 @@ function bridge074(release) {
   }
   return { ...release, files };
 }
-module.exports = { pack, verified, version, check, feed, serverFeed, PUBLIC, LIMIT, guard, GITHUB, bridge074, ROOTS074 };
+module.exports = { pack, verified, version, check, feed, serverFeed, PUBLIC, LIMIT, guard, GITHUB, bridge074, ROOTS074, overlay };

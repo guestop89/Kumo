@@ -37,7 +37,16 @@ const KumoCompte = (() => {
   })();
   async function keepKey() {
     const key = cryptoDM.keep();
-    if (key && KumoStore.remembered) await shelf.set(key);
+    if (!key) return;
+    if (KumoStore.remembered) return shelf.set(key);
+    // Session non mémorisée : la clé ne ressert qu'à cet onglet, pour qu'une actualisation ne redemande rien.
+    const tab = KumoStore.uuid();
+    try {
+      sessionStorage.setItem('kumo.onglet', tab);
+      await shelf.set({ ...key, tab });
+    } catch {
+      /* Stockage refusé : le mot de passe sera redemandé après une actualisation. */
+    }
   }
 
   // Preuve du mot de passe pour un compte déjà connecté.
@@ -131,7 +140,14 @@ const KumoCompte = (() => {
       return next;
     }
     if (next.needsEmail || !next.vault) return next;
-    const saved = await shelf.get();
+    let saved = await shelf.get();
+    if (saved?.tab)
+      try {
+        if (sessionStorage.getItem('kumo.onglet') !== saved.tab) saved = { stale: true };
+        else delete saved.tab;
+      } catch {
+        saved = { stale: true };
+      }
     if (cryptoDM.restore(next, saved)) return cryptoDM.open(next);
     if (saved) await shelf.clear();
     return next;

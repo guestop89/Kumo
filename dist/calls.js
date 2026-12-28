@@ -1,6 +1,6 @@
 'use strict';
 const KumoCalls = (() => {
-  let list=[], callState, audio, stale;
+  let list=[], heard=new Map(), callState, audio, stale;
   const roster=room=>list.filter(p=>p.room===room);
   // Libellés traduits à l'affichage ; le nom du membre reste échappé à part.
   const tr=text=>KumoI18n.t(text);
@@ -90,6 +90,7 @@ const KumoCalls = (() => {
     if(m.type==='voice-presence'){
       const next=list.filter(p=>p.user!==m.user);
       if(m.kind!=='leave')next.push(m);
+      heard.set(m.user,Date.now());
       update(next);
     }
     if(m.type!=='call')return;
@@ -105,7 +106,13 @@ const KumoCalls = (() => {
     if(!p||me().status==='busy'||muted[profileKey(m.room)]||Voice.room===m.room||callState||Voice.joining)return;
     promptCall({...m,out:false},p);
   });
-  return {call,roster,update,sound};
+  // Sans nouvelles depuis 22 s, une personne n'est plus en vocal, même si les autres y restent.
+  setInterval(()=>{
+    const fresh=list.filter(p=>Date.now()-(heard.get(p.user)||0)<22000);
+    if(fresh.length<list.length)update(fresh);
+  },5000);
+  const where=id=>list.find(p=>p.user===id)?.room;
+  return {call,roster,update,sound,where};
 })();
 
 window.addEventListener('kumo-alerts-change',()=>{

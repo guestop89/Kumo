@@ -23,6 +23,17 @@ const Voice = (() => {
     localDeaf = false,
     limits = {},
     activeSpace;
+  // Volume choisi pour chaque personne : gardé sur cet appareil, jusqu'à 200 %.
+  const levelKey = (id) => 'kumo.volumes.' + id;
+  function recall(id) {
+    levels.clear();
+    try {
+      for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(levelKey(id))) || {}))
+        if (Number.isInteger(v) && v >= 0 && v <= 200) levels.set(Number(k), v);
+    } catch {
+      /* Rien de gardé : 100 % pour tout le monde. */
+    }
+  }
   const level = (id) => levels.get(id) ?? 100;
   const effect = (kind, member) => {
     KumoSounds.call(kind, member === user);
@@ -59,7 +70,12 @@ const Voice = (() => {
       return joinedAt;
     },
     setLevel(id, value) {
-      levels.set(id, Math.max(0, Math.min(100, value)));
+      levels.set(id, Math.max(0, Math.min(200, Math.round(value))));
+      try {
+        localStorage.setItem(levelKey(user), JSON.stringify(Object.fromEntries([...levels].filter(([, v]) => v !== 100).slice(-200))));
+      } catch {
+        /* Réglage valable pour cette session. */
+      }
       mix();
     },
     setVolume(value) {
@@ -230,6 +246,7 @@ const Voice = (() => {
     if (!entry) return;
     peers.delete(id);
     if (watched === entry) hideViewer();
+    healthy(entry);
     engine?.forget(id);
     entry.pc.close();
     entry.audio.srcObject = null;
@@ -262,7 +279,9 @@ const Voice = (() => {
       const restriction = activeSpace?.voiceLimits?.[peer.user] || {};
       peer.audio.muted = api.deaf || !!restriction.mute || !!restriction.deaf || level(peer.user) === 0;
       engine?.mute(peer.id, !!restriction.mute || !!restriction.deaf || !!peer.muted || !!peer.deaf);
-      peer.audio.volume = (api.config.volume * level(peer.user)) / 10000;
+      const volume = (api.config.volume * level(peer.user)) / 10000;
+      if (engine) engine.play(peer.id, peer.audio, volume * engine.balance(peer.id));
+      else peer.audio.volume = Math.min(1, volume);
       if (!peer.audio.muted && peer.audio.srcObject) peer.audio.play().catch(() => {});
       // La coupure de réception est aussi appliquée à la source chez les autres
       // participants. Le partage d’écran utilise une piste indépendante sans son.
@@ -276,8 +295,9 @@ const Voice = (() => {
     if (typeof KumoSoundboard !== 'undefined') KumoSoundboard.mix();
   }
   function applyAudio() {
-    engine?.enable(!api.muted && !api.deaf);
-    stream?.getAudioTracks().forEach((t) => (t.enabled = !api.muted && !api.deaf));
+    const on = !api.muted && !api.deaf && KumoVoiceQuality.talking();
+    engine?.enable(on);
+    stream?.getAudioTracks().forEach((t) => (t.enabled = on));
     mix();
   }
   function sync(space) {
@@ -326,6 +346,7 @@ const Voice = (() => {
       if (typeof KumoSoundboard !== 'undefined') KumoSoundboard.unlock();
       const cfg = api.config;
       if (cfg.muteJoin) api.muted = true;
+      KumoVoiceQuality.adopt(who);
       stream = engine
         ? await engine.begin(who, cfg)
         : await navigator.mediaDevices.getUserMedia({
@@ -338,7 +359,7 @@ const Voice = (() => {
         stop();
         return;
       }
-      if (user != null && user !== who) levels.clear();
+      if (user !== who) recall(who);
       user = who;
       room = roomId;
       joinedAt = Date.now();
@@ -349,11 +370,8 @@ const Voice = (() => {
       }
       effect('join', user);
       changed();
-      const ended = () => {
-        if (generation === joiningGeneration) stop();
-      };
-      stream.getAudioTracks()[0].onended = ended;
-      engine?.onEnd(ended);
+      if (engine) engine.onEnd(lost);
+      else stream.getAudioTracks()[0].onended = lost;
       update();
       heartbeat = setInterval(() => {
         for (const [id, p] of peers) if (Date.now() - p.seen > 25000) remove(id);
@@ -381,23 +399,63 @@ const Voice = (() => {
       const started = generation;
       if (!room || !stream) return;
       try {
-        const fresh = await KumoVoiceQuality.open(api.config);
-        if (started !== generation || !stream) return fresh.getTracks().forEach((t) => t.stop());
-        const old = stream,
-          [track] = fresh.getAudioTracks();
-        old.getAudioTracks().forEach((t) => (t.onended = null));
+        const before = stream.getAudioTracks()[0],
+          fresh = engine ? await engine.swap(api.config) : await KumoVoiceQuality.open(api.config);
+        if (started !== generation || !stream) return engine ? undefined : fresh.getTracks().forEach((t) => t.stop());
+        const [track] = fresh.getAudioTracks();
         stream = fresh;
-        track.onended = stop;
+        if (engine) engine.onEnd(lost);
+        else track.onended = lost;
         applyAudio();
         for (const peer of peers.values()) {
-          if (!peer.suspended) await peer.sender.replaceTrack(track).catch(() => {});
+          if (track !== before && !peer.suspended) await peer.sender.replaceTrack(track).catch(() => {});
           KumoVoiceQuality.limit(peer, peers.size);
         }
-        old.getTracks().forEach((t) => t.stop());
-      } catch {
-        warn('Ce micro est indisponible. Le précédent reste utilisé.');
+      } catch (error) {
+        if (error.message !== 'cancelled') warn('Ce micro est indisponible. Le précédent reste utilisé.');
       }
     }));
+  }
+  // Micro débranché en plein appel : passer au micro par défaut au lieu de raccrocher.
+  let losing = false;
+  async function lost() {
+    if (!room || losing) return;
+    losing = true;
+    KumoVoiceQuality.save({ mic: '' });
+    const started = generation;
+    warn('Micro débranché. Kumo passe au micro par défaut.');
+    await recapture();
+    losing = false;
+    if (started === generation && stream && !stream.getAudioTracks().some((t) => t.readyState === 'live')) stop();
+  }
+  function output() {
+    engine?.sink();
+    for (const p of peers.values()) KumoVoiceQuality.speaker(p.audio);
+    mix();
+  }
+  // Une coupure de réseau se répare sans quitter l'appel. Un seul côté relance, l'autre patiente.
+  async function repair(peer) {
+    if (peers.get(peer.id) !== peer || peer.repairing) return;
+    peer.repairing = true;
+    peer.giveUp = setTimeout(() => {
+      if (peers.get(peer.id) !== peer) return;
+      remove(peer.id);
+      warn('Liaison vocale interrompue. Nouvelle tentative en cours…');
+    }, 12000);
+    if (peer.id > KumoStore.id) return;
+    try {
+      const { pc } = peer;
+      if (pc.signalingState !== 'stable') return;
+      await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createOffer({ iceRestart: true })));
+      if (peers.get(peer.id) === peer) emit('sdp', { to: peer.id, sdp: pc.localDescription.toJSON() });
+    } catch {
+      /* Le délai ci-dessus recrée la liaison. */
+    }
+  }
+  function healthy(peer) {
+    clearTimeout(peer.giveUp);
+    clearTimeout(peer.wait);
+    peer.repairing = false;
   }
   function makePeer(msg) {
     // Relais du serveur Kumo s'il est configuré, sinon un serveur STUN public.
@@ -419,6 +477,7 @@ const Voice = (() => {
       deaf: msg.deaf,
       id: msg.from,
       suspended: false,
+      steady: 0,
       streaming: !!msg.streaming,
     };
     if (msg.kind === 'ping' && !msg.to && ![...peers.values()].some((p) => p.user === msg.user))
@@ -448,11 +507,17 @@ const Voice = (() => {
     };
     pc.onconnectionstatechange = () => {
       if (peers.get(msg.from) !== peer) return;
-      if (pc.connectionState === 'connected') KumoVoiceQuality.limit(peer, peers.size);
-      if (pc.connectionState === 'failed') {
-        remove(msg.from);
-        warn('Liaison vocale interrompue. Nouvelle tentative en cours…');
-      } else onChange();
+      if (pc.connectionState === 'connected') {
+        healthy(peer);
+        KumoVoiceQuality.limit(peer, peers.size);
+      }
+      // Une micro-coupure se referme souvent seule : attendre un peu avant de relancer.
+      if (pc.connectionState === 'disconnected') {
+        clearTimeout(peer.wait);
+        peer.wait = setTimeout(() => pc.connectionState === 'disconnected' && repair(peer), 2500);
+      }
+      if (pc.connectionState === 'failed') repair(peer);
+      onChange();
     };
     onChange();
     return peer;
@@ -528,7 +593,10 @@ const Voice = (() => {
       if (peers.get(id) === peer) remove(id);
     }
   });
+  window.addEventListener('kumo-balance', mix);
   window.addEventListener('pagehide', stop);
+  // Changement de réseau (Wi-Fi vers 4G) : relancer sans attendre l'échec.
+  window.addEventListener('online', () => peers.forEach((p) => p.pc.connectionState !== 'connected' && repair(p)));
   window.addEventListener('pointerdown', () => {
     if (!room) return;
     engine?.resume();
@@ -539,6 +607,8 @@ const Voice = (() => {
   return Object.assign(api, {
     join,
     recapture,
+    output,
+    applyAudio,
     sync,
     tools,
     remove,

@@ -144,7 +144,7 @@ const KumoRoom = (() => {
       : `<button class="primary" ${join} ${Voice.joining ? 'disabled' : ''}>${icon('Headphones', 17)}
           ${esc(tr(Voice.joining ? 'Connexion…' : otherCall ? 'Changer de vocal' : 'Rejoindre'))}</button>`;
     const hint = otherCall ? 'En rejoignant ce vocal, tu quitteras ton appel actuel.' :
-      !active ? 'Autorise le micro pour participer et regarder les partages.' :
+      !active ? 'Rejoins pour parler et regarder les partages.' :
       users.length > 1 ? 'Appuie sur un participant ou fais un clic droit pour régler son volume.' : '';
     return header + content + (hint ? '<p class="kr-hint">' + esc(tr(hint)) + '</p>' : '') + '<div class="kr-tools">' + tools + '</div>';
   }
@@ -164,7 +164,7 @@ const KumoRoom = (() => {
     const manage = room.s && KumoSpacesModel.canSilence(room.s, who, id);
     modal(tr('Volume') + ' · ' + person(id).name, `
       <label class="kr-range">${esc(tr('Volume pour moi'))} <output>${level} %</output>
-        <input type="range" min="0" max="100" step="1" value="${level}" aria-label="${esc(tr('Volume de ce membre pour moi'))}">
+        <input type="range" min="0" max="200" step="5" value="${level}" aria-label="${esc(tr('Volume de ce membre pour moi'))}">
       </label>
       <div class="form-actions">
         <button class="secondary" data-act="member" data-id="${id}">${esc(tr('Profil'))}</button>
@@ -257,5 +257,5 @@ const KumoRoom = (() => {
   });
   window.addEventListener('kumo-roster', refresh);
   window.addEventListener('kumo-voice', sync);
-  return { open, rows, timer, sync };
+  return { open, rows, timer, sync, details };
 })();

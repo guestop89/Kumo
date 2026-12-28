@@ -137,6 +137,7 @@ test('WebRTC : coupure à la source, mixage local et levée de restriction sans 
     KumoVoiceControls: { effect: (...args) => effects.push(args) },
     KumoSpacesModel: model.spaces,
     Event,
+    setTimeout, clearTimeout,
     setInterval() {},
     clearInterval() {},
   };

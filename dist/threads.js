@@ -37,7 +37,7 @@ const KumoThreads = (() => {
   const seenKey = (id) => profileKey('th-' + id);
   const news = (id) => {
     if (shows(id)) return 0;
-    const last = seen[seenKey(id)];
+    const last = seenAt('th-' + id, data.threads?.find((x) => x.id === id)?.channel);
     return replies(id).filter((m) => m.author !== who && !(m.time <= last)).length;
   };
   const tally = (n) => fill(n > 1 ? '{n} réponses' : '{n} réponse', { n });

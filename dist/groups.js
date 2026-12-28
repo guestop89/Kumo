@@ -57,7 +57,8 @@ const KumoGroups = (() => {
   }
 
   function symbol(s) {
-    if (s.photo) return '<img class="space-photo" src="' + esc(s.photo) + '" alt="">';
+    const photo = s.photo && (typeof KumoDecor === 'undefined' ? s.photo : KumoDecor.of(s).base);
+    if (photo) return '<img class="space-photo" src="' + esc(photo) + '" alt="">';
     const name = s.name
       .trim()
       .split(/\s+/)

@@ -1,18 +1,18 @@
-# Kumo 0.8.2 · Alpha
+# Kumo 0.8.4 · Alpha
 
 Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes amis, organise tes salons et partage une activité ou un appel.
 
 **Version minimale pour se connecter au serveur Kumo : 0.8.2.** [Ouvrir Kumo dans le navigateur](https://kumo-entre-amis.topsiren2.chatgpt.site/v8/)
 
 
-[Windows x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.2-Setup.exe) · [Linux x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.2-Linux-x64.run) · [AppImage](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.2-x86_64.AppImage) · [Empreintes SHA-256](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/SHA256.txt)
+[Windows x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.4-Setup.exe) · [Linux x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.4-Linux-x64.run) · [AppImage](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.4-x86_64.AppImage) · [Empreintes SHA-256](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/SHA256-0.8.4.txt)
 
 ## Installer Kumo
 
 Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-- **Windows x64** · Lance `Kumo-0.8.2-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
-- **Linux x64** · Rends `Kumo-0.8.2-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.2-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
+- **Windows x64** · Lance `Kumo-0.8.4-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.8.4-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.4-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
 ## Première connexion
 
@@ -88,7 +88,7 @@ node release.cjs --github                     # signe et prépare mises-a-jour/
 git add mises-a-jour && git commit -m "Publication" && git push
 ```
 
-La version 0.8.1 consulte GitHub. À partir de la 0.8.2, Kumo vérifie les mises à jour signées directement sur le serveur Kumo. Pour une AppImage en lecture seule, télécharge la nouvelle AppImage et remplace le fichier précédent.
+Les mises à jour signées sont proposées dans Kumo. Pour une ancienne AppImage en lecture seule, télécharge la nouvelle AppImage. Si FUSE est indisponible, lance-la avec `APPIMAGE_EXTRACT_AND_RUN=1 ./Kumo-0.8.4-x86_64.AppImage`.
 ```sh
 node release.cjs --pont074 ~/.local/share/kumo/releases/required.json
 ```

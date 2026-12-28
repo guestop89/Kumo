@@ -800,10 +800,11 @@ const KumoVivant = (() => {
     if (!words.every((w) => all.includes(w))) return 0;
     return name.startsWith(words[0]) ? 3 : name.includes(words[0]) ? 2 : 1;
   }
-  function jump() {
+  // `done` : choisir une discussion pour autre chose que s'y rendre.
+  function jump(title = t('Aller vite à…'), done) {
     const all = places();
     modal(
-      t('Aller vite à…'),
+      title,
       `<div class="filter">${icon('Search', 19)}<input type="search" id="kv-where" role="combobox" aria-expanded="true" aria-controls="kv-list" aria-label="${esc(t('Aller vite à…'))}" placeholder="${esc(t('Salon, ami ou serveur'))}" autocomplete="off" spellcheck="false"></div><div class="kv-go" id="kv-list" role="listbox"></div>`,
       'kv-jump',
     );
@@ -828,6 +829,7 @@ const KumoVivant = (() => {
     const open = (x) => {
       if (!x) return;
       dialog.close();
+      if (done) return done(x);
       go(x.s, x.c);
       if (!mobile.matches) draft.focus();
     };

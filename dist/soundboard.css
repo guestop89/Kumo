@@ -188,3 +188,87 @@ body.opt-reducedMotion .kv-flash i {
 #call [data-kv-board] {
   color: var(--accent);
 }
+
+/* Tableau de sons */
+.ks-board { display: grid; gap: 12px; }
+.ks-top { display: flex; flex-wrap: wrap; gap: 10px; }
+.ks-find, .ks-vol { display: flex; align-items: center; gap: 9px; flex: 1 1 200px; min-width: 0; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--main); color: var(--sub); }
+.ks-find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); outline: none; padding: 0; min-height: 0; }
+.ks-find:focus-within { border-color: var(--accent); }
+.ks-vol input { flex: 1; min-width: 60px; accent-color: var(--accent); }
+.ks-vol output { min-width: 45px; text-align: end; }
+.ks-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ks-tabs > button { padding: 7px 13px; border-radius: 20px; color: var(--soft); font-size: .87rem; font-weight: 650; background: color-mix(in srgb, var(--raised) 70%, transparent); }
+.ks-tabs > button[aria-pressed='true'] { color: var(--white); background: var(--selected); }
+.ks-alone { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; font-size: .87rem; color: var(--soft); cursor: pointer; }
+.ks-alone input:disabled { opacity: .5; }
+.ks-board .hint { margin: 0; font-size: .86rem; }
+.ks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; max-height: min(46vh, 420px); overflow: auto; padding: 3px; }
+#space-panel .ks-grid { max-height: none; }
+.ks-cell { position: relative; min-width: 0; }
+.ks-pad {
+  --c: var(--accent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 104px;
+  padding: 12px 8px 10px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line));
+  background: linear-gradient(170deg, color-mix(in srgb, var(--c) 26%, var(--main)), color-mix(in srgb, var(--c) 9%, var(--main)));
+}
+.ks-pad:hover { border-color: var(--c); }
+.ks-pad .ks-e { font-size: 1.75rem; line-height: 1.15; }
+.ks-pad strong { width: 100%; color: var(--white); font-size: .87rem; font-weight: 680; }
+.ks-pad small { font-size: .75rem; }
+.ks-pad::after { content: ''; position: absolute; z-index: -1; inset: 0; background: color-mix(in srgb, var(--c) 40%, transparent); transform: scaleX(0); transform-origin: left; }
+.ks-pad.on { box-shadow: 0 0 0 2px var(--c), 0 0 24px color-mix(in srgb, var(--c) 45%, transparent); }
+.kv .ks-pad.on::after { animation: ks-run var(--time) linear; }
+.kv .ks-pad.on .ks-e { animation: ks-beat .34s ease-in-out infinite alternate; }
+.kv .ks-pad { transition: transform .12s ease, border-color .15s ease; }
+.kv .ks-pad:active { transform: scale(.95); }
+@keyframes ks-run { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ks-beat { to { transform: scale(1.22) rotate(-5deg); } }
+.ks-more { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; }
+.ks-star { position: absolute; top: 9px; left: 9px; color: #f5c451; pointer-events: none; }
+.ks-star svg { fill: currentColor; }
+@media (hover: hover) { .ks-cell:not(:hover):not(:focus-within) .ks-more { opacity: 0; } }
+.ks-none { grid-column: 1 / -1; display: grid; justify-items: center; gap: 8px; padding: 34px 10px; color: var(--sub); }
+.ks-foot { display: flex; flex-wrap: wrap; gap: 9px; }
+.ks-foot [data-stop] { margin-inline-start: auto; }
+.ks-modal { width: min(620px, calc(100vw - 22px)); }
+.ks-source { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ks-source .ks-file { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 104px; margin: 0; padding: 12px; text-align: center; cursor: pointer; border-radius: 14px; border: 1.5px dashed var(--outline); background: var(--main); color: var(--accent); }
+.ks-source .ks-file:is(:hover, :focus-within) { border-color: var(--accent); }
+.ks-source strong { color: var(--white); font-size: .9rem; }
+.ks-source input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ks-source .live { border-color: #ef4a5f; color: #ef4a5f; }
+.kv .ks-source .live svg { animation: ks-beat .5s ease-in-out infinite alternate; }
+.ks-wave { margin: 14px 0 4px; padding: 8px; border-radius: 13px; background: var(--main); cursor: col-resize; touch-action: none; }
+.ks-wave canvas { display: block; width: 100%; height: 74px; }
+.ks-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.ks-fx { margin: 6px 0 12px; }
+.ks-fx summary { cursor: pointer; padding: 7px 0; color: var(--accent); font-weight: 650; }
+.ks-check { display: flex; align-items: center; gap: 10px; padding: 7px 0; color: var(--soft); cursor: pointer; }
+.ks-preview { display: grid; justify-items: center; margin-bottom: 8px; }
+.ks-preview .ks-pad { width: 132px; }
+.ks-emojis { display: flex; flex-wrap: wrap; gap: 3px; }
+.ks-emojis button { width: 36px; height: 36px; justify-content: center; font-size: 1.15rem; border-radius: 9px; }
+.ks-emojis button:hover { background: var(--hover); }
+.ks-tones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.ks-tones button { width: 30px; height: 30px; border-radius: 50%; background: var(--c); }
+.ks-tones button[aria-pressed='true'] { outline: 2px solid var(--white); outline-offset: 2px; }
+.ks-tones input { width: 40px; height: 32px; padding: 2px; }
+.ks-modal .danger { color: var(--error); }
+@media (max-width: 520px) { .ks-grid { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); } .ks-pair { grid-template-columns: 1fr; } }
+#modal.ks-modal { width: min(640px, calc(100vw - 22px)); max-width: none; }
+#modal .ks-check { justify-content: flex-start; }
+#modal .ks-check input[type='checkbox'] { flex: none; width: 19px; height: 19px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+#modal .ks-modal .field, .ks-pair .field { margin: 6px 0; }
+.ks-pair .field output { float: right; }
+#ks-edit .form-actions .danger { gap: 7px; margin-inline-end: auto; }

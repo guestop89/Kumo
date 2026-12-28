@@ -3,14 +3,33 @@
 // Ces choix concernent le matériel de cet appareil : ils restent ici, pas sur le serveur.
 const KumoVoiceQuality = (() => {
   const KEY = 'kumo.voix';
-  const presets = { voix: { rate: 64000, channels: 1 }, musique: { rate: 128000, channels: 2 } };
+  const presets = { voix: { rate: 64000, channels: 1 }, studio: { rate: 96000, channels: 1 }, musique: { rate: 128000, channels: 2 } };
   const steps = [128000, 96000, 64000, 40000, 24000];
-  let choice = { preset: 'voix', mic: '', speaker: '' };
+  const gates = ['auto', 'manuel', 'non'];
+  // `clear` : clarté et niveau régulier. `equal` : voix des autres au même niveau. `ptt` : touche pour parler.
+  let choice = { preset: 'voix', mic: '', speaker: '', gate: 'auto', threshold: '-48', clear: 'oui', equal: 'oui', ptt: '' };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of Object.keys(choice)) if (typeof saved[k] === 'string') choice[k] = saved[k].slice(0, 200);
   } catch {}
   if (!Object.hasOwn(presets, choice.preset)) choice.preset = 'voix';
+  if (!gates.includes(choice.gate)) choice.gate = 'auto';
+  // L'ancienne fenêtre « Réglages du micro » gardait ses propres choix : ils sont repris une fois.
+  function adopt(id) {
+    const key = 'kumo.voice.device.v1.' + id;
+    try {
+      const old = JSON.parse(localStorage.getItem(key));
+      if (!old) return;
+      localStorage.removeItem(key);
+      save({
+        ...(!choice.mic && typeof old.mic === 'string' ? { mic: old.mic.slice(0, 200) } : {}),
+        ...(old.gate === true && Number.isInteger(old.threshold)
+          ? { gate: 'manuel', threshold: String(Math.max(-70, Math.min(-20, old.threshold))) }
+          : {}),
+      });
+    } catch {}
+  }
+  const chain = () => ({ gate: choice.gate, threshold: Math.max(-70, Math.min(-20, Number(choice.threshold) || -48)), clear: choice.clear !== 'non' });
   const preset = () => presets[choice.preset];
   const music = () => choice.preset === 'musique';
   const canPick = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
@@ -74,6 +93,8 @@ const KumoVoiceQuality = (() => {
       const params = sender.getParameters();
       if (!params.encodings?.length || params.encodings[0].maxBitrate === rate) return;
       params.encodings[0].maxBitrate = rate;
+      // La voix passe avant le partage d'écran et les fichiers.
+      params.encodings[0].priority = params.encodings[0].networkPriority = 'high';
       await sender.setParameters(params);
     } catch {
       /* Le navigateur garde son propre débit. */
@@ -83,6 +104,10 @@ const KumoVoiceQuality = (() => {
     if (canPick && audio.sinkId !== choice.speaker)
       audio.setSinkId(choice.speaker).catch(() => audio.setSinkId('').catch(() => {}));
   }
+  const sink = (ctx) => {
+    if (ctx?.setSinkId && ctx.sinkId !== choice.speaker) ctx.setSinkId(choice.speaker).catch(() => {});
+  };
+  const canSink = (ctx) => !choice.speaker || !!ctx.setSinkId;
   // Trois niveaux lisibles. Pertes et délai suivent des seuils usuels pour la voix.
   function grade({ loss = 0, rtt = 0, jitter = 0 }) {
     if (loss > 0.08 || rtt > 0.4 || jitter > 0.06) return 1;
@@ -109,8 +134,15 @@ const KumoVoiceQuality = (() => {
     const got = received - before.received,
       gone = Math.max(0, lost - before.lost);
     const loss = got + gone > 20 ? gone / (got + gone) : 0;
+    // Réserve de lecture : un peu de délai en plus évite les voix hachées sur un Wi-Fi instable.
+    const cushion = loss > 0.05 || jitter > 0.045 ? 160 : loss > 0.015 || jitter > 0.02 ? 80 : null;
+    if (cushion || ++peer.steady > 4) {
+      const receiver = peer.pc.getReceivers?.().find((r) => r.track?.kind === 'audio');
+      if (cushion) peer.steady = 0;
+      if (receiver && 'jitterBufferTarget' in receiver && receiver.jitterBufferTarget !== cushion) receiver.jitterBufferTarget = cushion;
+    }
     // Baisser vite quand l'autre côté perd des paquets, remonter lentement.
-    if (sentLoss > 0.06) {
+    if (sentLoss > 0.1) {
       peer.drop = Math.min(steps.length - 1, (peer.drop || 0) + 1);
       peer.calm = 0;
     } else if (sentLoss < 0.02 && peer.drop && ++peer.calm >= 4) {
@@ -188,6 +220,9 @@ const KumoVoiceQuality = (() => {
       '"><option value="">' +
       t('Par défaut') +
       '</option></select></label>';
+    const flip = (id, title, text, on) =>
+      '<label class="st-row">' + desc(title, text) + '<input type="checkbox" role="switch" id="' + id + '" ' + (on ? 'checked' : '') + '></label>';
+    const desc = (title, text) => '<span class="st-desc"><strong>' + t(title) + '</strong>' + (text ? '<small>' + t(text) + '</small>' : '') + '</span>';
     return (
       '<section class="st-section" id="kc-voice"><h3>' +
       t('Mon micro') +
@@ -195,6 +230,7 @@ const KumoVoiceQuality = (() => {
       t('Qualité du son') +
       '">' +
       radio('voix', 'Voix', 'Claire et stable, économe en réseau.') +
+      radio('studio', 'Studio', 'Voix plus détaillée, pour une bonne connexion.') +
       radio('musique', 'Musique', 'Stéréo jusqu’à 128 kb/s, sans filtre de voix. Utilise un casque.') +
       '</div>' +
       select('kc-mic', 'Micro') +
@@ -205,9 +241,41 @@ const KumoVoiceQuality = (() => {
       t('Tester le micro') +
       '</span></button><div class="kc-meter" role="meter" aria-label="' +
       t('Niveau du micro') +
-      '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div><p class="kc-note" role="status"></p></div></section>'
+      '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b></div></div><p class="kc-note" role="status"></p></div></section>' +
+      '<section class="st-section" id="kc-tune"><h3>' +
+      t('Traitement de la voix') +
+      '</h3><div class="st-set"><label class="st-row kc-device">' +
+      desc('Couper les bruits de fond', 'Clavier, ventilateur et souffle quand tu ne parles pas.') +
+      '<select id="kc-gate">' +
+      [
+        ['auto', 'Automatique'],
+        ['manuel', 'Seuil manuel'],
+        ['non', 'Désactivé'],
+      ]
+        .map(([v, name]) => '<option value="' + v + '" ' + (choice.gate === v ? 'selected' : '') + '>' + t(name) + '</option>')
+        .join('') +
+      '</select></label><label class="st-row" id="kc-threshold" ' +
+      (choice.gate === 'manuel' ? '' : 'hidden') +
+      '>' +
+      desc('Seuil de détection', 'Plus il est haut, plus il faut parler fort.') +
+      '<input type="range" min="-70" max="-20" value="' +
+      esc(choice.threshold) +
+      '"><output>' +
+      esc(choice.threshold) +
+      ' dB</output></label>' +
+      flip('kc-clear', 'Voix plus claire', 'Relève les détails et garde un niveau régulier.', choice.clear !== 'non') +
+      flip('kc-equal', 'Équilibrer les voix', 'Rapproche les personnes trop fortes et trop faibles.', choice.equal !== 'non') +
+      (matchMedia('(hover: hover)').matches
+        ? '<div class="st-row">' +
+          desc('Appuyer pour parler', 'Le micro ne s’ouvre que pendant l’appui, quand Kumo est au premier plan.') +
+          '<button type="button" class="secondary compact" id="kc-ptt">' +
+          esc(pttName()) +
+          '</button></div>'
+        : '') +
+      '</div></section>'
     );
   }
+  const pttName = () => (choice.ptt ? choice.ptt.replace(/^(Key|Digit)/, '').replace('Space', KumoI18n.t('Espace')) : KumoI18n.t('Désactivé'));
   async function fill(root) {
     const list = await navigator.mediaDevices?.enumerateDevices?.().catch(() => []);
     for (const [id, kind, key] of [
@@ -252,10 +320,19 @@ const KumoVoiceQuality = (() => {
       stream = await open(Voice.config);
       if (testing !== mine) return stream.getTracks().forEach((track) => track.stop());
       fill(root);
-      context = new AudioContext();
+      context = KumoVoiceAudio.newContext();
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;
-      context.createMediaStreamSource(stream).connect(analyser);
+      // Le test passe par la même chaîne que l'appel : on s'entend comme les autres nous entendent.
+      let heard = stream;
+      const parts = processed() ? await KumoVoiceAudio.chain(context, stream).catch(() => null) : null;
+      if (testing !== mine) return;
+      if (parts) {
+        const out = context.createMediaStreamDestination();
+        parts.gate.connect(analyser);
+        parts.gate.connect(out);
+        heard = out.stream;
+      } else context.createMediaStreamSource(stream).connect(analyser);
       const samples = new Float32Array(analyser.fftSize);
       let peak = 0,
         shown = 0;
@@ -273,7 +350,7 @@ const KumoVoiceQuality = (() => {
       draw();
       say('Parle quelques secondes…');
       const chunks = [],
-        recorder = new MediaRecorder(stream);
+        recorder = new MediaRecorder(heard, { audioBitsPerSecond: preset().rate });
       recorder.ondataavailable = (e) => chunks.push(e.data);
       recorder.onstop = () => {
         if (testing !== mine) return;
@@ -301,8 +378,10 @@ const KumoVoiceQuality = (() => {
     }
   }
   function bind(pane) {
-    const root = pane.querySelector('#kc-voice');
+    const root = pane.querySelector('#kc-voice'),
+      tune = pane.querySelector('#kc-tune');
     if (!root) return;
+    adopt(typeof who === 'undefined' ? '' : who);
     fill(root);
     root.addEventListener('change', (e) => {
       // Les écouteurs généraux des réglages enregistrent sur le serveur : ceci reste local.
@@ -312,10 +391,82 @@ const KumoVoiceQuality = (() => {
       if (id === 'kc-mic') save({ mic: value });
       if (id === 'kc-speaker') save({ speaker: value });
       testing?.stop();
-      if (id === 'kc-speaker') Voice.peers.forEach((p) => speaker(p.audio));
+      if (id === 'kc-speaker') Voice.output();
       else Voice.recapture();
     });
     root.querySelector('#kc-test').onclick = () => test(root);
+    const bar = tune.querySelector('#kc-threshold');
+    tune.addEventListener('input', (e) => {
+      e.stopPropagation();
+      if (e.target.type !== 'range') return;
+      bar.querySelector('output').textContent = e.target.value + ' dB';
+      save({ threshold: e.target.value });
+      KumoVoiceAudio.tune();
+    });
+    tune.addEventListener('change', (e) => {
+      e.stopPropagation();
+      const { id, value, checked } = e.target;
+      if (id === 'kc-gate') save({ gate: value });
+      if (id === 'kc-clear') save({ clear: checked ? 'oui' : 'non' });
+      if (id === 'kc-equal') save({ equal: checked ? 'oui' : 'non' });
+      bar.hidden = choice.gate !== 'manuel';
+      KumoVoiceAudio.tune();
+      Voice.setVolume(Voice.config.volume);
+    });
+    const ptt = tune.querySelector('#kc-ptt');
+    if (ptt)
+      ptt.onclick = () => {
+        // Déjà réglé : un clic désactive. Sinon, la prochaine touche est retenue.
+        if (choice.ptt) save({ ptt: '' });
+        else {
+          ptt.textContent = KumoI18n.t('Appuie sur une touche…');
+          const take = (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            removeEventListener('keydown', take, true);
+            ptt.removeEventListener('blur', leave);
+            if (!['Escape', 'Enter', 'Tab'].includes(e.code)) save({ ptt: e.code.slice(0, 30) });
+            ptt.textContent = pttName();
+            Voice.update();
+          };
+          const leave = () => {
+            removeEventListener('keydown', take, true);
+            ptt.textContent = pttName();
+          };
+          addEventListener('keydown', take, true);
+          ptt.addEventListener('blur', leave, { once: true });
+          return;
+        }
+        ptt.textContent = pttName();
+        Voice.update();
+      };
   }
-  return { constraints, open, tune, target, limit, speaker, grade, badge, view, bind, save, get choice() { return choice; } };
+  // Appuyer pour parler. Dans un champ de texte, une touche qui écrit garde son rôle.
+  let pressed = false,
+    letting;
+  const writes = (e) => e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]') && /^(Key|Digit|Space|Numpad|Bracket|Comma|Period|Slash|Semicolon|Quote|Minus|Equal|Backquote|Backslash|IntlBackslash)/.test(e.code);
+  function press(value) {
+    clearTimeout(letting);
+    const apply = () => {
+      if (pressed === value) return;
+      pressed = value;
+      Voice.applyAudio();
+    };
+    // Un court délai garde la fin du dernier mot.
+    if (value) apply();
+    else letting = setTimeout(apply, 180);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!choice.ptt || e.code !== choice.ptt || !Voice.room || writes(e)) return;
+    e.preventDefault();
+    if (!e.repeat) press(true);
+  });
+  document.addEventListener('keyup', (e) => {
+    if (choice.ptt && e.code === choice.ptt && pressed) press(false);
+  });
+  if (typeof addEventListener === 'function') addEventListener('blur', () => pressed && press(false));
+  const talking = () => !choice.ptt || pressed;
+  const processed = () => !music();
+  const equal = () => choice.equal !== 'non';
+  return { constraints, open, tune, chain, adopt, sink, canSink, talking, processed, equal, target, limit, speaker, grade, badge, view, bind, save, get choice() { return choice; } };
 })();

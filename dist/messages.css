@@ -197,10 +197,10 @@
   flex: none;
 }
 .typing-dots i {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--st, currentColor);
   animation: writes 1.1s ease-in-out infinite;
 }
 .typing-dots i:nth-child(2) {
@@ -221,40 +221,38 @@
     opacity: 1;
   }
 }
-/* Pastille à trois points. Un seul pseudo-élément, donc aucun nœud à créer ni à retirer. */
+/* Pastille à trois points, à la couleur du statut. Un seul pseudo-élément : aucun nœud à créer ni à retirer. */
+[data-st] { --st: #f4f7ff; }
+[data-st='online'] { --st: #35d48b; }
+[data-st='away'] { --st: #f5bd4a; }
+[data-st='work'] { --st: #7ea6ff; }
+[data-st='busy'] { --st: #f0566a; }
 .avatar.writes::after {
   content: '';
   position: absolute;
-  right: -5px;
-  bottom: -3px;
+  right: -7px;
+  bottom: -4px;
   z-index: 1;
-  width: 24px;
-  height: 14px;
-  border-radius: 8px;
+  width: 28px;
+  height: 16px;
+  border-radius: 9px;
   border: 2px solid var(--side);
+  --pt: radial-gradient(circle, var(--st) 2px, transparent 2.6px);
   background:
-    radial-gradient(circle, var(--main) 1.6px, transparent 2px) 0 0 / calc(100% / 3) 100% padding-box repeat-x,
-    var(--mint);
+    var(--pt) 2px 0 / 7px 100% no-repeat,
+    var(--pt) 9px 0 / 7px 100% no-repeat,
+    var(--pt) 16px 0 / 7px 100% no-repeat,
+    #1b2233;
   animation: writes-face 1.2s ease-in-out infinite;
 }
 .avatar.writes .dot {
   visibility: hidden;
 }
 @keyframes writes-face {
-  0%,
-  60%,
-  100% {
-    background-position:
-      0 0,
-      0 0;
-    transform: none;
-  }
-  30% {
-    background-position:
-      0 -1.5px,
-      0 0;
-    transform: translateY(-1.5px);
-  }
+  0%, 60%, 100% { background-position: 2px 0, 9px 0, 16px 0, 0 0; }
+  15% { background-position: 2px -2.5px, 9px 0, 16px 0, 0 0; }
+  30% { background-position: 2px 0, 9px -2.5px, 16px 0, 0 0; }
+  45% { background-position: 2px 0, 9px 0, 16px -2.5px, 0 0; }
 }
 #enter-hint {
   position: absolute;

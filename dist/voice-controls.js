@@ -15,6 +15,7 @@ const KumoVoiceControls = (() => {
         : (person(member)?.name || tr('Un membre')) +
           ' ' +
           tr(leaving ? 'a quitté le vocal' : 'a rejoint le vocal'));
+    if (!name && ['join', 'leave'].includes(kind)) return KumoNotif.voice(kind, member, label);
     const node = document.createElement('div');
     node.className = 'kv-flash kv-' + kind + (self ? ' kv-self' : '');
     node.setAttribute('role', 'status');
@@ -76,8 +77,8 @@ const KumoVoiceControls = (() => {
       'Vocal · ' + person(member).name,
       `<div class="sp-body" id="kv-peer">
       <label class="field">Volume pour moi <output>${level} %</output>
-      <input type="range" min="0" max="100" step="1" value="${level}" aria-label="Volume de ce membre pour moi"></label>
-      <p class="hint">À 0 %, tu n’entends plus sa voix ni ses sons. Ce réglage reste local pendant cette session.</p>
+      <input type="range" min="0" max="200" step="5" value="${level}" aria-label="Volume de ce membre pour moi"></label>
+      <p class="hint">À 0 %, tu n’entends plus sa voix ni ses sons. Au-delà de 100 %, sa voix est amplifiée. Ce réglage reste sur cet appareil.</p>
       ${
         editable
           ? '<h3>' +

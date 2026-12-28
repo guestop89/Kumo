@@ -365,7 +365,7 @@ window.KumoSpaces = (() => {
     return KumoGroups.isGroup() || can(server(), who, right, channel());
   }
   const chip = (role) =>
-    `<span class="sp-role" title="${esc(TR('Rôle du serveur · {name}', { name: role.name }))}" style="--role:${role.color}">${esc(role.name)}</span>`;
+    `<span class="sp-role" title="${esc(TR('Rôle du serveur · {name}', { name: role.name }))}" style="--role:${role.color}">${KumoDecor.role(data.servers.find((s) => s.roles?.some((r) => r.id === role.id)), role.id)}${esc(role.name)}</span>`;
   function badge(id) {
     const role = rolesOf(server(), id)[0];
     return role ? chip(role) : '';
@@ -418,7 +418,7 @@ window.KumoSpaces = (() => {
           const state = active ? ' active' : Voice.room === c.id ? ' connected' : '';
           return `<button class="channel${state}${count ? ' unread' : ''}" data-act="${audio ? 'voice' : 'channel'}"
             data-id="${c.id}" aria-pressed="${active || Voice.room === c.id}" style="--sp-room:${c.color || 'var(--sp-color)'}">
-            ${icon(c.icon, 20)}<span class="cut">${esc(c.name)}</span>
+            ${KumoDecor.room(s, c)}<span class="cut">${esc(c.name)}</span>
             ${KumoMessages.badge(c.id)}${count > 1 ? '<span class="count">' + count + '</span>' : count ? '<span class="new-dot"></span>' : muted[profileKey(c.id)] ? icon('BellOff', 15) : ''}
           </button>${audio ? KumoRoom.rows(s, c) : ''}`;
         })

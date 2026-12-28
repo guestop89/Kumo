@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const community = require('./dist/community.js');
 const read = (name) => fs.readFileSync(path.join(__dirname, 'dist', name), 'utf8');
-const files = ['spaces-model', 'spaces', 'model', 'groups', 'soundboard', 'soundboard-model', 'community', 'medias-model', 'profile-model', 'messages-model'];
+const files = ['vocaux','pratique','space-settings','spaces-model', 'spaces', 'model', 'groups', 'soundboard', 'soundboard-model', 'community', 'medias-model', 'profile-model', 'messages-model'];
 
 function load(code) {
   const body = { matches: () => false, closest: () => true, isConnected: false };

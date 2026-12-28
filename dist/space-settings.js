@@ -17,7 +17,11 @@ const KumoSpaceSettings = (() => {
   const sections = () => {
     if (!current()) return [];
     const all = [
-      ['profile', 'Palette', T('Profil'), true],
+      ['overview', 'Compass', T('Vue d’ensemble'), true],
+      ['profile', 'Pencil', T('Profil'), admin()],
+      ['style', 'Palette', T('Apparence'), owner()],
+      ['welcome', 'BookOpen', T('Accueil et règles'), owner()],
+      ['sounds', 'Music', T('Soundboard'), true],
       ['rooms', 'Hash', T('Salons'), admin()],
       ['roles', 'ShieldCheck', T('Rôles et permissions'), admin()],
       ['members', 'UsersRound', T('Membres'), true],
@@ -32,23 +36,24 @@ const KumoSpaceSettings = (() => {
   };
 
   function cover(s) {
-    return `<div class="kp-cover sp-cover sp-${esc(s.design || 'halo')}" data-design style="--sp-server:${esc(s.color || '#85b9ff')}">
-      <span class="kp-cover-icon">${KumoGroups.symbol(s)}</span><span><strong class="cut">${esc(s.name || '…')}</strong><small class="cut">${esc(s.description || '')}</small></span></div>`;
+    return `<div class="kp-cover sp-cover" ${KumoDecor.attrs(s)}>
+      <span class="kp-cover-icon" data-forme="${KumoDecor.of(s).shape}">${KumoGroups.symbol(s)}</span><span><strong class="cut">${esc(s.name || '…')}</strong><small class="cut">${esc(s.description || '')}</small></span></div>`;
   }
   function profile(page) {
-    const s = current();
-    const board = set('', link('soundboard', T('Soundboard'), T('Sons du serveur et sons personnels.'), {}, icon('Music', 19)));
-    if (!admin()) return cover(s) + board;
+    const s = current(),
+      decor = KumoDecor.of(s);
     page.after = (body) => {
       const form = body.querySelector('form');
-      if (owner()) KumoSpaces.attachPhoto(form, s);
+      if (owner()) KumoSpaces.attachPhoto(form, { ...s, photo: decor.base });
       page.form(form, (v) =>
         op('space-settings', {
           name: v.get('name'),
           color: v.get('color'),
           description: v.get('description'),
-          design: v.get('design'),
-          ...(owner() ? { photo: v.get('photo') } : {}),
+          design: s.design || 'halo',
+          ...(owner()
+            ? { photo: KumoDecor.pack({ ...s, name: v.get('name'), color: v.get('color') }, { base: v.get('photo') }) }
+            : {}),
         }),
       );
       const paint = () => {
@@ -58,8 +63,7 @@ const KumoSpaceSettings = (() => {
           name: v.get('name'),
           color: v.get('color'),
           description: v.get('description'),
-          design: v.get('design'),
-          photo: owner() ? v.get('photo') : s.photo,
+          photo: owner() ? KumoDecor.pack({ ...s, name: v.get('name') }, { base: v.get('photo') }) : s.photo,
         });
         form.style.setProperty('--sp-server', v.get('color'));
       };
@@ -79,18 +83,174 @@ const KumoSpaceSettings = (() => {
         <div class="kp-pair"><label class="field">${esc(T('Nom du serveur'))}<input type="text" name="name" required maxlength="32" value="${esc(s.name)}"></label>
         <label class="field">${esc(T('Couleur'))}<input type="color" name="color" value="${esc(s.color || '#85b9ff')}"></label></div>
         ${owner() ? '<div data-sp-image></div><p id="form-error" role="alert"></p><button type="submit" hidden></button>' : `<p class="kp-note">${esc(T('Seul le propriétaire peut changer l’image.'))}</p>`}
-        <label class="field">${esc(T('Description'))}<input type="text" name="description" maxlength="120" placeholder="${esc(T('Ce qui vous réunit…'))}" value="${esc(s.description || '')}"></label>
-        <fieldset class="sp-design"><legend>${esc(T('Décor de la bannière'))}</legend>${[
-          ['halo', T('Halo')],
-          ['ribbon', T('Rubans')],
-          ['quiet', T('Uni')],
-        ]
-          .map(
-            ([id, name]) =>
-              `<label><input type="radio" name="design" value="${id}" ${(s.design || 'halo') === id ? 'checked' : ''}><span class="sp-cover sp-${id}">${esc(name)}</span></label>`,
-          )
-          .join('')}</fieldset></div></form>
-      <aside class="kp-preview"><h3>${esc(T('Aperçu'))}</h3><div data-cover></div></aside></div>${board}`;
+        <label class="field">${esc(T('Description'))}<input type="text" name="description" maxlength="120" placeholder="${esc(T('Ce qui vous réunit…'))}" value="${esc(s.description || '')}"></label></div></form>
+      <aside class="kp-preview"><h3>${esc(T('Aperçu'))}</h3><div data-cover></div></aside></div>`;
+  }
+
+  // ---- Vue d'ensemble : un clic mène à chaque réglage
+  const about = {
+    profile: ['Nom, image, couleur et description.'],
+    style: ['Bannière, décor, forme de l’icône et teinte.'],
+    welcome: ['Mot d’accueil et règles pour les nouveaux.'],
+    sounds: ['Sons du serveur et sons personnels.'],
+    rooms: ['Salons, catégories, ordre et accès.'],
+    roles: ['Qui peut faire quoi.'],
+    members: ['Rôles, exclusions et vocal.'],
+    invites: ['Codes et ajout d’amis.'],
+    bans: ['Personnes exclues.'],
+    log: ['Dernières actions de gestion.'],
+    danger: ['Transfert, départ et suppression.'],
+  };
+  function overview() {
+    const s = current();
+    const online = s.members.filter((id) => person(id) && person(id).status !== 'offline').length;
+    const talking = s.channels.filter((c) => c.group === 2).reduce((n, c) => n + KumoCalls.roster(c.id).length, 0);
+    const fact = (text, n) => `<span>${esc(TR(text, { n: '\u0001' })).replace('\u0001', `<b>${n}</b>`)}</span>`;
+    return `${cover(s)}<div class="dk-facts">${fact('{n} membre(s)', s.members.length)}${fact('{n} en ligne', online)}${fact('{n} salon(s)', s.channels.length)}${talking ? fact('{n} en vocal', talking) : ''}</div>
+      <div class="dk-tiles">${sections()
+        .filter((x) => about[x.id])
+        .map(
+          (x) =>
+            `<button type="button" data-go="${x.id}">${icon(x.icon, 22)}<strong>${esc(x.name)}</strong><small>${esc(T(about[x.id][0]))}</small></button>`,
+        )
+        .join('')}${
+        KumoMedias.mayManage(s)
+          ? `<button type="button" data-do="emojis">${icon('Smile', 22)}<strong>${esc(T('Émojis et stickers'))}</strong><small>${esc(T('Images propres à ce serveur.'))}</small></button>`
+          : ''
+      }</div>`;
+  }
+  // Recherche dans les réglages : chaque entrée ouvre la bonne page.
+  const index = [
+    ['Nom du serveur', 'profile'], ['Couleur', 'profile'], ['Description', 'profile'], ['Image du serveur', 'profile'],
+    ['Bannière', 'style'], ['Décor de la bannière', 'style'], ['Forme de l’icône', 'style'], ['Teinter l’interface', 'style'],
+    ['Emoji des salons', 'style'], ['Emoji des rôles', 'style'], ['Mot d’accueil', 'welcome'], ['Règles du serveur', 'welcome'],
+    ['Sons du serveur', 'sounds'], ['Mes sons', 'sounds'], ['Créer un salon', 'rooms'], ['Créer une catégorie', 'rooms'],
+    ['Limite de participants', 'rooms'], ['Créer un rôle', 'roles'], ['Droits communs', 'roles'], ['Exclure du serveur', 'members'],
+    ['Invitation active', 'invites'], ['Ajouter des amis', 'invites'], ['Suspendre l’écriture', 'danger'],
+    ['Transférer la propriété', 'danger'], ['Supprimer le serveur', 'danger'], ['Quitter le serveur', 'danger'],
+  ];
+  const plain = (x) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function results(query) {
+    const q = plain(query.trim()),
+      list = sections();
+    const hits = [...list.map((x) => [x.name, x.id]), ...index.map(([label, id]) => [T(label), id])].filter(
+      ([label, id]) => plain(label).includes(q) && list.some((x) => x.id === id),
+    );
+    page.title = T('Résultats');
+    return hits.length
+      ? `<div class="kp-rows">${hits
+          .map(([label, id]) => {
+            const x = list.find((s) => s.id === id);
+            return link('go', label, label === x.name ? '' : x.name, { id }, icon(x.icon, 19));
+          })
+          .join('')}</div>`
+      : empty(T('Aucun réglage trouvé.'));
+  }
+
+  // ---- Apparence
+  async function decorate(kind, id, value) {
+    const s = current(),
+      list = { ...KumoDecor.of(s)[kind] };
+    if (value) list[id] = value;
+    else delete list[id];
+    await KumoPage.send(KumoDecor.op(s, { [kind]: list }));
+    if (page.el.open) page.draw();
+  }
+  function style(page) {
+    const s = current(),
+      d = KumoDecor.of(s);
+    let banner = d.banner;
+    page.after = (body) => {
+      const form = body.querySelector('form');
+      const file = form.querySelector('[type=file]'),
+        mark = form.elements.mark;
+      const read = (v) => ({
+        design: v.get('design'),
+        second: v.has('two') ? v.get('second') : '',
+        shape: v.get('shape'),
+        tint: v.has('tint'),
+        banner,
+      });
+      page.form(form, (v) => KumoDecor.op(s, read(v), { color: v.get('color') }));
+      const paint = () => {
+        const v = new FormData(form),
+          next = { ...d, ...read(v) },
+          color = v.get('color');
+        const vars = `--sp-server:${color};${next.second ? `--dk2:${next.second};` : ''}${banner ? `--dk-img:url(${banner})` : ''}`;
+        body.querySelector('[data-cover]').innerHTML = `<div class="dk-cover" data-dk="${banner ? 'image' : next.design}" style="${vars}"><strong class="cut">${esc(s.name)}</strong></div>
+          <div class="dk-side" style="${next.tint ? `--accent:color-mix(in srgb, ${color} 68%, #fff);--selected:color-mix(in srgb, ${color} 24%, var(--side))` : ''}">
+          <p><span class="dk-shape" data-forme="${next.shape}" style="${vars}">${KumoGroups.symbol({ photo: d.base, name: s.name })}</span><strong class="cut">${esc(s.name)}</strong></p>
+          ${s.channels.filter((c) => c.group !== 2).slice(0, 3).map((c, i) => `<p class="${i ? '' : 'on'}">${KumoDecor.room(s, c, 18)}<span class="cut">${esc(c.name)}</span></p>`).join('')}</div>`;
+        for (const x of form.querySelectorAll('.dk-look, .dk-shape')) x.style.cssText = vars;
+        form.elements.second.disabled = !v.has('two');
+        form.querySelector('[data-off]').hidden = !banner;
+        form.querySelector('[data-designs]').hidden = !!banner;
+      };
+      const change = (url) => {
+        banner = url;
+        mark.value = url ? String(url.length) + url.slice(-24) : '';
+        paint();
+        page.touched();
+      };
+      form.querySelector('[data-on]').onclick = () => file.click();
+      form.querySelector('[data-off]').onclick = () => change('');
+      file.onchange = async () => {
+        if (!file.files[0]) return;
+        try {
+          change(await KumoDecor.picture(file.files[0]));
+        } catch (error) {
+          page.status(KumoI18n.message(error.message), true);
+        }
+        file.value = '';
+      };
+      form.addEventListener('input', paint);
+      form.addEventListener('change', paint);
+      paint();
+    };
+    const design = d.design || s.design || 'halo';
+    return `<div class="kp-split"><form autocomplete="off"><section class="kp-set"><h3>${esc(T('Bannière'))}</h3><div class="kp-fields"><div class="dk-banner">
+        <input type="hidden" name="mark" value="${d.banner ? d.banner.length + d.banner.slice(-24) : ''}"><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+        <button type="button" class="secondary" data-on>${icon('Image', 17)}${esc(T('Choisir une image'))}</button>
+        <button type="button" class="secondary kp-bad" data-off>${icon('X', 16)}${esc(T('Retirer l’image'))}</button>
+        <small>${esc(T('Visible en haut de la liste des salons. Recadrée en largeur.'))}</small></div>
+      <fieldset class="dk-looks" data-designs><legend>${esc(T('Décor de la bannière'))}</legend>${KumoDecor.designs
+        .map(([id, name]) => `<label><input type="radio" name="design" value="${id}" ${design === id ? 'checked' : ''}><span class="dk-look" data-dk="${id}">${esc(T(name))}</span></label>`)
+        .join('')}</fieldset>
+      <div class="kp-pair kp-even"><label class="field">${esc(T('Couleur principale'))}<input type="color" name="color" value="${esc(s.color || '#85b9ff')}"></label>
+        <label class="field">${esc(T('Seconde couleur'))}<input type="color" name="second" value="${esc(d.second || '#7a5cff')}"></label></div>
+      <label class="kp-inherit"><input type="checkbox" name="two" ${d.second ? 'checked' : ''}>${esc(T('Utiliser une seconde couleur'))}</label></div></section>
+      <section class="kp-set"><h3>${esc(T('Forme de l’icône'))}</h3><div class="kp-fields"><fieldset class="dk-looks dk-forms" aria-label="${esc(T('Forme de l’icône'))}">${KumoDecor.shapes
+        .map(([id, name]) => `<label><input type="radio" name="shape" value="${id}" ${d.shape === id ? 'checked' : ''}><span class="dk-form"><span class="dk-shape" data-forme="${id}">${KumoGroups.symbol({ photo: d.base, name: s.name })}</span>${esc(id ? T(name) : name)}</span></label>`)
+        .join('')}</fieldset></div></section>
+      <section class="kp-set"><div class="kp-rows"><label class="kp-row"><span class="kp-text"><strong>${esc(T('Teinter l’interface'))}</strong><small>${esc(T('Les accents de Kumo prennent la couleur du serveur quand on y est.'))}</small></span><input type="checkbox" role="switch" name="tint" ${d.tint ? 'checked' : ''}></label></div></section></form>
+      <aside class="kp-preview"><h3>${esc(T('Aperçu'))}</h3><div data-cover></div></aside></div>
+      ${set(
+        T('Emoji des salons'),
+        s.channels
+          .map((c) => row(c.name, d.rooms[c.id] ? '' : T('Icône d’origine'), `<button type="button" class="dk-e" data-do="room-emoji" data-id="${esc(c.id)}" aria-label="${esc(TR('Emoji de {name}', { name: c.name }))}">${d.rooms[c.id] ? esc(d.rooms[c.id]) : icon('Plus', 17)}</button>`, icon(c.icon, 18)))
+          .join(''),
+      )}${set(
+        T('Emoji des rôles'),
+        (s.roles || [])
+          .map((r) => row(r.name, '', `<button type="button" class="dk-e" data-do="role-emoji" data-id="${esc(r.id)}" aria-label="${esc(TR('Emoji de {name}', { name: r.name }))}">${d.roles[r.id] ? esc(d.roles[r.id]) : icon('Plus', 17)}</button>`, dot(r.color)))
+          .join(''),
+      )}`;
+  }
+  function welcome(page) {
+    const s = current(),
+      d = KumoDecor.of(s);
+    page.after = (body) => {
+      const form = body.querySelector('form');
+      page.form(form, (v) => KumoDecor.op(s, { hello: v.get('hello').trim(), rules: v.get('rules').trim() }));
+    };
+    return `<p class="kp-note">${esc(T('Affiché une fois à chaque membre à son arrivée, puis dans le menu du serveur.'))}</p>
+      <form class="kp-set" autocomplete="off"><div class="kp-fields"><label class="field">${esc(T('Mot d’accueil'))}<textarea name="hello" maxlength="400" placeholder="${esc(T('Bienvenue ! Présente-toi dans le premier salon.'))}">${esc(d.hello)}</textarea></label>
+      <label class="field">${esc(T('Règles du serveur'))}<textarea name="rules" maxlength="1200" rows="6" placeholder="${esc(T('Une règle par ligne'))}">${esc(d.rules)}</textarea></label></div></form>
+      ${d.hello || d.rules ? `<p class="kp-actions">${btn('welcome-try', T('Voir comme un nouveau membre'), 'Eye')}</p>` : ''}`;
+  }
+  function sounds(page) {
+    page.after = (body) => KumoSoundboard.mount(body.querySelector('[data-board]'), target, () => page.el.open && page.draw());
+    return '<div data-board></div>';
   }
 
   const inCategory = (s, id) => s.channels.filter((c) => categoryOf(c) === id);
@@ -386,8 +546,9 @@ const KumoSpaceSettings = (() => {
   }
 
   // Fenêtre d'un salon : la même depuis la petite roue et depuis la page de réglages.
+  const edited = () => (page.el.open ? current() : server());
   function room(id, category = '1') {
-    const s = server();
+    const s = edited();
     if (!s || s.kind === 'group' || !can(s, who, 'admin')) return;
     const c = s.channels.find((x) => x.id === id);
     if (id && !c) return notify(T('Salon introuvable.'));
@@ -477,7 +638,7 @@ const KumoSpaceSettings = (() => {
     }
   }
   function category(id) {
-    const s = server();
+    const s = edited();
     if (!s || !can(s, who, 'admin')) return;
     const c = categories(s).find((x) => x.id === id);
     const form = KumoPage.confirm({
@@ -504,7 +665,19 @@ const KumoSpaceSettings = (() => {
   }
 
   const actions = {
-    soundboard: () => KumoSoundboard.open(target),
+    go: ({ id }) => page.go(id),
+    emojis: () => KumoMedias.manage(target),
+    'room-emoji': ({ id }) => {
+      const s = current(),
+        c = s.channels.find((x) => x.id === id);
+      KumoDecor.pick(c.name, KumoDecor.of(s).rooms[id], (e) => decorate('rooms', id, e));
+    },
+    'role-emoji': ({ id }) => {
+      const s = current(),
+        r = s.roles.find((x) => x.id === id);
+      KumoDecor.pick(r.name, KumoDecor.of(s).roles[id], (e) => decorate('roles', id, e));
+    },
+    'welcome-try': () => KumoDecor.welcome(current()),
     'room-new': () => room(null),
     room: ({ id }) => room(id),
     category: ({ id }) => category(id),
@@ -597,15 +770,16 @@ const KumoSpaceSettings = (() => {
       });
     },
   };
-  const views = { profile, rooms, roles, members, invites, bans, log, danger };
+  const views = { overview, style, welcome, sounds, profile, rooms, roles, members, invites, bans, log, danger };
   const page = KumoPage.create({
     id: 'space-panel',
     title: () => T('Paramètres du serveur'),
     brand: () =>
-      `<span class="kp-brand-icon">${KumoGroups.symbol(current())}</span><span><strong class="cut">${esc(current().name)}</strong><small>${esc(T('Paramètres du serveur'))}</small></span>`,
+      `<span class="kp-brand-icon" data-forme="${KumoDecor.of(current()).shape}">${KumoGroups.symbol(current())}</span><span><strong class="cut">${esc(current().name)}</strong><small>${esc(T('Paramètres du serveur'))}</small></span>`,
     sections,
+    search: () => T('Chercher un réglage'),
     watch: () => (current() ? [current(), data.serverConsole?.[target]?.history, data.spaceInvites] : null),
-    view: (id) => views[id](page),
+    view: (id) => (page.state.find?.trim() ? results(page.state.find) : views[id](page)),
     actions,
   });
   page.el.addEventListener('submit', (e) => {
@@ -615,11 +789,12 @@ const KumoSpaceSettings = (() => {
     page.run(op('space-invite', { hours: Number(v.get('hours')), limit: Number(v.get('limit')) }), T('Invitation créée.'));
   });
   // Anciens noms d'onglets encore utilisés ailleurs dans l'interface.
-  const names = { home: 'profile', console: 'log' };
-  function open(section = 'profile', detail = null) {
-    if (!server() || server().kind === 'group') return;
-    if (page.el.open && target !== sid) page.el.close();
-    target = sid;
+  const names = { home: 'overview', console: 'log' };
+  function open(section = 'overview', detail = null, space = sid) {
+    const s = data.servers.find((x) => x.id === space);
+    if (!s || s.kind === 'group') return;
+    if (page.el.open && target !== space) page.el.close();
+    target = space;
     page.open(names[section] || section, detail);
   }
 

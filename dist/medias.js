@@ -304,6 +304,24 @@ const KumoMedias = (() => {
     })();
     return true;
   }
+  // Message vocal : part seul et tout de suite. Le texte commencé et les fichiers prêts restent en place.
+  async function vocal(file) {
+    const mode = sid ? null : cryptoDM.status(cid),
+      room = cid;
+    const item = await prepare(file, { channel: room, sealed: !!mode && !mode.plain });
+    if (room !== cid || item.kind !== 'audio') return drop(item);
+    const kept = tray,
+      text = draft.value,
+      reply = replyId;
+    tray = [start(item)];
+    draft.value = '';
+    send({ preventDefault() {} });
+    tray = kept;
+    draft.value = text;
+    if (text) drafts[profileKey(cid)] = text;
+    if (reply) replyId = null;
+    drawComposer();
+  }
   function take() {
     const items = tray;
     tray = [];
@@ -400,7 +418,7 @@ const KumoMedias = (() => {
     if (m.gif) return 'GIF';
     if (m.sticker) return t('Sticker') + ' :' + m.sticker.name + ':';
     const list = m.files?.length ? m.files : m.uploads || [];
-    return list.map((f) => f.name || t('Fichier')).join(', ');
+    return list.map((f) => KumoVocal.label(f.name) || t('Fichier')).join(', ');
   }
   const tool = (action, glyph, title, extra = '') =>
     `<button type="button" class="icon ${action === 'download' ? 'mz-down' : ''}" data-media="${action}" ${extra} title="${esc(title)}" aria-label="${esc(title)}">${icon(glyph, 18)}</button>`;
@@ -422,7 +440,7 @@ const KumoMedias = (() => {
     ] || 'Paperclip';
   function card(m, f, i, item, body = '') {
     return `<div class="mz-card"><span class="mz-kind">${icon(kind(f) === 'audio' ? 'Music' : kind(f) === 'video' ? 'TvMinimalPlay' : glyph(f.name || ''), 22)}</span>
-      <span class="mz-name"><strong class="cut" title="${esc(f.name)}">${esc(f.name)}</strong><small>${weight(f.size)}</small></span>
+      <span class="mz-name"><strong class="cut" title="${esc(KumoVocal.label(f.name))}">${esc(KumoVocal.label(f.name))}</strong><small>${weight(f.size)}</small></span>
       ${m.local ? bar(item) : tool('download', 'Download', t('Télécharger') + ' · ' + f.name, `data-index="${i}"`)}${body}</div>`;
   }
   function render(m) {
@@ -461,7 +479,8 @@ const KumoMedias = (() => {
         : images.map(({ f, i }) => veil(f.name, i)).join('');
     for (const { f, i } of others) {
       const type = kind(f);
-      if (m.local || type === 'file') html += card(m, f, i, f.item);
+      if (type === 'audio' && !m.local && KumoVocal.read(f.name)) html += KumoVocal.card(f, i);
+      else if (m.local || type === 'file') html += card(m, f, i, f.item);
       // Une vidéo chiffrée se déchiffre en entier : elle attend une demande.
       else if (type === 'video')
         html += `<div class="mz-video" ${ratio(f)}>${f.sealed ? `<button type="button" class="mz-play" data-media="play" data-index="${i}" aria-label="${esc(t('Lire la vidéo') + ' · ' + f.name)}">${icon('TvMinimalPlay', 40)}<span>${weight(f.size)}</span></button>` : `<video controls playsinline preload="metadata" data-file="${i}" aria-label="${esc(f.name)}"></video>`}</div>${card(m, f, i)}`;
@@ -471,9 +490,7 @@ const KumoMedias = (() => {
           f,
           i,
           null,
-          f.sealed && f.size > 10485760
-            ? `<button type="button" class="secondary compact" data-media="play" data-index="${i}">${esc(t('Écouter'))}</button>`
-            : `<audio controls preload="metadata" data-file="${i}" aria-label="${esc(f.name)}"></audio>`,
+          KumoVocal.card(f, i),
         );
     }
     return '<div class="mz-files" translate="no">' + html + '</div>';
@@ -932,6 +949,8 @@ const KumoMedias = (() => {
     link,
     calm,
     attach,
+    vocal,
+    source,
     take,
     clear,
     uploaded,

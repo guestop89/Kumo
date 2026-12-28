@@ -174,6 +174,9 @@ const KumoConfort = (() => {
     const room = m.channel;
     go('', 'friends');
     seen[profileKey(room)] = m.time - 1;
+    seen[profileKey('!' + room)] = Date.now();
+    temp.set('seen', seen);
+    seen[profileKey(room)] = m.time - 1;
     try {
       // `temp` garde la date la plus récente : ici, on veut justement revenir en arrière.
       const all = JSON.parse(localStorage.getItem('kumo.seen')) || {};

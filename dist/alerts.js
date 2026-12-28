@@ -27,7 +27,7 @@ const KumoAlerts = (() => {
     for (let i = next.messages.length - 1; i >= 0 && list.length < 60; i--) {
       const m = next.messages[i];
       if (findMsg(m.id)) break;
-      if (m.author !== who) list.unshift(m);
+      if (m.author !== who && m.time > enteredAt - 20000) list.unshift(m);
     }
     return list;
   }
@@ -60,7 +60,7 @@ const KumoAlerts = (() => {
       // Au premier plan, une mention dans un fil fermé mérite la bannière : le salon n'en dit rien.
       const m = list.findLast((m) => m.thread && !KumoThreads.shows(m.thread));
       const text = m && data.settings.notifications && describe(m);
-      if (text) notify(text.title + (data.settings.previews ? ' · ' + text.body.slice(0, 60) : ''));
+      if (text) KumoNotif.message(m, place(m), data.settings.previews ? text.body : t('Nouveau message'));
       return;
     }
     if (!data.settings.systemAlerts || !granted()) return;

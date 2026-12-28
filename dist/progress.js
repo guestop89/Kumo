@@ -120,7 +120,7 @@ const KumoProgress = (() => {
       if (source === who && next?.feats) {
         if (info) KumoVivant.gain(info.xp, next.xp);
         info = next;
-        for (const event of next.news) announce(event);
+        // Ce qui a été gagné pendant l'absence se lit dans le parcours : rien ne surgit au lancement.
         delete info.news;
         paint();
       }
@@ -228,7 +228,7 @@ const KumoProgress = (() => {
   }
   KumoStore.on((msg) => {
     if (msg.type !== 'progress' || !data) return;
-    announce(msg);
+    if (Date.now() - enteredAt > 8000) announce(msg);
     load();
     // Le niveau affiché près du pseudo vient de la vue partagée.
     if (msg.kind === 'level' || msg.kind === 'badge') refresh(true).then(() => drawMessages());

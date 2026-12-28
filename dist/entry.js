@@ -1,5 +1,5 @@
 'use strict';
-const currentRelease = '0.8.2';
+const currentRelease = '0.8.4';
 const onLan = KumoStore.shared && !window.isSecureContext;
 let registering = false;
 const desktop = KumoStore.desktop;
@@ -178,7 +178,10 @@ async function checkUpdate() {
       : await (await fetch('version.json', { cache: 'no-store' })).json();
     if (release.error) throw Error(release.error);
     const available = desktop ? release.available : KumoRelease.ahead(release.version);
-    if (available) return KumoRelease.requireUpdate(release);
+    if (available) {
+      dialog.close();
+      return KumoRelease.offer(release, true);
+    }
     if (!dialog.open) return;
     modal(
       'Mises à jour',

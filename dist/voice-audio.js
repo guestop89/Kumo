@@ -1,33 +1,37 @@
 'use strict';
+// Son de l'appel : capture traitée, niveau de chaque personne et sortie. Aucun relevé ne quitte cet appareil.
 const KumoVoiceAudio = (() => {
-  const rates = [0, 16000, 24000, 32000, 44100, 48000];
-  const storageKey = (id) => 'kumo.voice.device.v1.' + id;
-  function read(id) {
-    let v;
+  const loaded = new WeakMap();
+  // 48 kHz du micro jusqu'à Opus : aucune conversion inutile.
+  function newContext() {
+    if (typeof AudioContext !== 'function') return null;
     try {
-      v = JSON.parse(localStorage.getItem(storageKey(id)));
-    } catch {}
-    return {
-      rate: rates.includes(v?.rate) ? v.rate : 48000,
-      threshold:
-        Number.isInteger(v?.threshold) && v.threshold >= -70 && v.threshold <= -20 ? v.threshold : -48,
-      gate: v?.gate === true,
-      mic: typeof v?.mic === 'string' ? v.mic : '',
-    };
+      return new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    } catch {
+      return new AudioContext();
+    }
   }
-  function constraints(cfg, prefs) {
-    return {
-      audio: {
-        echoCancellation: cfg.echo,
-        noiseSuppression: cfg.noise,
-        autoGainControl: cfg.gain,
-        channelCount: { ideal: 1 },
-        ...(prefs.mic ? { deviceId: { exact: prefs.mic } } : {}),
-        ...(prefs.rate ? { sampleRate: { ideal: prefs.rate } } : {}),
-      },
-    };
+  async function awake(ctx) {
+    if (ctx.state !== 'running')
+      await Promise.race([ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1200))]);
+    return ctx.state === 'running';
   }
-  // Aucun son de test ou relevé de niveau ne quitte cet appareil.
+  // Branche un micro sur la chaîne de voix. Renvoie null si l'appareil ne sait pas le faire.
+  async function chain(ctx, mic, listener) {
+    if (!ctx?.audioWorklet || !(await awake(ctx))) return null;
+    if (!loaded.has(ctx)) loaded.set(ctx, ctx.audioWorklet.addModule('voice-gate.js'));
+    await loaded.get(ctx);
+    const gate = new AudioWorkletNode(ctx, 'kumo-gate', {
+      channelCount: 1,
+      channelCountMode: 'explicit',
+      outputChannelCount: [1],
+      processorOptions: KumoVoiceQuality.chain(),
+    });
+    if (listener) gate.port.onmessage = ({ data }) => listener(data);
+    const source = ctx.createMediaStreamSource(mic);
+    source.connect(gate);
+    return { gate, source };
+  }
   function meter(ctx, track, listener) {
     const src = ctx.createMediaStreamSource(new MediaStream([track]));
     const node = ctx.createAnalyser();
@@ -50,51 +54,84 @@ const KumoVoiceAudio = (() => {
       node.disconnect();
     };
   }
+
   let current;
-  async function begin(id, cfg) {
-    const prefs = read(id);
-    const state = (current = { id, prefs, monitors: new Map(), active: new Set(), db: -100 });
-    const ctx = (state.ctx = typeof AudioContext === 'function' ? new AudioContext() : null);
-    ctx?.resume().catch(() => {});
-    const mic = await navigator.mediaDevices.getUserMedia(constraints(cfg, prefs));
+  const stopTracks = (stream) => stream?.getTracks().forEach((t) => t.stop());
+  // Micro, puis chaîne si le préréglage est une voix. La musique passe telle quelle, en stéréo.
+  async function capture(state, cfg) {
+    const mic = await KumoVoiceQuality.open(cfg);
     if (state !== current) {
-      mic.getTracks().forEach((t) => t.stop());
+      stopTracks(mic);
       throw Error('cancelled');
     }
-    state.mic = mic;
-    state.track = mic.getAudioTracks()[0];
-    if (ctx?.audioWorklet && ctx.state === 'running') {
+    let parts = null;
+    if (KumoVoiceQuality.processed())
       try {
-        await ctx.audioWorklet.addModule('voice-gate.js');
-        if (state !== current) throw Error('cancelled');
-        const gate = new AudioWorkletNode(ctx, 'kumo-gate', {
-          channelCount: 1,
-          channelCountMode: 'explicit',
-          outputChannelCount: [1],
-          processorOptions: { threshold: prefs.gate ? prefs.threshold : 0 },
+        parts = await chain(state.ctx, mic, (now) => {
+          if (state.parts !== parts) return;
+          heard(state, now.db, now.open);
         });
-        const source = ctx.createMediaStreamSource(mic);
-        const dst = ctx.createMediaStreamDestination();
-        source.connect(gate).connect(dst);
-        Object.assign(state, { source, gate, dst });
       } catch {
-        if (state !== current) throw Error('cancelled');
+        parts = null;
       }
+    if (state !== current) {
+      stopTracks(mic);
+      throw Error('cancelled');
     }
-    // Ne jamais ignorer une porte de bruit choisie par l'utilisateur.
-    if (prefs.gate && !state.gate) {
-      stop();
-      throw Error('gate');
-    }
-    if (ctx) observe('local', id, state.track);
-    return state.dst?.stream || mic;
+    return { mic, parts };
   }
+  function install(state, { mic, parts }) {
+    const old = { mic: state.mic, parts: state.parts };
+    state.detach?.();
+    state.detach = null;
+    state.mic = mic;
+    state.parts = parts;
+    state.track = mic.getAudioTracks()[0];
+    if (parts) {
+      state.dst ||= state.ctx.createMediaStreamDestination();
+      parts.gate.connect(state.dst);
+    } else if (state.ctx)
+      state.detach = meter(state.ctx, state.track, (db) => heard(state, db, db >= -48));
+    if (old.mic) old.mic.getAudioTracks()[0].onended = null;
+    old.parts?.source.disconnect();
+    old.parts?.gate.disconnect();
+    stopTracks(old.mic);
+    // Avec la chaîne, la piste envoyée reste la même : changer de micro ne coupe pas l'appel.
+    return parts ? state.dst.stream : mic;
+  }
+  async function begin(id, cfg) {
+    stop();
+    const state = (current = { id, monitors: new Map(), active: new Set(), db: -100, last: 0 });
+    state.ctx = newContext();
+    state.ctx?.resume().catch(() => {});
+    KumoVoiceQuality.sink(state.ctx);
+    return install(state, await capture(state, cfg));
+  }
+  async function swap(cfg) {
+    const state = current;
+    if (!state) throw Error('cancelled');
+    const next = await capture(state, cfg);
+    next.mic.getAudioTracks()[0].enabled = state.track.enabled;
+    return install(state, next);
+  }
+  const tune = () => current?.parts?.gate.port.postMessage(KumoVoiceQuality.chain());
+
+  // ---- Qui parle
   function speak(state, member) {
-    const speaking = [...state.monitors.values()].some((m) => m.id === member && m.on);
+    const speaking = [...state.monitors.values()].some((m) => m.id === member && m.on) || (member === state.id && !!state.self);
     if (state.active.has(member) === speaking) return;
     if (speaking) state.active.add(member);
     else state.active.delete(member);
     window.dispatchEvent(new CustomEvent('kumo-speaking', { detail: { user: member, speaking } }));
+  }
+  function heard(state, db, open) {
+    if (state !== current) return;
+    const enabled = state.track.enabled;
+    state.db = enabled ? db : -100;
+    const now = performance.now();
+    if (enabled && open && db > -62) state.last = now;
+    state.self = enabled && now - state.last < 250;
+    speak(state, state.id);
   }
   function mute(key, muted) {
     const m = current?.monitors.get(key);
@@ -110,6 +147,8 @@ const KumoVoiceAudio = (() => {
     const m = current?.monitors.get(key);
     if (!m) return;
     m.stop();
+    m.boost?.source.disconnect();
+    m.boost?.gain.disconnect();
     current.monitors.delete(key);
     speak(current, m.id);
   }
@@ -117,215 +156,96 @@ const KumoVoiceAudio = (() => {
     forget(key);
     const state = current;
     if (!state?.ctx) return;
-    const m = { id, until: 0, on: false, muted: false };
+    const m = { id, track, until: 0, on: false, muted: false, loud: null };
     m.stop = meter(state.ctx, track, (db) => {
       const now = performance.now();
-      if (key === 'local') state.db = db;
-      if (!m.muted && db >= (key === 'local' ? state.prefs.threshold : -48)) m.until = now + 250;
+      if (!m.muted && db >= -48) {
+        m.until = now + 250;
+        // Force moyenne de sa voix, sur quelques secondes de parole seulement.
+        if (db > -42) m.loud = m.loud === null ? db : m.loud + (db - m.loud) * 0.02;
+      }
       const on = !m.muted && now < m.until;
       if (on !== m.on) {
         m.on = on;
         speak(state, id);
+        if (!on) window.dispatchEvent(new Event('kumo-balance'));
       }
     });
     state.monitors.set(key, m);
   }
+  // Rapproche les voix d'un même niveau : au plus 9 dB vers le bas ou 8 dB vers le haut.
+  function balance(key) {
+    const loud = current?.monitors.get(key)?.loud;
+    if (loud == null || !KumoVoiceQuality.equal()) return 1;
+    return Math.max(0.35, Math.min(2.5, 10 ** ((-24 - loud) / 20)));
+  }
+  // Au-delà de 100 %, la voix passe par un amplificateur limité. En dessous, lecture directe.
+  function play(key, audio, volume) {
+    const state = current,
+      m = state?.monitors.get(key);
+    const able = m && volume > 1 && state.ctx.state === 'running' && KumoVoiceQuality.canSink(state.ctx);
+    if (!able) {
+      if (m?.boost) m.boost.gain.gain.value = 0;
+      audio.volume = Math.min(1, volume);
+      return;
+    }
+    if (!state.out) {
+      state.out = state.ctx.createDynamicsCompressor();
+      Object.entries({ threshold: -8, knee: 6, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => (state.out[k].value = v));
+      state.out.connect(state.ctx.destination);
+    }
+    if (!m.boost) {
+      const source = state.ctx.createMediaStreamSource(new MediaStream([m.track])),
+        gain = state.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain).connect(state.out);
+      m.boost = { source, gain };
+    }
+    // L'élément continue de tourner à zéro : sans lui, Chrome arrête la piste distante.
+    audio.volume = 0;
+    m.boost.gain.gain.setTargetAtTime(audio.muted ? 0 : volume, state.ctx.currentTime, 0.05);
+  }
   function enable(enabled) {
-    if (current?.track) current.track.enabled = enabled;
-    mute('local', !enabled);
+    if (!current?.track) return;
+    current.track.enabled = enabled;
+    if (!enabled) heard(current, -100, false);
   }
   function stop() {
-    if (!current) return;
-    for (const key of current.monitors.keys()) forget(key);
-    current.source?.disconnect();
-    current.gate?.disconnect();
-    current.mic?.getTracks().forEach((t) => t.stop());
-    current.dst?.stream.getTracks().forEach((t) => t.stop());
-    current.ctx?.close().catch(() => {});
+    const state = current;
+    if (!state) return;
+    for (const key of [...state.monitors.keys()]) forget(key);
+    state.self = false;
+    speak(state, state.id);
+    state.detach?.();
+    state.parts?.source.disconnect();
+    state.parts?.gate.disconnect();
+    stopTracks(state.mic);
+    stopTracks(state.dst?.stream);
+    state.ctx?.close().catch(() => {});
     current = null;
-  }
-  function openSettings() {
-    // Fenêtre hors des sélecteurs de i18n.js : chaque libellé est traduit ici, à l'ouverture.
-    const tr = (text) => esc(KumoI18n.t(text));
-    const say = (text) => KumoI18n.t(text);
-    const hz = (n) => n.toLocaleString(KumoI18n.code) + ' Hz';
-    const id = who;
-    const prefs = read(id);
-    const d = document.createElement('dialog');
-    d.id = 'kv-audio';
-    d.setAttribute('aria-labelledby', 'kv-audio-heading');
-    d.innerHTML = `
-      <header><h2 id="kv-audio-heading">${tr('Réglages du micro')}</h2>
-      <button class="icon" aria-label="${tr('Fermer')}" data-dismiss>${icon('X', 19)}</button></header>
-      <p class="hint">${tr('Préférences de cet appareil')}</p>
-      <label>${tr('Microphone')}<select name="mic"><option value="">${tr('Micro par défaut')}</option></select></label>
-      <label>${tr('Fréquence demandée')}<select name="rate"></select></label>
-      <small>${tr('Le système peut adapter cette fréquence. Les changements de micro et de fréquence prennent effet au prochain appel.')}</small>
-      <label class="kv-check"><input type="checkbox" name="gate"> ${tr('Filtrer les sons faibles')}</label>
-      <label>${tr('Seuil de détection')} <output></output>
-        <input aria-label="${tr('Seuil en décibels')}" name="threshold" type="range" min="-70" max="-20"></label>
-      <small>${tr('Vers −70 dB, le micro détecte les voix faibles. Vers −20 dB, il faut parler plus fort. Active le filtre pour couper les sons sous le seuil.')}</small>
-      <div class="kv-meter"><meter min="-80" max="0" value="-80" aria-label="${tr('Niveau du micro')}"></meter><i></i></div>
-      <p class="hint" data-measure></p>
-      <button class="secondary" data-test>${tr('Tester le micro')}</button>
-      <p role="status"></p>
-      <footer><button class="secondary" data-reset>${tr('Par défaut')}</button><button class="primary" data-save>${tr('Enregistrer')}</button></footer>`;
-    const q = (s) => d.querySelector(s);
-    const mic = q('[name=mic]'),
-      rate = q('[name=rate]'),
-      threshold = q('[name=threshold]'),
-      gate = q('[name=gate]'),
-      status = q('[role=status]'),
-      test = q('[data-test]');
-    rates.forEach((r) => rate.add(new Option(r ? hz(r) : say('Automatique'), String(r))));
-    if (prefs.mic) mic.add(new Option(say('Micro sélectionné'), prefs.mic));
-    async function devices() {
-      try {
-        const list = (await navigator.mediaDevices.enumerateDevices()).filter(
-          (m) => m.kind === 'audioinput' && m.deviceId,
-        );
-        if (!list.length) return;
-        const chosen = mic.value;
-        mic.length = 1;
-        list.forEach((m, i) => mic.add(new Option(m.label || say('Micro {n}').replace('{n}', i + 1), m.deviceId)));
-        if (chosen && !list.some((m) => m.deviceId === chosen))
-          mic.add(new Option(say('Micro indisponible'), chosen));
-        mic.value = chosen;
-      } catch {}
-    }
-    const render = () => {
-      q('output').textContent = threshold.value + ' dB';
-      q('.kv-meter i').style.left = (Number(threshold.value) + 80) * 1.25 + '%';
-    };
-    function fill(v) {
-      mic.value = v.mic;
-      rate.value = String(v.rate);
-      threshold.value = v.threshold;
-      gate.checked = v.gate;
-      render();
-    }
-    const values = () => ({
-      mic: mic.value,
-      rate: Number(rate.value),
-      threshold: Number(threshold.value),
-      gate: gate.checked,
-    });
-    let capture,
-      ctx,
-      detach,
-      db = -100,
-      revision = 0;
-    function cleanup() {
-      revision++;
-      detach?.();
-      detach = null;
-      capture?.getTracks().forEach((t) => t.stop());
-      capture = null;
-      ctx?.close().catch(() => {});
-      ctx = null;
-      db = -100;
-      test.textContent = say('Tester le micro');
-      test.disabled = false;
-    }
-    test.onclick = async () => {
-      if (capture) return cleanup();
-      const seq = ++revision;
-      test.disabled = true;
-      status.textContent = '';
-      try {
-        ctx = new AudioContext();
-        ctx.resume().catch(() => {});
-        const input = await navigator.mediaDevices.getUserMedia(constraints(Voice.config, values()));
-        if (!d.open || current || seq !== revision) {
-          input.getTracks().forEach((t) => t.stop());
-          if (seq === revision) cleanup();
-          return;
-        }
-        capture = input;
-        const track = capture.getAudioTracks()[0];
-        track.onended = cleanup;
-        detach = meter(ctx, track, (level) => {
-          db = level;
-        });
-        devices();
-        test.disabled = false;
-        test.textContent = say('Terminer le test');
-      } catch {
-        if (seq !== revision) return;
-        cleanup();
-        status.textContent = say('Micro indisponible. Vérifie ton autorisation et le périphérique choisi.');
-      }
-    };
-    const refresh = () => {
-      if (current && ctx) cleanup();
-      test.hidden = !!current;
-      const track = current?.track || capture?.getAudioTracks()[0];
-      const rateNow = track?.getSettings?.().sampleRate;
-      const level = Math.max(-80, Math.round(current?.db ?? db));
-      q('meter').value = level;
-      const text = track
-        ? (rateNow ? hz(rateNow) + ' · ' : '') +
-          (track.enabled ? (level <= -80 ? say('Silence') : level + ' dB') : say('Micro coupé'))
-        : say('Le test est local. Aucun son n’est envoyé.');
-      if (q('[data-measure]').textContent !== text) q('[data-measure]').textContent = text;
-    };
-    fill(prefs);
-    devices();
-    refresh();
-    threshold.oninput = render;
-    mic.onchange = rate.onchange = cleanup;
-    q('[data-reset]').onclick = () => {
-      cleanup();
-      fill({ mic: '', rate: 0, threshold: -48, gate: false });
-    };
-    q('[data-dismiss]').onclick = () => d.close();
-    q('[data-save]').onclick = () => {
-      const v = values();
-      if (v.gate && ((current && !current.gate) || typeof AudioWorkletNode === 'undefined')) {
-        status.textContent = say('Filtre indisponible sur cet appareil. Désactive-le pour enregistrer.');
-        return;
-      }
-      try {
-        localStorage.setItem(storageKey(id), JSON.stringify(v));
-      } catch {
-        status.textContent = say('Stockage local indisponible.');
-        return;
-      }
-      if (current?.id === id) {
-        current.prefs = v;
-        current.gate?.port.postMessage(v.gate ? v.threshold : 0);
-      }
-      d.close();
-    };
-    const timer = setInterval(refresh, 120);
-    const close = () => {
-      cleanup();
-      d.close();
-    };
-    window.addEventListener('pagehide', close);
-    d.onclose = () => {
-      clearInterval(timer);
-      cleanup();
-      window.removeEventListener('pagehide', close);
-      d.remove();
-    };
-    document.body.append(d);
-    d.showModal();
   }
   return {
     begin,
+    swap,
+    tune,
+    chain,
+    newContext,
     enable,
     stop,
     observe,
     forget,
     mute,
-    openSettings,
+    balance,
+    play,
+    sink: () => KumoVoiceQuality.sink(current?.ctx),
+    openSettings: () => KumoSettings.open('sound'),
     onEnd(fn) {
       if (current?.track) current.track.onended = fn;
     },
     isSpeaking: (id) => !!current?.active.has(id),
+    level: () => current?.db ?? -100,
     resume() {
-      if (current?.ctx?.state === 'suspended') current.ctx.resume().catch(() => {});
+      if (current?.ctx && current.ctx.state !== 'running') current.ctx.resume().catch(() => {});
     },
   };
 })();

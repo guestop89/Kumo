@@ -1,4 +1,13 @@
 'use strict';
+// Une mise à jour installée à côté (AppImage, dossier protégé) prend la place de cette version.
+const newer = require('./update.cjs').overlay(__dirname);
+if (newer)
+  try {
+    require(require('node:path').join(newer, 'main.cjs'));
+    return;
+  } catch (error) {
+    console.error('Version ' + newer + ' ignorée :', error.message);
+  }
 
 const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
 const fs = require('node:fs');
@@ -78,7 +87,7 @@ async function installBridge() {
   cloud = createCloudClient({
     keeper,
     fetch: (...args) => siteSession().fetch(...args),
-    version: app.getVersion(),
+    version: require('./package.json').version,
     origin: savedServer(),
     send: (id, event) => {
       const page = require('electron').webContents.fromId(id);
@@ -91,17 +100,17 @@ async function installBridge() {
   });
   await mail.ready;
   service = createService(path.join(app.getPath('userData'), 'kumo-accounts.json'), mail);
-  // Les paquets signés sont publiés sur GitHub, sauf adresse imposée par KUMO_UPDATE_URL.
+  // Les paquets signés viennent du site de Kumo, sauf adresse imposée par KUMO_UPDATE_URL.
   const source = process.env.KUMO_UPDATE_URL;
   const gate = updates.guard(
     __dirname,
     () => (source?.startsWith('https://') ? source : 'https://kumo-entre-amis.topsiren2.chatgpt.site/updates/kumo-desktop.json'),
     undefined,
     (release) => {
-      stopSharing();
+      if (gate.locked()) stopSharing();
       for (const w of BrowserWindow.getAllWindows())
         if (!w.isDestroyed() && w.webContents.getURL() === entry)
-          w.webContents.send('kumo:event', { type: 'upgrade', release });
+          w.webContents.send('kumo:event', { type: release.mandatory ? 'upgrade' : 'update-ready', release });
     },
   );
   const firstScan = gate.inspect().catch(() => {});
@@ -112,7 +121,7 @@ async function installBridge() {
   auth.setPermissionRequestHandler((_page, _permission, done) => done(false));
   auth.on('will-download', (event) => event.preventDefault());
   ipcMain.handle('kumo:mode', (event) => {
-    if (!checked(event) || gate.required()) return;
+    if (!checked(event) || gate.locked()) return;
     const source = BrowserWindow.fromWebContents(event.sender);
     const local = cloudPages.has(event.sender.id);
     newWindow(local);
@@ -127,7 +136,7 @@ async function installBridge() {
     view.focus();
   });
   ipcMain.handle('kumo:server', async (event, url) => {
-    if (gate.required() || !checked(event)) return { error: 'Fenêtre inconnue.' };
+    if (gate.locked() || !checked(event)) return { error: 'Fenêtre inconnue.' };
     if (url === undefined) return { url: cloud.origin() };
     try {
       const origin = await cloud.connect(url);
@@ -146,7 +155,7 @@ async function installBridge() {
     const polls = new Map();
     ipcMain.handle('kumo:' + type, async (event, art = false) => {
       const id = event.sender.id;
-      if (!checked(event) || gate.required() || !(cloud.profile(id)?.activity || service.canShareActivity(id)))
+      if (!checked(event) || gate.locked() || !(cloud.profile(id)?.activity || service.canShareActivity(id)))
         return null;
       const owner = cloud.profile(id)?.who ?? service.user(id);
       const covers = type === 'now-playing' && art === true;
@@ -168,7 +177,7 @@ async function installBridge() {
     });
   }
   ipcMain.handle('kumo:smtp', async (event, operation, config) => {
-    if (gate.required() || !checked(event) || !service.isFounder(event.sender.id))
+    if (gate.locked() || !checked(event) || !service.isFounder(event.sender.id))
       return { error: 'Réservé au fondateur.' };
     try {
       return await mail.configure(operation, config);
@@ -179,8 +188,8 @@ async function installBridge() {
   ipcMain.handle('kumo:request', async (event, action, input) => {
     if (!checked(event)) return { error: 'Fenêtre inconnue.' };
     await firstScan;
-    if (gate.required() && action !== 'logout')
-      return { error: 'Mise à jour requise.', upgrade: gate.required() };
+    if (gate.locked() && action !== 'logout')
+      return { error: 'Mise à jour requise.', upgrade: gate.locked() };
     if (cloudPages.has(event.sender.id))
       return cloud.request(event.sender.id, action, input, () => !event.sender.isDestroyed());
     const sender = event.sender,
@@ -223,7 +232,7 @@ async function installBridge() {
     }
   });
   ipcMain.handle('kumo:part', async (event, file, offset, bytes) => {
-    if (!checked(event) || gate.required()) return { error: 'Fenêtre inconnue.' };
+    if (!checked(event) || gate.locked()) return { error: 'Fenêtre inconnue.' };
     if (!(bytes instanceof Uint8Array) || bytes.length > PART) return { error: 'Fichier trop lourd.' };
     if (cloudPages.has(event.sender.id)) return cloud.part(event.sender.id, file, offset, bytes);
     try {
@@ -262,7 +271,7 @@ async function installBridge() {
   session.defaultSession.protocol.handle('kumo-fichier', serve(true));
   session.fromPartition('persist:kumo-online').protocol.handle('kumo-fichier', serve(false));
   ipcMain.handle('kumo:network', async (event, action) => {
-    if (gate.required() || !checked(event) || !service.isFounder(event.sender.id))
+    if (gate.locked() || !checked(event) || !service.isFounder(event.sender.id))
       return { error: 'Seul le fondateur peut activer le partage.' };
     if (action === 'stop') stopSharing();
     if (action === 'start' && !network) {
@@ -301,7 +310,10 @@ async function installBridge() {
       const result = await (apply === true ? gate.apply() : gate.inspect());
       if (apply === true && result.available) {
         stopSharing();
-        app.relaunch();
+        // Le fichier d'une AppImage reste, son dossier temporaire disparaît avec elle.
+        if (process.env.APPIMAGE && process.env.KUMO_RESTART_DIR)
+          fs.writeFileSync(path.join(process.env.KUMO_RESTART_DIR, 'restart'), '', { flag: 'wx' });
+        else app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: [] } : undefined);
         setTimeout(() => app.quit(), 150);
       }
       return result;
@@ -448,7 +460,7 @@ if (!app.requestSingleInstanceLock()) {
           trusted(page) &&
           (['display-capture', 'notifications'].includes(permission) || (permission === 'media' && details.mediaType === 'audio')),
       );
-      ses.setPermissionRequestHandler(async (page, permission, done, details) => {
+      ses.setPermissionRequestHandler((page, permission, done, details) => {
         // Notifications : réservées à la page de Kumo, connectée. Le réglage est dans Kumo.
         if (['display-capture', 'notifications'].includes(permission)) return done(trusted(page));
         if (
@@ -459,22 +471,9 @@ if (!app.requestSingleInstanceLock()) {
         ) {
           return done(false);
         }
-        const id = page.id;
-        const account = () => cloud.profile(id)?.token ?? service.user(id);
-        const before = account();
-        try {
-          const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(page), {
-            type: 'question',
-            buttons: ['Autoriser', 'Annuler'],
-            cancelId: 1,
-            title: 'Kumo',
-            message: 'Autoriser le micro pour cet appel ou ce test audio ?',
-          });
-          // La fenêtre ou la session a pu changer pendant la confirmation.
-          done(response === 0 && trusted(page) && before === account());
-        } catch {
-          done(false);
-        }
+        // Le micro est accordé d'office à la page de Kumo connectée, et à elle seule :
+        // il ne s'ouvre que quand la personne entre en vocal, enregistre ou teste son micro.
+        done(true);
       });
     }
     newWindow();

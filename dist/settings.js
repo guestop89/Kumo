@@ -422,6 +422,7 @@ const KumoSettings = (() => {
               toggle('sounds', 'Son des messages', 'Jouer une tonalité à chaque notification de message.') +
               link('tone', 'Écouter le son', '', 'Volume2'),
           ) +
+          KumoNotif.setting(group) +
           intro(
             'Le statut Ne pas déranger et les conversations mises en sourdine coupent les alertes de message.',
           )
@@ -445,7 +446,6 @@ const KumoSettings = (() => {
               toggle('noise', 'Suppression du bruit') +
               toggle('gain', 'Ajustement automatique du micro'),
           ) +
-          group('Micro', link('voice-advanced', 'Micro et sensibilité', 'Fréquence, seuil du filtre de bruit et test', 'Mic')) +
           intro('Le traitement audio dépend des fonctions prises en charge par ton appareil.')
         );
       case 'access':
@@ -786,7 +786,6 @@ const KumoSettings = (() => {
         return go('', 'friends');
       }
       if (k === 'tone') return tone();
-      if (k === 'voice-advanced') return Voice.openSettings();
       if (k === 'network') return await sharing();
       if (k === 'update') return await checkUpdate();
       if (pages.some((row) => row[0] === k)) return goPage(k);

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+KUMO_RESTART_DIR=$(mktemp -d)
+export KUMO_RESTART_DIR
+trap 'rm -f "$KUMO_RESTART_DIR/restart"; rmdir "$KUMO_RESTART_DIR"' EXIT
+while :; do
+  "$APPDIR/app/kumo" --class=kumo "$@"
+  [ -f "$KUMO_RESTART_DIR/restart" ] || break
+  rm "$KUMO_RESTART_DIR/restart"
+done

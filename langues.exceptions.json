@@ -128,6 +128,11 @@
    "translateY(-6px) rotate(-16deg)",
    "translateY(10px) scale(.975)",
    "translateY(22px) scale(.985)"
+  ],
+  "Format des noms de fichiers vocaux, raccourci et numéro de version": [
+   "Message vocal",
+   "Ctrl+Shift+F",
+   "0.8.4 · Alpha"
   ]
  },
  "aTraduire": {

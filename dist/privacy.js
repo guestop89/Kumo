@@ -9,20 +9,63 @@ function privacyButton() {
     s.ready && !s.plain ? 'dm-protected' : '',
   );
 }
+// Tout est chiffré d'office, sans rien demander. Les anciens fils « sans chiffrement » repassent au
+// chiffrement dès qu'on les ouvre, et une nouvelle clé d'ami est adoptée avec un simple avis.
+const privacyMoved = new Set();
+const privacyNotice = {
+  key: 'kumo.cles-changees',
+  all() {
+    try {
+      return JSON.parse(localStorage.getItem(this.key)) || {};
+    } catch {
+      return {};
+    }
+  },
+  set(channel, on) {
+    const list = this.all();
+    if (on) list[profileKey(channel)] = 1;
+    else delete list[profileKey(channel)];
+    try {
+      localStorage.setItem(this.key, JSON.stringify(list));
+    } catch {
+      /* L'avis ne sera pas gardé. */
+    }
+  },
+  has: (channel) => !!privacyNotice.all()[profileKey(channel)],
+};
+function privacyAuto(channel) {
+  const s = cryptoDM.status(channel);
+  if (s.locked || s.waiting || s.insecure || !s.fingerprint) return;
+  if (s.changed) {
+    cryptoDM.trust(channel, s.fingerprint);
+    privacyNotice.set(channel, true);
+  }
+  if (s.plain && !privacyMoved.has(channel)) {
+    privacyMoved.add(channel);
+    KumoStore.state(who, { type: 'dm-choice', channel, choice: 'encrypted', requestId: s.requestId })
+      .then((next) => adopt(next))
+      .catch(() => {});
+  }
+}
 function privacyBar(other) {
+  if (other) privacyAuto(cid);
   const bar = $('#dm-lock'),
     form = $('#composer');
   const s = other && cryptoDM.status(cid);
   form.hidden = !!s && !s.ready;
-  bar.hidden = !s || (s.ready && !s.plain);
+  const notice = !!s?.ready && !s.plain && privacyNotice.has(cid);
+  bar.hidden = !s || (s.ready && !s.plain && !notice);
+  bar.classList.toggle('dm-notice', notice);
   bar.classList.toggle('dm-plain', !!s?.plain);
   if (bar.hidden) return bar.replaceChildren();
-  const title =
-    s.plain && s.ready
+  const title = notice
+    ? 'La clé de sécurité de ton ami a changé. C’est normal après un mot de passe oublié.'
+    : s.plain && s.ready
       ? 'Sans chiffrement de bout en bout · Le serveur peut lire ce fil.'
       : s.reason;
-  const label =
-      s.plain
+  const label = notice
+    ? 'Vérifier'
+    : s.plain
         ? 'Modifier'
         : s.setup
           ? 'Activer'
@@ -172,7 +215,11 @@ function privateSettings(channel) {
         },
       },
     );
-  if (channel)
+  if (channel) {
+    if (privacyNotice.has(channel)) {
+      privacyNotice.set(channel, false);
+      privacyBar(dmUser());
+    }
     return page(
       'Conversation protégée',
       box(
@@ -182,6 +229,7 @@ function privateSettings(channel) {
         s.ready,
       ) + fingerprint('Vérifier le code de sécurité'),
     );
+  }
   page(
     'Messages privés',
     box(

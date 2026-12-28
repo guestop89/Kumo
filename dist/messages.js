@@ -143,10 +143,10 @@ const KumoMessages = (() => {
     const after = (list, last) => {
       for (let i = list.length - 1; i >= 0 && !(list[i].time <= last); i--) if (mine(list[i])) n++;
     };
-    if (id !== cid) after(indexView().byChannel.get(id) || [], seen[profileKey(id)]);
+    if (id !== cid) after(indexView().byChannel.get(id) || [], seenAt(id));
     for (const item of data.threads || [])
       if (item.channel === id && !KumoThreads.shows(item.id))
-        after(indexView().byThread.get(item.id) || [], seen[profileKey('th-' + item.id)]);
+        after(indexView().byThread.get(item.id) || [], seenAt('th-' + item.id, id));
     return n;
   }
   function badge(...ids) {
@@ -167,12 +167,22 @@ const KumoMessages = (() => {
       ? fill('{nom} est en train d’écrire', { nom: people[0] })
       : fill('{a} et {b} sont en train d’écrire', { a: people[0], b: people[1] });
   }
-  const dots = '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+  // Trois points à la couleur du statut : vert actif, jaune absent, rouge ne pas déranger, blanc invisible.
+  function dots(list) {
+    const states = [...new Set(list.map((x) => x.who))].slice(0, 3).map((id) => person(id)?.status || 'offline');
+    return (
+      '<span class="typing-dots" aria-hidden="true">' +
+      [0, 1, 2].map((i) => `<i data-st="${states.length > 1 ? states[i % states.length] : states[0]}"></i>`).join('') +
+      '</span>'
+    );
+  }
   function line(el, list) {
     const text = phrase(list);
-    if (el.dataset.text === text) return;
+    const html = text && dots(list);
+    if (el.dataset.text === text && el.kumoDots === html) return;
     el.dataset.text = text;
-    el.innerHTML = text ? dots + '<span class="cut">' + esc(text) + '</span>' : '';
+    el.kumoDots = html;
+    el.innerHTML = text ? html + '<span class="cut">' + esc(text) + '</span>' : '';
   }
   const writing = () => [...typists.values()].filter((x) => x.who !== who && person(x.who));
   function typing() {
@@ -201,7 +211,10 @@ const KumoMessages = (() => {
       add([...document.querySelectorAll((x.thread ? '#th-list ' : '#messages ') + '.profile-img ' + face)].at(-1));
     }
     for (const el of document.querySelectorAll('.avatar.writes')) if (!marked.has(el)) el.classList.remove('writes');
-    for (const el of marked) el.classList.add('writes');
+    for (const el of marked) {
+      el.classList.add('writes');
+      el.dataset.st = person(Number(el.dataset.face))?.status || 'offline';
+    }
   }
 
   // Rappel des touches, à côté de la ligne de saisie. Masqué au tactile par la feuille de style.

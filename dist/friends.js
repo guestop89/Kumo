@@ -96,7 +96,7 @@ const KumoFriends = (() => {
       let item = activity.get(m.channel);
       if (!item) {
         const key = profileKey(m.channel);
-        item = { time: 0, unread: 0, muted: !!muted[key], seen: seen[key] || 0 };
+        item = { time: 0, unread: 0, muted: !!muted[key], seen: seenAt(m.channel) };
         activity.set(m.channel, item);
       }
       item.time = Math.max(item.time, m.time);
@@ -171,7 +171,7 @@ const KumoFriends = (() => {
             const badge = kind === 'groups' ? KumoMessages.badge(item.channel) : '';
             return `<button class="user-row kf-thread ${active ? 'active' : ''} ${kind === 'groups' ? 'kg-group' : ''}"
             aria-pressed="${active}" data-act="${kind === 'groups' ? 'kg-open' : 'dm'}" data-id="${esc(item.id)}" title="${esc(item.name)} · ${esc(item.description)}">
-          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}</strong><small class="cut" ${kind === 'groups' ? '' : KumoActivity.attrs(person(item.id))}>${esc(item.description)}</small></span>${badge}${trailing}
+          ${item.avatar}<span class="user-text"><strong class="cut">${esc(item.name)}${kind === 'groups' ? '' : KumoNotif.slot(item.id)}</strong><small class="cut" ${kind === 'groups' ? '' : KumoActivity.attrs(person(item.id))}>${esc(item.description)}</small></span>${badge}${trailing}
         </button>`;
           })
           .join('')
