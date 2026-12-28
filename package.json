@@ -1,6 +1,6 @@
 {
   "name": "kumo",
-  "version": "0.8.5",
+  "version": "0.8.51",
   "private": true,
   "description": "Kumo — discussion privée et salons entre amis",
   "engines": {
