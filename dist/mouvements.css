@@ -1,0 +1,116 @@
+/* Mouvements d'ensemble (mouvements.js). Tout vit sous .kv, absente quand les animations sont coupées. */
+.km-glisse {
+  z-index: 98;
+  pointer-events: none;
+  transform-origin: 0 0;
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.kv {
+  /* Fermetures en douceur. Là où le navigateur ne sait pas faire, la fenêtre disparaît comme avant. */
+  & dialog,
+  & #popover,
+  & #toast {
+    transition-property: opacity, scale, display, overlay;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-in;
+    transition-behavior: allow-discrete;
+  }
+  & dialog::backdrop {
+    transition-property: opacity, display, overlay;
+    transition-duration: 0.15s;
+    transition-behavior: allow-discrete;
+  }
+  & dialog:not([open]) {
+    opacity: 0;
+    scale: 0.965;
+    pointer-events: none;
+  }
+  & dialog:not([open])::backdrop {
+    opacity: 0;
+  }
+  & :is(#popover, #toast)[hidden] {
+    opacity: 0;
+    scale: 0.95;
+    pointer-events: none;
+  }
+  & .km-penche {
+    rotate: var(--km-x);
+    transition: rotate 0.12s ease-out;
+  }
+  & :is(.jx-ouverte, .theme-choice, .ks-carte, .kr-tile, .sx-tiles button, .pr-hero):not(.km-penche) {
+    transition: rotate 0.35s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.16s, border-color 0.16s, box-shadow 0.16s, scale 0.16s;
+  }
+  & :is(.jx-niches, .sx-tiles, .kr-grid, .ks-choix > div) {
+    perspective: 900px;
+  }
+  /* Le bouton d'envoi s'éveille quand il y a quelque chose à envoyer. */
+  & #composer .send.km-pret {
+    animation: km-eveil 0.36s cubic-bezier(0.2, 1.5, 0.4, 1);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  & #jump button {
+    animation: km-monte 0.3s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  & #jump button svg {
+    animation: km-descend 1.5s ease-in-out infinite;
+  }
+  & details[open] > :not(summary) {
+    animation: km-monte 0.26s ease-out;
+  }
+  & .empty .panorama > :is(svg, .kg-symbol) {
+    animation: km-flotte 4.2s ease-in-out infinite;
+  }
+  & #auth .entry:focus-within > span svg {
+    animation: km-eveil 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  @media (hover: hover) {
+    /* La colonne des serveurs s'écarte un peu autour du pointeur. */
+    & #servers .tile {
+      transition: scale 0.2s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.16s, box-shadow 0.16s;
+    }
+    & #servers .tile:hover {
+      scale: 1.08;
+    }
+    & #servers .tile:hover + .tile,
+    & #servers .tile:has(+ .tile:hover) {
+      scale: 1.03;
+    }
+    & #channels .channel > :first-child {
+      transition: translate 0.18s ease-out, rotate 0.18s ease-out;
+    }
+    & #channels .channel:hover > :first-child {
+      translate: 2px 0;
+      rotate: -8deg;
+    }
+    & .friend-row .avatar {
+      transition: scale 0.22s cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+    & .friend-row:hover .avatar {
+      scale: 1.08;
+    }
+  }
+}
+@keyframes km-eveil {
+  40% {
+    scale: 1.16;
+    rotate: -8deg;
+  }
+}
+@keyframes km-monte {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes km-descend {
+  50% {
+    translate: 0 3px;
+  }
+}
+@keyframes km-flotte {
+  50% {
+    translate: 0 -7px;
+    rotate: 3deg;
+  }
+}

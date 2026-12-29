@@ -4,10 +4,11 @@ const KumoBureau = (() => {
   const t = (s) => KumoI18n.t(s);
   const shell = KumoStore.desktop?.shell;
   const store = 'kumo.bureau';
-  let prefs = { global: true, ask: false };
+  // « choisir » remplace l'ancien « ask » : on choisit désormais l'écran ou la fenêtre à chaque partage.
+  let prefs = { global: true, choisir: true, mode: 'net' };
   try {
     const saved = JSON.parse(localStorage.getItem(store)) || {};
-    for (const k of Object.keys(prefs)) if (typeof saved[k] === 'boolean') prefs[k] = saved[k];
+    for (const k of Object.keys(prefs)) if (typeof saved[k] === typeof prefs[k]) prefs[k] = saved[k];
   } catch {
     /* Réglages de départ. */
   }
@@ -19,6 +20,7 @@ const KumoBureau = (() => {
       /* Valable pour cette fenêtre. */
     }
   }
+  Voice.shareMode = prefs.mode;
   let info = null;
   async function ask(action, value) {
     if (!shell) return null;
@@ -67,18 +69,19 @@ const KumoBureau = (() => {
   }
 
   // ---- Partage d'écran. Par défaut il part tout de suite ; « Choisir » reste à un geste.
-  async function toggleShare(pick = prefs.ask) {
-    if (Voice.streaming) return Voice.share();
-    if (!shell) return Voice.share();
+  // `swap` : choisir autre chose pendant un partage, sans le couper pour les autres.
+  async function toggleShare(pick = prefs.choisir, swap = false) {
+    if (Voice.streaming && !swap) return Voice.share();
+    if (!shell) return start(swap);
     if (!pick) {
       await ask('share', { mode: 'screen' });
-      return start();
+      return start(swap);
     }
     const found = await ask('sources');
     if (!found) return;
     if (found.system) {
       await ask('share', { mode: 'pick' });
-      return start();
+      return start(swap);
     }
     const card = (s, i) =>
       `<button type="button" class="bu-source" data-source="${i}">${s.image ? `<img alt="" src="${esc(s.image)}">` : `<span>${icon('Monitor', 30)}</span>`}<strong class="cut">${esc(s.name)}</strong></button>`;
@@ -86,19 +89,29 @@ const KumoBureau = (() => {
     const all = found.list.map((s, i) => [s, card(s, i)]);
     modal(
       t('Choisir quoi partager'),
-      `<div class="bu-pick" translate="no">${group('Écrans', all.filter(([s]) => s.screen).map((x) => x[1]))}${group('Fenêtres', all.filter(([s]) => !s.screen).map((x) => x[1]))}</div>`,
+      `<div class="bu-mode" role="radiogroup" aria-label="${esc(t('Qualité du partage'))}">${[
+        ['net', 'Net', 'Texte et images, 1080p'],
+        ['fluide', 'Fluide', 'Jeux et vidéos, 60 images par seconde'],
+      ]
+        .map(([id, name, note]) => `<label><input type="radio" name="bu-mode" value="${id}" ${Voice.shareMode === id ? 'checked' : ''}><span><strong>${esc(t(name))}</strong><small>${esc(t(note))}</small></span></label>`)
+        .join('')}</div><div class="bu-pick" translate="no">${group('Écrans', all.filter(([s]) => s.screen).map((x) => x[1]))}${group('Fenêtres', all.filter(([s]) => !s.screen).map((x) => x[1]))}</div>`,
       'bu-window',
     );
+    dialog.querySelector('.bu-mode').onchange = (e) => {
+      Voice.shareMode = e.target.value;
+      keep({ mode: e.target.value });
+    };
     dialog.querySelector('.bu-pick').onclick = async (e) => {
       const b = e.target.closest('[data-source]');
       if (!b) return;
       dialog.close();
       await ask('share', { mode: 'pick', id: found.list[Number(b.dataset.source)].id });
-      start();
+      await start(swap);
+      if (swap && Voice.room) KumoRoom.open(Voice.room);
     };
   }
-  async function start() {
-    if (await Voice.share()) notify(t('Ton écran est partagé avec le vocal.'));
+  async function start(swap = false) {
+    if (await Voice.share(swap)) notify(t('Ton écran est partagé avec le vocal.'));
   }
   // Clic droit ou appui long sur le bouton : choisir une fenêtre ou un écran précis.
   document.addEventListener('contextmenu', (e) => {
@@ -118,7 +131,7 @@ const KumoBureau = (() => {
           row('background', 'Rester en arrière-plan', 'Fermer la fenêtre range Kumo près de l’horloge : tu restes joignable et en vocal.', info?.background !== false) +
             row('startup', 'Lancer avec l’ordinateur', 'Kumo démarre rangé, sans ouvrir de fenêtre.', !!info?.startup),
         );
-  const shareSetting = () => (shell ? row('ask', 'Choisir quoi partager à chaque fois', 'Sinon, un clic partage tout de suite l’écran où se trouve Kumo. Un clic droit permet toujours de choisir.', prefs.ask) : '');
+  const shareSetting = () => (shell ? row('choisir', 'Choisir quoi partager à chaque fois', 'Sinon, un clic partage tout de suite l’écran où se trouve Kumo. Un clic droit permet toujours de choisir.', prefs.choisir) : '');
   function keySetting(group) {
     if (!shell) return '';
     const bad = info?.failed?.length;
@@ -145,7 +158,7 @@ const KumoBureau = (() => {
     const id = e.target.dataset?.bu;
     if (!id) return;
     const on = e.target.checked;
-    if (id === 'ask') return keep({ ask: on });
+    if (id === 'choisir') return keep({ choisir: on });
     if (id === 'global') {
       keep({ global: on });
       return keys();

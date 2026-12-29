@@ -325,3 +325,9 @@
   animation: none;
   mix-blend-mode: normal;
 }
+/* Éclats de pixels au clic (clics.js) */
+.kc-eclat {
+  z-index: 99;
+  pointer-events: none;
+  image-rendering: pixelated;
+}

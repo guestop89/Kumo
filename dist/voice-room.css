@@ -171,3 +171,59 @@
   .kr-tools .icon, .kr-portrait { transition: none; }
   .kr-tools .icon:hover, .kr-tools .icon:active { transform: none; }
 }
+
+/* ---- Partages dans la page du vocal */
+#modal.kr-window.kr-large {
+  width: min(96vw, 1500px);
+  max-width: 96vw;
+  max-height: 95dvh;
+}
+.kr-large [data-kr-panel] .kr-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.kr-scene {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.kr-scene[hidden] { display: none; }
+.kr-scene[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+.kr-scene:is([data-count='5'], [data-count='6'], [data-count='7']) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kr-scene figure {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  max-height: 56dvh;
+  width: 100%;
+  border-radius: 14px;
+  background: #05070c;
+  cursor: zoom-in;
+  border: 1px solid var(--line);
+}
+.kr-scene video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.kr-scene figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 8px 7px 12px;
+  color: #fff;
+  font-weight: 650;
+  background: linear-gradient(transparent, #000b);
+}
+.kr-scene figcaption .cut { flex: 1; min-width: 0; }
+.kr-scene figcaption .icon { color: #fff; background: #0008; width: 34px; height: 34px; flex: none; }
+.kr-scene figcaption .icon:hover { background: #2a3350; }
+/* Un écran en grand, les autres en bande dessous */
+.kr-scene.kr-un-grand { grid-template-columns: repeat(auto-fit, minmax(140px, 220px)); justify-content: center; }
+.kr-scene.kr-un-grand .kr-grand { grid-column: 1 / -1; order: -1; cursor: zoom-out; }
+.kv .kr-scene figure { animation: kr-ecran 0.34s cubic-bezier(0.2, 1.1, 0.4, 1) both; }
+@keyframes kr-ecran { from { opacity: 0; transform: scale(0.94) translateY(8px); } }
+@media (max-width: 640px) {
+  .kr-scene:not(.kr-un-grand) { grid-template-columns: minmax(0, 1fr); }
+  .kr-scene.kr-un-grand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kr-scene figcaption .icon { width: 40px; height: 40px; }
+}

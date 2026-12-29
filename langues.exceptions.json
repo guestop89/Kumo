@@ -1,6 +1,8 @@
 {
  "justifiees": {
+  "Motifs de pixels du serpent": ["GgG.", "GgG.."],
   "Noms propres, identiques dans toutes les langues": [
+   "Snake",
    "Kumo",
    "AzuRT ↗",
    "Galaxy",
@@ -123,6 +125,7 @@
    "0.8.2 · Alpha"
   ],
   "Transformations CSS non affichées": [
+   "translate(-50%,-50%) scale(1)",
    "perspective(200px) rotateY",
    "deg) skewY",
    "translateY(-6px) rotate(-16deg)",
@@ -138,7 +141,7 @@
    "NOT OUT YET",
    "Blockrun",
    "Colosse",
-   "0.8.51 · Alpha"
+   "0.9.0 · Alpha"
   ],
   "Transformations et dégradés CSS": [
    "px) scaleY",

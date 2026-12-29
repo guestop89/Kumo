@@ -35,17 +35,40 @@ const KumoSpecial = (() => {
     { id: 'echarpe', nom: 'Écharpe tricotée', niveau: 1 },
     { id: 'noeud', nom: 'Nœud à grelot', niveau: 5 },
     { id: 'bonnet', nom: 'Bonnet à pompon', niveau: 10 },
+    { id: 'sorcier', nom: 'Chapeau de sorcier', niveau: 15 },
     { id: 'lunettes', nom: 'Lunettes rondes', niveau: 20 },
+    { id: 'toque', nom: 'Toque de chef', niveau: 25 },
     { id: 'fleurs', nom: 'Couronne de fleurs', niveau: 30 },
+    { id: 'canard', nom: 'Canard en plastique', niveau: 37 },
     { id: 'casque', nom: 'Casque audio', niveau: 45 },
+    { id: 'champi', nom: 'Champignon', niveau: 52 },
     { id: 'cape', nom: 'Cape d’étoiles', niveau: 60 },
     { id: 'lune', nom: 'Lune flottante', niveau: 80 },
     { id: 'couronne', nom: 'Couronne d’aurore', niveau: 100 },
   ];
+  // Pour le nuage seulement : sa couleur, et ce qu'il laisse derrière lui quand on le lance.
+  const tints = [
+    { id: '', nom: 'Ouate', niveau: 0 },
+    { id: 'peche', nom: 'Pêche', niveau: 3 },
+    { id: 'lavande', nom: 'Lavande', niveau: 8 },
+    { id: 'menthe', nom: 'Menthe', niveau: 18 },
+    { id: 'orage', nom: 'Orage', niveau: 28 },
+    { id: 'couchant', nom: 'Soleil couchant', niveau: 40 },
+    { id: 'nuit', nom: 'Nuit étoilée', niveau: 65 },
+    { id: 'aurore', nom: 'Aurore', niveau: 90 },
+  ];
+  const trails = [
+    { id: '', nom: 'Aucune', niveau: 0 },
+    { id: 'etoiles', nom: 'Étoiles', niveau: 2 },
+    { id: 'feuilles', nom: 'Feuilles', niveau: 12 },
+    { id: 'coeurs', nom: 'Cœurs', niveau: 22 },
+    { id: 'notes', nom: 'Notes de musique', niveau: 34 },
+    { id: 'flocons', nom: 'Flocons', niveau: 48 },
+  ];
   const base = {
     cat: false, name: '', coat: 'roux', size: 100, speed: 100, catWear: '',
     cursor: '', force: 60, calm: false,
-    cloud: false, pace: 'normale', talk: true, cloudWear: '',
+    cloud: false, pace: 'normale', talk: true, cloudWear: '', cloudTint: '', cloudTrail: '', ko: 0,
   };
   function clean(raw) {
     const v = { ...base };
@@ -58,6 +81,9 @@ const KumoSpecial = (() => {
     if (Object.hasOwn(paces, raw.pace)) v.pace = raw.pace;
     if (cursors.some(([id]) => id === raw.cursor)) v.cursor = raw.cursor;
     for (const k of ['catWear', 'cloudWear']) if (gifts.some((g) => g.id === raw[k])) v[k] = raw[k];
+    if (tints.some((g) => g.id === raw.cloudTint)) v.cloudTint = raw.cloudTint;
+    if (trails.some((g) => g.id === raw.cloudTrail)) v.cloudTrail = raw.cloudTrail;
+    if (Number.isInteger(raw.ko) && raw.ko > 0) v.ko = Math.min(raw.ko, 1e6);
     return v;
   }
   let set;
@@ -78,6 +104,7 @@ const KumoSpecial = (() => {
   }
   const inside = () => typeof data !== 'undefined' && !!data && who !== null;
   const level = () => (inside() && me()?.level) || 1;
+  const owned = (list, id) => (list.some((g) => g.id === id && g.niveau <= level()) ? id : '');
   const worn = (id) => (gifts.some((g) => g.id === id && g.niveau <= level()) ? id : '');
 
   // ---- Accessoires. Repère : centre du visage, rayon 20. Devant et derrière sont séparés.
@@ -97,15 +124,15 @@ const KumoSpecial = (() => {
   const views = { cote: 'cote0', alerte: 'peur' };
   function cloudShow(svg, change = {}) {
     Object.assign(svg.dataset, change);
-    const { pose, face, wear = '', extra = '' } = svg.dataset,
-      state = { pose, face, wear, extra, rain: svg.classList.contains('ks-pluie') };
+    const { pose, face, wear = '', extra = '', tint = '' } = svg.dataset,
+      state = { pose, face, wear, extra, tint, rain: svg.classList.contains('ks-pluie') };
     const key = Object.values(state).join('|');
     if (svg.dataset.image === key) return;
     svg.dataset.image = key;
     svg.innerHTML = KumoPixels.cloudFrames(state);
   }
-  function cloudArt({ wear = '', pose = 'debout', face = 'normal', extra = '' } = {}) {
-    return `<svg class="ks-nuage" viewBox="0 0 22 21" shape-rendering="crispEdges" data-pose="${pose}" data-face="${face}" data-wear="${wear}" data-extra="${extra}" aria-hidden="true" focusable="false">${KumoPixels.cloudFrames({ pose, face, wear, extra, rain: false })}</svg>`;
+  function cloudArt({ wear = '', pose = 'debout', face = 'normal', extra = '', tint = '' } = {}) {
+    return `<svg class="ks-nuage" viewBox="0 0 22 21" shape-rendering="crispEdges" data-pose="${pose}" data-face="${face}" data-wear="${wear}" data-extra="${extra}" data-tint="${tint}" aria-hidden="true" focusable="false">${KumoPixels.cloudFrames({ pose, face, wear, extra, tint, rain: false })}</svg>`;
   }
 
   // ---- La boucle : une seule pour tout, qui s'endort jusqu'au prochain rendez-vous.
@@ -457,7 +484,13 @@ const KumoSpecial = (() => {
     message: ['Un message pour toi !'],
     niveau: ['Niveau suivant, bravo !'],
     pris: ['Hé, ça chatouille !', 'Je vole !'],
+    atchoum: ['Atchoum !'],
+    retour: ['Même pas mal !', 'Encore !', 'J’ai vu des étoiles…'],
   };
+  const hobbies = [
+    ['salut', 'clin', 1800], ['fete', 'heureux', 1300], ['tourne', 'heureux', 1600], ['eternue', 'bouche', 1700], ['gomme', 'normal', 3200],
+    ['mange', 'heureux', 3600], ['etire', 'dort', 2400], ['yoyo', 'heureux', 4000], ['lit', 'lecture', 6500], ['jongle', 'heureux', 4200],
+  ];
   const rests = { discrete: [240, 480], normale: [70, 160], bavarde: [12, 30] };
   const stays = { discrete: 2, normale: 4, bavarde: 8 };
   const cloud = {
@@ -481,8 +514,10 @@ const KumoSpecial = (() => {
       this.hush();
     },
     dress() {
-      this.key = worn(set.cloudWear);
-      this.el.innerHTML = cloudArt({ wear: this.key });
+      const wear = worn(set.cloudWear),
+        tint = owned(tints, set.cloudTint);
+      this.key = wear + '/' + tint;
+      this.el.innerHTML = cloudArt({ wear, tint });
       this.svg = this.el.firstChild;
     },
     look(pose, face = 'normal') {
@@ -592,13 +627,18 @@ const KumoSpecial = (() => {
         return this.act('dort', 'dort', rand(14000, 26000));
       }
       const roll = Math.random();
-      if (roll < 0.4) {
+      if (roll < 0.24) {
         this.act('assis', 'normal', rand(4000, 8000));
         return this.say('calme');
       }
-      if (roll < 0.6) return this.act('salut', 'clin', 1800);
-      if (roll < 0.72) return this.act('fete', 'heureux', 1300);
-      if (roll < 0.84) return this.act('dort', 'dort', rand(6000, 12000));
+      if (roll < 0.86) {
+        // Une petite occupation, jamais deux fois la même de suite.
+        const [pose, face, ms] = pick(hobbies.filter(([p]) => p !== this.hobby));
+        this.hobby = pose;
+        if (pose === 'eternue') this.say('atchoum', true);
+        return this.act(pose, face, ms);
+      }
+      if (roll < 0.92) return this.act('dort', 'dort', rand(6000, 12000));
       this.act('debout', 'normal', rand(1600, 3200));
       this.say('calme');
     },
@@ -636,6 +676,32 @@ const KumoSpecial = (() => {
         const r = this.range();
         if (set.pace === 'discrete' && Math.random() < 0.5) this.walkTo(this.edge > 0 ? innerWidth + this.size : -this.size, 'dehors');
         else this.walkTo(this.edge > 0 ? r.right - rand(20, 160) : r.left + rand(20, 160));
+      }
+      if (this.mode === 'vol') return this.fly(time, dt);
+      if (this.mode === 'ko') {
+        if (time < this.until) return this.until - time;
+        // Retour en parachute, encore sonné, quelque part au milieu.
+        const r = this.range();
+        this.x = clamp(innerWidth * rand(0.3, 0.7), r.left, r.right);
+        this.y = -this.size * 0.4;
+        this.x0 = this.x;
+        this.el.hidden = false;
+        this.mode = 'parachute';
+        this.look('parachute', 'ko');
+      }
+      if (this.mode === 'parachute') {
+        this.y += 135 * dt;
+        this.x = this.x0 + Math.sin(this.y / 70) * 16;
+        const y = this.floor(clamp(this.x, 1, innerWidth - 1));
+        if (this.y >= y) {
+          this.y = y;
+          this.act('ko', 'ko', 2300);
+          this.visits = Math.max(this.visits, 2);
+          this.said = 0;
+          this.say('retour', true);
+        }
+        this.draw();
+        return 0;
       }
       if (this.mode === 'tombe') {
         this.v += 2300 * dt;
@@ -704,11 +770,75 @@ const KumoSpecial = (() => {
       this.draw();
       return Math.min(700, Math.max(30, this.until - time));
     },
+    // Lancé : il vole, rebondit, et passe KO s'il frappe un bord assez fort.
+    fly(time, dt) {
+      const half = this.size * 0.5;
+      this.v += 1500 * dt;
+      this.vx *= 1 - 0.25 * dt;
+      this.x += this.vx * dt;
+      this.y += this.v * dt;
+      const speed = Math.hypot(this.vx, this.v);
+      if (speed > 420 && time - this.dusted > 55) {
+        this.dusted = time;
+        crumb(this.x - Math.sign(this.vx) * half * 0.6, this.y - this.size * 0.4);
+      }
+      const side = this.x < half ? -1 : this.x > innerWidth - half ? 1 : 0,
+        top = this.y < this.size * 0.75 && this.v < 0;
+      if (side && Math.sign(this.vx) === side) {
+        if (Math.abs(this.vx) > 900) return this.knock(side, 0, time);
+        this.x = side < 0 ? half : innerWidth - half;
+        this.vx *= -0.62;
+        this.bump();
+      }
+      if (top) {
+        if (this.v < -1250) return this.knock(0, -1, time);
+        this.v *= -0.4;
+        this.bump();
+      }
+      const y = this.floor(clamp(this.x, 1, innerWidth - 1));
+      if (this.y >= y && this.v > 0) {
+        this.y = y;
+        this.vx *= 0.72;
+        if (this.v > 300) {
+          this.v *= -0.55;
+          this.bump();
+        } else if (Math.abs(this.vx) < 60) {
+          const r = this.range();
+          this.goalSide = clamp(this.x, r.left, r.right);
+          if (Math.abs(this.goalSide - this.x) > 2) return this.walkTo(this.goalSide), 0;
+          this.act('atterrit', 'surpris', 620);
+        } else this.v = -160;
+      }
+      this.dir = this.vx < 0 ? -1 : 1;
+      if (this.mode === 'vol' && time > this.shocked) this.look(speed > 520 ? 'vol' : 'tourne', speed > 520 ? 'effort' : 'surpris');
+      this.draw();
+      return 0;
+    },
+    bump() {
+      this.shocked = now() + 90;
+      this.look('atterrit', 'surpris');
+      thud(0.5);
+    },
+    knock(dx, dy, time) {
+      const x = dx ? (dx < 0 ? 0 : innerWidth) : clamp(this.x, 60, innerWidth - 60),
+        y = dy ? 0 : clamp(this.y - this.size * 0.4, 60, innerHeight - 60);
+      this.el.hidden = true;
+      this.hush();
+      this.mode = 'ko';
+      this.until = time + 2300;
+      set.ko++;
+      save();
+      for (const el of document.querySelectorAll('[data-ks-ko]')) el.textContent = fill('KO : {n}', { n: set.ko });
+      blast(x, y, -dx, -dy);
+      return 60;
+    },
     grab(e) {
+      if (this.mode === 'ko') return;
       if (e.button) return;
       e.preventDefault();
       const start = { x: e.clientX, y: e.clientY, ox: this.x - e.clientX, oy: this.y - e.clientY };
       let far = false;
+      const trace = [];
       const el = this.el;
       el.setPointerCapture?.(e.pointerId);
       const move = (ev) => {
@@ -721,6 +851,8 @@ const KumoSpecial = (() => {
           this.say('pris', true);
           el.classList.add('ks-tenu');
         }
+        trace.push([ev.clientX, ev.clientY, now()]);
+        while (trace.length > 2 && now() - trace[0][2] > 90) trace.shift();
         this.x = clamp(ev.clientX + start.ox, 0, innerWidth);
         this.y = clamp(ev.clientY + start.oy, this.size, innerHeight);
         this.draw();
@@ -730,6 +862,18 @@ const KumoSpecial = (() => {
         el.classList.remove('ks-tenu');
         for (const type of ['pointerup', 'pointercancel']) el.removeEventListener(type, drop);
         if (far) {
+          // Élan des derniers instants : un geste vif le lance, un geste lent le repose.
+          const first = trace[0],
+            last = trace.at(-1),
+            span = first && now() - last[2] < 80 ? Math.max(16, last[2] - first[2]) / 1000 : 0;
+          const vx = span ? clamp((last[0] - first[0]) / span, -3200, 3200) : 0,
+            vy = span ? clamp((last[1] - first[1]) / span, -3200, 3200) : 0;
+          if (Math.hypot(vx, vy) > 380) {
+            Object.assign(this, { mode: 'vol', vx, v: vy, dusted: 0, shocked: 0 });
+            this.visits = Math.max(this.visits, 2);
+            this.look('vol', 'effort');
+            return wake();
+          }
           const r = this.range();
           this.x = clamp(this.x, r.left, r.right);
           this.mode = 'tombe';
@@ -744,7 +888,8 @@ const KumoSpecial = (() => {
         const wanted = under?.closest(active);
         if (wanted) return wanted.click();
         if (!moving()) return;
-        this.act(pick(['fete', 'salut', 'danse']), 'heureux', 1700);
+        const [pose, face] = pick([['fete', 'heureux'], ['salut', 'heureux'], ['danse', 'heureux'], ['tourne', 'heureux'], ['jongle', 'heureux'], ['eternue', 'bouche']]);
+        this.act(pose, face, 1700);
         this.say('calme', true);
         wake();
       };
@@ -773,6 +918,130 @@ const KumoSpecial = (() => {
       wake();
     },
   };
+  // ---- Effets du lancer : grains de traînée, choc et explosion KO, tout en gros pixels
+  function crumb(x, y) {
+    const kind = owned(trails, set.cloudTrail),
+      el = document.createElement('i');
+    el.className = 'ks-grain ks-vole';
+    el.innerHTML = kind ? `<svg viewBox="0 0 5 5" shape-rendering="crispEdges">${KumoPixels.speck(kind)}</svg>` : '';
+    if (!kind) el.classList.add('ks-poussiere');
+    el.style.cssText = `left:${Math.round(x + rand(-8, 8))}px;top:${Math.round(y + rand(-8, 8))}px`;
+    ground().append(el);
+    setTimeout(() => el.remove(), 620);
+  }
+  let ear = null;
+  function thud(force) {
+    if (quiet() || Voice.deaf || Voice.room || (inside() && data.settings?.sounds === false)) return;
+    try {
+      ear ||= new AudioContext();
+      if (ear.state === 'suspended') ear.resume().catch(() => {});
+      const at = ear.currentTime,
+        end = KumoSounds.output(ear),
+        play = (type, from, to, length, volume, delay = 0) => {
+          const o = ear.createOscillator(),
+            g = ear.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(from, at + delay);
+          o.frequency.exponentialRampToValueAtTime(to, at + delay + length);
+          g.gain.setValueAtTime(volume, at + delay);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + delay + length);
+          o.connect(g).connect(end);
+          o.start(at + delay);
+          o.stop(at + delay + length);
+        };
+      if (force < 1) return play('triangle', 190, 90, 0.1, 0.07);
+      play('square', 130, 38, 0.5, 0.07);
+      play('sawtooth', 900, 120, 0.34, 0.03);
+      [523, 659, 784, 1046].forEach((f, i) => play('square', f, f, 0.12, 0.025, 0.16 + i * 0.06));
+    } catch {
+      /* Pas de son : l'image suffit. */
+    }
+  }
+  // Colonne de lumière qui jaillit du bord touché, onde de choc, éclats et grandes lettres.
+  function blast(x, y, nx, ny) {
+    const P = 5,
+      canvas = document.createElement('canvas'),
+      w = (canvas.width = Math.ceil(innerWidth / P)),
+      h = (canvas.height = Math.ceil(innerHeight / P)),
+      c = canvas.getContext('2d');
+    canvas.className = 'ks-ko';
+    ground().append(canvas);
+    thud(1);
+    const cx = x / P,
+      cy = y / P,
+      reach = (nx ? w : h) * 0.62,
+      born = now(),
+      ms = 1500;
+    const shards = Array.from({ length: 34 }, () => {
+      const a = Math.atan2(ny, nx) + rand(-1.25, 1.25),
+        v = rand(0.03, 0.15) * (w > 200 ? 1 : 0.6);
+      return { a, v, s: pick([1, 1, 2, 2, 3]), color: pick(['#fff', '#ffe45c', '#ffa63f', '#8fd0ff', '#5f8dff']) };
+    });
+    const layers = [['#3d5fd8', 1], ['#6fb4ff', 0.8], ['#ffb347', 0.6], ['#ffe45c', 0.42], ['#ffffff', 0.24]];
+    const shell = document.querySelector('#app');
+    shell?.animate([[0, 0], [-7, 4], [6, -5], [-4, -3], [3, 3], [0, 0]].map(([a, b]) => ({ transform: `translate(${a}px,${b}px)` })), { duration: 340, easing: 'steps(6)' });
+    const flash = (time) => {
+      const age = time - born;
+      if (age > ms || !canvas.isConnected) return canvas.remove();
+      c.clearRect(0, 0, w, h);
+      const grow = Math.min(1, age / 130),
+        fade = Math.max(0, 1 - Math.max(0, age - 420) / 330),
+        beat = Math.floor(age / 45);
+      if (age < 60) {
+        c.fillStyle = '#ffffff88';
+        c.fillRect(0, 0, w, h);
+      }
+      if (fade)
+        for (const [color, part] of layers) {
+          c.fillStyle = color;
+          const length = reach * grow * (0.72 + part * 0.3),
+            step = 3;
+          for (let d = 0; d < length; d += step) {
+            // Bord en dents de scie, qui change à chaque battement.
+            const jag = ((Math.sin(d * 1.7 + beat * 2.3) + Math.sin(d * 0.6 - beat)) * 0.14 + 1) * part * fade,
+              wide = (Math.min(1, (d + 6) / 16) * (1 - (d / length) ** 2) * 17 + 2) * jag;
+            if (nx) c.fillRect(Math.round(cx + nx * d - (nx < 0 ? step : 0)), Math.round(cy - wide), step, Math.round(wide * 2));
+            else c.fillRect(Math.round(cx - wide), Math.round(cy + ny * d - (ny < 0 ? step : 0)), Math.round(wide * 2), step);
+          }
+        }
+      // Onde de choc
+      const ring = (age / 520) * 60;
+      if (age < 520) {
+        c.fillStyle = '#ffffff';
+        for (let a = 0; a < 90; a++) {
+          const k = (a / 90) * Math.PI * 2;
+          c.fillRect(Math.round(cx + Math.cos(k) * ring), Math.round(cy + Math.sin(k) * ring), age < 260 ? 2 : 1, age < 260 ? 2 : 1);
+        }
+      }
+      for (const s of shards) {
+        const d = s.v * age;
+        if (age > 700 + s.s * 160) continue;
+        c.fillStyle = s.color;
+        c.fillRect(Math.round(cx + Math.cos(s.a) * d), Math.round(cy + Math.sin(s.a) * d + (age / 420) ** 2 * 4), s.s, s.s);
+      }
+      // KO ! arrive en trois tailles, tremble, puis s'éteint lettre après lettre.
+      if (age > 90) {
+        const size = age < 150 ? 5 : age < 200 ? 4 : 3,
+          word = ['K', 'O', '!'],
+          total = 14 * size + size * 2;
+        let left = Math.round(clamp(nx ? cx + nx * reach * 0.42 - total / 2 : cx - total / 2, 6, w - total - 4));
+        const top = Math.round(clamp(ny ? cy + ny * reach * 0.42 : cy - 3.5 * size, 8, h - 8 * size - 4)) + (age < 420 ? (beat % 2 ? 1 : -1) : 0);
+        word.forEach((ch, i) => {
+          const rows = KumoPixels.letters[ch];
+          if (age < 1180 + i * 90)
+            for (const [ink, o] of [['#14204f', 1], [i === 2 ? '#ffe45c' : '#ffffff', 0]])
+              rows.forEach((row, b) => [...row].forEach((k, a) => {
+                if (k !== 'X') return;
+                c.fillStyle = !o && b > 3 ? (i === 2 ? '#ffa63f' : '#8fd0ff') : ink;
+                c.fillRect(left + a * size - o * 2, top + b * size - o * 2, size + o * 4, size + o * 4);
+              }));
+          left += (rows[0].length + 1) * size;
+        });
+      }
+      requestAnimationFrame(flash);
+    };
+    requestAnimationFrame(flash);
+  }
   const active = 'button,a,input,textarea,select,label,summary,[role=button],[contenteditable=true],[data-act]';
 
   // ---- Le curseur : posé exactement sous la souris, seul l'effet traîne.
@@ -1106,12 +1375,12 @@ const KumoSpecial = (() => {
       mount(host) {
         this.host = host;
         host.querySelector('.ks-nue')?.remove();
-        host.insertAdjacentHTML('beforeend', `<div class="ks-acteur ks-nue">${cloudArt({ wear: worn(set.cloudWear) })}</div>`);
+        host.insertAdjacentHTML('beforeend', `<div class="ks-acteur ks-nue">${cloudArt({ wear: worn(set.cloudWear), tint: owned(tints, set.cloudTint) })}</div>`);
         this.svg = host.querySelector('.ks-nuage');
         Object.assign(this, { i: 0, until: 0 });
         actors.add(this);
       },
-      script: [['salut', 'clin', 1900], ['marche', 'normal', 2200], ['assis', 'normal', 2000], ['danse', 'heureux', 2800], ['pluie', 'normal', 2000], ['dort', 'dort', 2800], ['fete', 'heureux', 1500]],
+      script: [['salut', 'clin', 1900], ['marche', 'normal', 2200], ['assis', 'normal', 2000], ['jongle', 'heureux', 2600], ['gomme', 'normal', 2400], ['danse', 'heureux', 2400], ['tourne', 'heureux', 1500], ['lit', 'lecture', 2600], ['yoyo', 'heureux', 2200], ['pluie', 'normal', 2000], ['dort', 'dort', 2800], ['fete', 'heureux', 1500]],
       step(time) {
         if (!this.host.isConnected) return actors.delete(this), Infinity;
         const show = ([pose, face]) => {
@@ -1216,7 +1485,7 @@ const KumoSpecial = (() => {
       }
     }
     if (wantCloud !== cloud.on) wantCloud ? cloud.start() : cloud.stop();
-    else if (cloud.on && cloud.key !== worn(set.cloudWear)) cloud.dress();
+    else if (cloud.on && cloud.key !== worn(set.cloudWear) + '/' + owned(tints, set.cloudTint)) cloud.dress();
     if (wantMouse !== mouse.on) wantMouse ? mouse.start() : mouse.stop();
     else if (mouse.on) mouse.dress();
     if (!wantCat && !wantCloud) {
@@ -1328,6 +1597,9 @@ const KumoSpecial = (() => {
         ${toggle('cloud', 'Le nuage Kumo se promène', 'Il passe la tête au bord de l’écran, flotte au-dessus de la saisie, dort la nuit et fête tes niveaux. Tu peux l’attraper.')}
         ${row('Présence', Object.entries(paces).map(([id, name]) => choice('pace', id, name, '')).join(''), 'ks-segments')}
         ${toggle('talk', 'Petites phrases', 'Une bulle courte de temps en temps, jamais en Ne pas déranger.')}
+        <p class="ks-astuce">${icon('Sparkles', 16)}<span>${esc(t('Attrape-le et lance-le : il rebondit. Très fort contre un bord de l’écran, c’est le KO.'))} <b data-ks-ko>${esc(fill('KO : {n}', { n: set.ko }))}</b></span></p>
+        ${row('Couleur du nuage', tints.map((g) => choice('cloudTint', g.id, g.nom, cloudArt({ tint: g.id }), g.niveau > level() ? g.niveau : 0)).join(''), 'ks-garde-robe')}
+        ${row('Traînée', trails.map((g) => choice('cloudTrail', g.id, g.nom, g.id ? `<svg class="ks-grain" viewBox="0 0 5 5" shape-rendering="crispEdges">${KumoPixels.speck(g.id)}</svg>` : icon('X', 20), g.niveau > level() ? g.niveau : 0)).join(''), 'ks-garde-robe')}
         ${wardrobe('cloudWear', (id) => cloudArt({ wear: id }))}`,
       )}
       <p class="st-intro">${esc(t('Les accessoires se débloquent avec ton niveau Kumo.'))}</p></div>`;
@@ -1348,7 +1620,7 @@ const KumoSpecial = (() => {
     const root = input.closest('.ks-page');
     root.querySelector('[data-ks-stop]').disabled = !(set.cat || set.cursor || set.cloud);
     if (key === 'coat' || key === 'catWear') stages.cat.body.dress();
-    if (key === 'cloudWear') stages.cloud.mount(root.querySelector('[data-ks-scene=cloud]'));
+    if (key === 'cloudWear' || key === 'cloudTint') stages.cloud.mount(root.querySelector('[data-ks-scene=cloud]'));
     if (key === 'coat') {
       for (const label of root.querySelectorAll('input[data-ks=catWear]')) label.nextElementSibling.innerHTML = catArt(set.coat, label.value);
       root.querySelector('[data-style=patte] .s-fleche').innerHTML = sprite('patte', 'fleche');
@@ -1378,7 +1650,7 @@ const KumoSpecial = (() => {
   });
   refresh();
   return {
-    gifts,
+    gifts: [...gifts, ...tints.filter((x) => x.id).map((x) => ({ ...x, groupe: 'Couleur du nuage' })), ...trails.filter((x) => x.id).map((x) => ({ ...x, groupe: 'Traînée' }))],
     page,
     bind,
     react,

@@ -124,7 +124,7 @@ const KumoPrestige = (() => {
   const effects = ['Avion en papier', 'Petits nuages', 'Pluie d’étoiles', 'Lunes', 'Comète', 'Planètes', 'Constellation', 'Aurore', 'Voie lactée'];
   const more = (level) => [
     ...(typeof KumoJeux === 'undefined' ? [] : KumoJeux.skins.filter((x) => x.niveau === level).map((x) => ['Gamepad2', fill('Blocs : {nom}', { nom: t(x.nom) })])),
-    ...(typeof KumoSpecial === 'undefined' ? [] : KumoSpecial.gifts.filter((x) => x.niveau === level).map((x) => ['Sparkles', fill('Accessoire : {nom}', { nom: t(x.nom) })])),
+    ...(typeof KumoSpecial === 'undefined' ? [] : KumoSpecial.gifts.filter((x) => x.niveau === level).map((x) => ['Sparkles', x.groupe ? t(x.groupe) + ' : ' + t(x.nom) : fill('Accessoire : {nom}', { nom: t(x.nom) })])),
   ];
   function view() {
     const p = me(),

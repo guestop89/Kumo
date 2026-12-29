@@ -7,13 +7,15 @@ const KumoVoiceQuality = (() => {
   const steps = [128000, 96000, 64000, 40000, 24000];
   const gates = ['auto', 'manuel', 'non'];
   // `clear` : clarté et niveau régulier. `equal` : voix des autres au même niveau. `ptt` : touche pour parler.
-  let choice = { preset: 'voix', mic: '', speaker: '', gate: 'auto', threshold: '-48', clear: 'oui', equal: 'oui', ptt: '' };
+  let choice = { preset: 'voix', mic: '', speaker: '', gate: 'auto', threshold: '-48', clear: 'oui', equal: 'oui', ptt: '', bruit: 'normal' };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of Object.keys(choice)) if (typeof saved[k] === 'string') choice[k] = saved[k].slice(0, 200);
   } catch {}
   if (!Object.hasOwn(presets, choice.preset)) choice.preset = 'voix';
   if (!gates.includes(choice.gate)) choice.gate = 'auto';
+  const noises = ['non', 'normal', 'fort'];
+  if (!noises.includes(choice.bruit)) choice.bruit = 'normal';
   // L'ancienne fenêtre « Réglages du micro » gardait ses propres choix : ils sont repris une fois.
   function adopt(id) {
     const key = 'kumo.voice.device.v1.' + id;
@@ -29,7 +31,7 @@ const KumoVoiceQuality = (() => {
       });
     } catch {}
   }
-  const chain = () => ({ gate: choice.gate, threshold: Math.max(-70, Math.min(-20, Number(choice.threshold) || -48)), clear: choice.clear !== 'non' });
+  const chain = () => ({ gate: choice.gate, threshold: Math.max(-70, Math.min(-20, Number(choice.threshold) || -48)), clear: choice.clear !== 'non', noise: noises.indexOf(choice.bruit) });
   const preset = () => presets[choice.preset];
   const music = () => choice.preset === 'musique';
   const canPick = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
@@ -38,7 +40,8 @@ const KumoVoiceQuality = (() => {
   function constraints(cfg) {
     return {
       echoCancellation: !music() && cfg.echo,
-      noiseSuppression: !music() && cfg.noise,
+      // Un seul débruiteur à la fois : celui de Kumo remplace celui du navigateur.
+      noiseSuppression: !music() && cfg.noise && (choice.bruit === 'non' || typeof AudioWorkletNode === 'undefined'),
       autoGainControl: !music() && cfg.gain,
       channelCount: { ideal: preset().channels },
       sampleRate: { ideal: 48000 },
@@ -239,12 +242,26 @@ const KumoVoiceQuality = (() => {
       icon('Mic', 16) +
       '<span>' +
       t('Tester le micro') +
+      '</span></button><button type="button" class="secondary compact" id="kc-direct">' +
+      icon('Headphones', 16) +
+      '<span>' +
+      t('M’écouter en direct') +
       '</span></button><div class="kc-meter" role="meter" aria-label="' +
       t('Niveau du micro') +
       '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b></div></div><p class="kc-note" role="status"></p></div></section>' +
       '<section class="st-section" id="kc-tune"><h3>' +
       t('Traitement de la voix') +
       '</h3><div class="st-set"><label class="st-row kc-device">' +
+      desc('Suppression de bruit', 'Retire ventilateur, clavier et rue pendant que tu parles. Tout se passe sur cet appareil.') +
+      '<select id="kc-bruit">' +
+      [
+        ['non', 'Désactivée'],
+        ['normal', 'Normale'],
+        ['fort', 'Forte'],
+      ]
+        .map(([v, name]) => '<option value="' + v + '" ' + (choice.bruit === v ? 'selected' : '') + '>' + t(name) + '</option>')
+        .join('') +
+      '</select></label><label class="st-row kc-device">' +
       desc('Couper les bruits de fond', 'Clavier, ventilateur et souffle quand tu ne parles pas.') +
       '<select id="kc-gate">' +
       [
@@ -291,13 +308,19 @@ const KumoVoiceQuality = (() => {
       select.value = [...select.options].some((o) => o.value === choice[key]) ? choice[key] : '';
     }
   }
-  let testing = null;
+  let testing = null,
+    live = null; // chaîne de l'écoute en direct, pour essayer les réglages en parlant
   // Quatre secondes : le niveau s'affiche, puis l'enregistrement est relu. Rien n'est envoyé.
-  async function test(root) {
-    if (testing) return testing.stop();
+  // `direct` : on s'entend tout de suite, jusqu'au prochain clic, sans rien enregistrer.
+  async function test(root, direct = false) {
+    if (testing) {
+      const same = testing.direct === direct;
+      testing.stop();
+      if (same) return;
+    }
     const note = root.querySelector('.kc-note'),
       meter = root.querySelector('.kc-meter'),
-      label = root.querySelector('#kc-test span');
+      label = root.querySelector(direct ? '#kc-direct span' : '#kc-test span');
     const say = (text) => (note.textContent = text && KumoI18n.t(text));
     let stream, context, frame, timer, url;
     const audio = new Audio();
@@ -309,15 +332,18 @@ const KumoVoiceQuality = (() => {
       audio.pause();
       if (url) URL.revokeObjectURL(url);
       testing = null;
-      label.textContent = KumoI18n.t('Tester le micro');
+      live = null;
+      label.textContent = KumoI18n.t(direct ? 'M’écouter en direct' : 'Tester le micro');
+      if (direct) say('');
       meter.firstElementChild.style.transform = '';
       meter.setAttribute('aria-valuenow', '0');
     };
-    testing = { stop: finish };
+    testing = { stop: finish, direct };
     const mine = testing;
-    label.textContent = KumoI18n.t('Arrêter le test');
+    label.textContent = KumoI18n.t(direct ? 'Arrêter l’écoute' : 'Arrêter le test');
     try {
-      stream = await open(Voice.config);
+      // L'annulation d'écho effacerait justement la voix qu'on veut entendre.
+      stream = await open(direct ? { ...Voice.config, echo: false } : Voice.config);
       if (testing !== mine) return stream.getTracks().forEach((track) => track.stop());
       fill(root);
       context = KumoVoiceAudio.newContext();
@@ -348,6 +374,12 @@ const KumoVoiceQuality = (() => {
         frame = requestAnimationFrame(draw);
       };
       draw();
+      if (direct) {
+        sink(context);
+        (parts ? parts.gate : context.createMediaStreamSource(stream)).connect(context.destination);
+        live = parts?.gate.port;
+        return say('Tu t’entends comme tes amis t’entendent. Mets un casque pour éviter le sifflement.');
+      }
       say('Parle quelques secondes…');
       const chunks = [],
         recorder = new MediaRecorder(heard, { audioBitsPerSecond: preset().rate });
@@ -395,6 +427,7 @@ const KumoVoiceQuality = (() => {
       else Voice.recapture();
     });
     root.querySelector('#kc-test').onclick = () => test(root);
+    root.querySelector('#kc-direct').onclick = () => test(root, true);
     const bar = tune.querySelector('#kc-threshold');
     tune.addEventListener('input', (e) => {
       e.stopPropagation();
@@ -402,15 +435,22 @@ const KumoVoiceQuality = (() => {
       bar.querySelector('output').textContent = e.target.value + ' dB';
       save({ threshold: e.target.value });
       KumoVoiceAudio.tune();
+      live?.postMessage(chain());
     });
     tune.addEventListener('change', (e) => {
       e.stopPropagation();
       const { id, value, checked } = e.target;
       if (id === 'kc-gate') save({ gate: value });
+      if (id === 'kc-bruit') {
+        save({ bruit: value });
+        // Le débruiteur du navigateur se règle à l'ouverture du micro.
+        Voice.recapture();
+      }
       if (id === 'kc-clear') save({ clear: checked ? 'oui' : 'non' });
       if (id === 'kc-equal') save({ equal: checked ? 'oui' : 'non' });
       bar.hidden = choice.gate !== 'manuel';
       KumoVoiceAudio.tune();
+      live?.postMessage(chain());
       Voice.setVolume(Voice.config.volume);
     });
     const ptt = tune.querySelector('#kc-ptt');

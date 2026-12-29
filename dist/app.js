@@ -7,7 +7,9 @@ const esc = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const icon = (name, size = 20) =>
-  '<svg width="' +
+  '<svg data-i="' +
+  name +
+  '" width="' +
   size +
   '" height="' +
   size +

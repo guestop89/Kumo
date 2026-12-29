@@ -1,18 +1,18 @@
-# Kumo 0.8.4 · Alpha
+# Kumo 0.9.0 · Alpha
 
 Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes amis, organise tes salons et partage une activité ou un appel.
 
 **Version minimale pour se connecter au serveur Kumo : 0.8.2.** [Ouvrir Kumo dans le navigateur](https://kumo-entre-amis.topsiren2.chatgpt.site/v8/)
 
 
-[Windows x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.4-Setup.exe) · [Linux x64](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.4-Linux-x64.run) · [AppImage](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/Kumo-0.8.4-x86_64.AppImage) · [Empreintes SHA-256](https://kumo-entre-amis.topsiren2.chatgpt.site/updates/SHA256-0.8.4.txt)
+La version 0.9.0 ajoute Snake (Classique et Infini), le visionnage simultané des partages d’écran, la suppression de bruit réglable et les animations du petit nuage. Le cinéma est temporairement retiré.
 
 ## Installer Kumo
 
 Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-- **Windows x64** · Lance `Kumo-0.8.4-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
-- **Linux x64** · Rends `Kumo-0.8.4-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.8.4-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
+- **Windows x64** · Lance `Kumo-0.9.0-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.9.0-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.9.0-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
 ## Première connexion
 

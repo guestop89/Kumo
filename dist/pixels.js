@@ -88,6 +88,10 @@ const KumoPixels = (() => {
     fleurs: ['.P..V..P.', 'PYPVYVPYP', '.G.GVG.G.'],
     couronne: ['1..2..3', '11.2.33', '1122233', '4444444'],
     lune: ['..LL..', '.LL..W', '.LL...', '..LLL.'],
+    sorcier: ['.....N...', '....NN...', '...NSNN..', '..NNNNN..', '..FFFFF..', 'NNNNNNNNN'],
+    toque: ['.WW.WW.', 'WWWWWWW', 'WWWWWWW', '.WW7WW.', '.77777.'],
+    canard: ['...YY..', '..YKYAA', 'Y.YYY..', 'YYYY5..', '.555...'],
+    champi: ['..RRRR..', '.RWRRWR.', 'RRRWRRRR', 'RWRRRRWR', '..CCCC..'],
     chantier: ['..555..', '.55Y55.', '.55Y55.', '6666666'],
   };
   function topped(g, wear, cx, base, f) {
@@ -291,30 +295,101 @@ const KumoPixels = (() => {
     dort: ['........', 'kk....kk', '........', '...kk...'],
     surpris: ['k......k', 'k......k', '...kk...', '...kk...'],
     clin: ['k.......', 'k.....kk', '..k..k..', '...kk...'],
+    ko: ['k.k..k.k', '.k....k.', 'k.k..k.k', '..kkkk..'],
+    effort: ['k......k', '.k....k.', 'k......k', '...kk...'],
+    bouche: ['........', 'kk....kk', '..kkkk..', '..kOOk..'],
+    lecture: ['........', 'k......k', 'k......k', '........'],
   };
-  function cloud({ wear, pose, face: mood, rain, extra }, f) {
+  // Teintes à débloquer : contour, clair, ombre, visage. `band` : le dégradé descend par rangées.
+  const tints = {
+    peche: { o: '#b5583f', w: '#fff0e2', b: '#ffc7a3', k: '#6b2a24' },
+    lavande: { o: '#6a4bb0', w: '#f6efff', b: '#d5bdfb', k: '#3d2673' },
+    menthe: { o: '#2f7d68', w: '#effff7', b: '#a9ecd0', k: '#174c42' },
+    orage: { o: '#232b45', w: '#8d99b8', b: '#66718f', k: '#12172b' },
+    couchant: { o: '#8a3563', w: '#ffe2a6', b: '#ff9f9f', k: '#5a1c4d', band: ['#ffe9b0', '#ffd79c', '#ffc092', '#ffa892', '#fb929b', '#e781ab'] },
+    nuit: { o: '#15173a', w: '#4a4f9e', b: '#343874', k: '#fff3b8', stars: true },
+    aurore: { o: '#3a3f86', w: '#c9fff0', b: '#b7a8ff', k: '#262a66', band: ['#b9ffe6', '#a5f3ee', '#a4dcff', '#b4c4ff', '#cdb4ff', '#eeb0f5'] },
+  };
+  const four = ['tourne', 'eternue', 'gomme', 'mange', 'etire', 'yoyo', 'lit', 'ko', 'jongle'];
+  function cloud({ wear, pose, face: mood, rain, extra, tint }, f) {
     const g = new Grid(),
       low = pose === 'atterrit' || (pose === 'dort' && !f),
-      up = { fete: f ? 4 : 0, saute: 2, pris: f, marche: f, danse: f, debout: f, salut: f * 2, coucou: f * 2, dort: -1, atterrit: -2, assis: f - 1 }[pose] ?? 0,
-      x = 1 + ({ danse: f ? 1 : -1, salut: f ? 1 : 0, pris: f ? 1 : 0 }[pose] || 0),
-      body = low ? flat : fluff,
+      up = { fete: f ? 4 : 0, saute: 2, pris: f, marche: f, danse: f, debout: f, salut: f * 2, coucou: f * 2, dort: -1, atterrit: -2, assis: f - 1, vol: 0, parachute: 1, tourne: [0, 1, 2, 1][f], etire: [0, -1, 2, 0][f], eternue: [0, 1, 1, -1][f], yoyo: [0, 1, 0, 1][f], jongle: [0, 1, 0, 1][f] }[pose] ?? 0,
+      x = 1 + ({ danse: f ? 1 : -1, salut: f ? 1 : 0, pris: f ? 1 : 0, eternue: [0, 1, 1, -2][f], ko: [0, 1, 0, -1][f] }[pose] || 0),
+      body = low || (pose === 'etire' && f === 1) || (pose === 'eternue' && f === 3) ? flat : fluff,
       y = 18 - body.length - up + (pose === 'dort' ? 1 : 0);
     if (wear === 'cape') g.stamp(['.NNNNNNNNNNNNNNNNNN.', 'NNSNNNNNNSNNNNNNSNNN', 'NNNNNNSNNNNNNSNNNNNN', 'NN..NNNN..NNNN..NNNN'], x, y + body.length - 2);
-    g.over(new Grid().stamp(body, x, y)).outline('o');
-    g.stamp(looks[mood] || looks.normal, x + 6, y + body.length - 6);
+    const shape = new Grid().stamp(body, x, y);
+    // Toupie : la silhouette se resserre de profil, puis montre son dos.
+    if (pose === 'tourne' && f % 2) {
+      const slim = new Grid();
+      shape.each((i, j, k) => void slim.put(Math.round(x + 10 + (i - x - 10) * 0.5), j, k));
+      shape.c = slim.c;
+    }
+    if (pose === 'etire' && f === 2) {
+      const tall = new Grid();
+      shape.each((i, j, k) => void (tall.put(Math.round(x + 10 + (i - x - 10) * 0.72), j, k), tall.put(Math.round(x + 10 + (i - x - 10) * 0.72), j - 3, 'w')));
+      shape.c = tall.c;
+    }
+    const kit = tints[tint];
+    if (kit?.band) shape.each((i, j, k) => (k === 'w' ? 'band' + Math.max(0, Math.min(5, Math.floor(((j - y) / body.length) * 6))) : ''));
+    if (kit?.stars) shape.each((i, j, k) => (k === 'w' && (i - x < 5 || i - x > 14 || j - y < 3) && ((i - x) * 5 + (j - y) * 11) % 19 === 3 ? 'k' : ''));
+    g.over(shape).outline('o');
+    if (pose !== 'tourne' || f === 0) g.stamp(looks[mood] || looks.normal, x + 6, y + body.length - 6);
     if (wear === 'echarpe') g.stamp(['.AAAACAAAACAAAACAAA.', '...............AA...', '...............CC...'], x, y + body.length - 2);
     if (wear === 'noeud') g.stamp(['UU.UU', 'UUYUU', 'U...U'], x + 7, y + body.length - 2);
     if (wear === 'lunettes') g.stamp(['DDD....DDD', 'D.DDDDDD.D', 'D.D....D.D', 'DDD....DDD'], x + 5, y + body.length - 7);
     if (wear === 'casque') g.stamp(['.....DDDDDDDDD......', '...DD.........DD....', '..D.............D...', '.D...............DD.', 'DD................DD', 'FF................FF', 'FF................FF', 'DD................DD'], x, y - 1);
     topped(g, wear || extra, x + 10, y, f);
+    const base = y + body.length;
+    if (pose === 'lit') {
+      g.stamp(['9WWWW9WWWW9', '9W77W9W77W9', '9WWWW9WWWW9', '99999999999'], x + 4, base - 3);
+      if (f === 1 || f === 2) g.stamp(f === 1 ? ['..W', '.WW', 'WW.'] : ['W..', 'WW.', '.WW'], x + (f === 1 ? 10 : 6), base - 5);
+    }
+    if (pose === 'mange') {
+      const cookie = [['.BBB.', 'BC9CB', 'B9CCB', 'BCC9B', '.BBB.'], ['.BBB.', '.9CCB', '.CCCB', 'BCC9B', '.BBB.'], ['..BB.', '..CCB', '...CB', '..C9B', '.BBB.'], ['....B', '...CB', '....B', '...9B', '....B']][f];
+      g.stamp(cookie, x + 14, base - 6);
+      if (f) for (const [i, j] of [[13, 0], [15, 1], [12, 2]]) g.put(x + i, base - 1 + ((j + f) % 3), 'C');
+    }
+    if (pose === 'gomme') {
+      const size = [0, 1.6, 2.8, 0][f];
+      if (size) g.oval(x + 10, base - 3, size + 0.6, size + 0.6, 'O').put(Math.round(x + 9), Math.round(base - 4 - size / 2), 'W');
+      else if (f === 3) for (const [i, j] of [[-4, 0], [4, 0], [0, -4], [-3, -3], [3, -3], [-3, 3], [3, 3]]) g.put(x + 10 + i, base - 3 + j, 'O');
+    }
+    if (pose === 'eternue' && f === 3) for (const [i, j] of [[-3, 0], [-5, 2], [-6, -1], [-4, -3], [-8, 1], [-7, 3]]) g.put(x + i, base - 4 + j, i % 2 ? 'I' : 'W');
+    if (pose === 'yoyo') {
+      const drop = [1, 5, 8, 4][f];
+      for (let j = 0; j < drop; j++) g.put(x + 17, base - 1 + j, '7');
+      g.stamp(['.RR.', 'RWRR', 'RRRQ', '.RQ.'], x + 15, base - 1 + drop - 1);
+    }
+    if (pose === 'jongle')
+      [['R', 0], ['5', 1], ['U', 2]].forEach(([ink, k]) => {
+        const at = ((f + k * 1.34) / 4) * Math.PI * 2;
+        g.stamp([ink + ink, ink + ink], Math.round(x + 9 + Math.cos(at) * 9), Math.round(y - 4 + Math.sin(at) * 4));
+      });
+    if (pose === 'ko')
+      for (let k = 0; k < 3; k++) {
+        const at = ((f + k * 1.34) / 4) * Math.PI * 2,
+          i = Math.round(x + 10 + Math.cos(at) * 10),
+          j = Math.round(y - 2 + Math.sin(at) * 2);
+        g.stamp(['.Y.', 'YSY', '.Y.'], i - 1, j - 1);
+      }
+    if (pose === 'vol') for (const [i, j, n] of [[-7, 2, 5], [-9, 5, 6], [-6, 8, 4]]) for (let k = 0; k < n; k++) g.put(x + i - f + k, y + j, 'I');
+    if (pose === 'parachute') {
+      g.stamp(['......RRRRRRRR......', '...RRRWWRRRRWWRRR...', '..RRRWWWRRRRWWWRRR..', '.RRRRWWWRRRRWWWRRRR.', 'RR..WW..RRRR..WW..RR'], x, y - 13 + f);
+      for (let k = 0; k < 8; k++) g.put(x + 1 + Math.floor(k / 2), y - 8 + f + k, '8'), g.put(x + 18 - Math.floor(k / 2), y - 8 + f + k, '8');
+    }
     // Statut occupé : une petite averse
     if (rain) for (const [i, j] of [[4, 0], [9, 1], [14, 0], [18, 1], [6, 2], [12, 2]]) g.put(x + i, 18 + ((j + f) % 3) - (up > 0 ? 1 : 0), 'g');
     return g;
   }
   function cloudFrames(state) {
-    const key = ['n', state.wear, state.pose, state.face, state.rain, state.extra].join('|');
+    const key = ['n', state.wear, state.pose, state.face, state.rain, state.extra, state.tint].join('|');
     return kept(key, () => {
-      const out = `<g class="px-a">${cloud(state, 0).svg(sky)}</g><g class="px-b">${cloud(state, 1).svg(sky)}</g>`;
+      const kit = tints[state.tint],
+        colors = kit ? { ...sky, ...kit, ...Object.fromEntries((kit.band || []).map((c, i) => ['band' + i, c])) } : sky;
+      if (four.includes(state.pose)) return [0, 1, 2, 3].map((i) => `<g class="px-q" style="--i:${i}">${cloud(state, i).svg(colors)}</g>`).join('');
+      const out = `<g class="px-a">${cloud(state, 0).svg(colors)}</g><g class="px-b">${cloud(state, 1).svg(colors)}</g>`;
       return state.pose === 'dort' ? out + night(20, 4) : out;
     });
   }
@@ -325,6 +400,17 @@ const KumoPixels = (() => {
     `<g shape-rendering="crispEdges" transform="translate(${x} ${y}) scale(${size})">${new Grid().stamp(rows, 0, 0).svg(colors)}</g>`;
   const heart = new Grid().stamp(['.oo.oo.', 'oROoRRo', 'oORRRRo', 'oRRRRRo', '.oRRRo.', '..oRo..', '...o...'], 0, 0).svg({ o: '#a02c50', R: '#ff7f9f', O: '#ffd0dc' });
 
-  return { catFrames, cloudFrames, sprite, puff, heart };
+  // Lettres de l'effet KO et petites particules des traînées
+  const letters = { K: ['X..XX', 'X.XX.', 'XXX..', 'XX...', 'XXX..', 'X.XX.', 'X..XX'], O: ['.XXX.', 'XX.XX', 'X...X', 'X...X', 'X...X', 'XX.XX', '.XXX.'], '!': ['XX', 'XX', 'XX', 'XX', '..', 'XX', 'XX'] };
+  const dust = {
+    etoiles: { rows: ['..Y..', '..Y..', 'YYSYY', '.YYY.', '.Y.Y.'], ink: { Y: '#ffd55e', S: '#fff3b8' } },
+    coeurs: { rows: ['.R.R.', 'RORRR', 'RRRRR', '.RRR.', '..R..'], ink: { R: '#ff7f9f', O: '#ffd0dc' } },
+    notes: { rows: ['..NNN', '..N.N', '..N.N', 'NNN.N', 'NN.NN'], ink: { N: '#8fb0ff' } },
+    feuilles: { rows: ['...GG', '..GgG', '.GgG.', 'GgG..', 'G....'], ink: { G: '#6cc46e', g: '#a6e79a' } },
+    flocons: { rows: ['W.W.W', '.WWW.', 'WWIWW', '.WWW.', 'W.W.W'], ink: { W: '#ffffff', I: '#bfe6ff' } },
+  };
+  const speck = (id) => new Grid().stamp(dust[id].rows, 0, 0).svg(dust[id].ink);
+
+  return { catFrames, cloudFrames, sprite, puff, heart, letters, speck };
 })();
 if (typeof module !== 'undefined') module.exports = KumoPixels;

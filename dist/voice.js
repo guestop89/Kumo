@@ -10,8 +10,7 @@ const Voice = (() => {
     screenTrack = null,
     capturePending = false,
     generation = 0,
-    viewer,
-    watched,
+    watched = new Set(),
     onChange = () => {},
     warn = () => {},
     joining = false;
@@ -19,7 +18,8 @@ const Voice = (() => {
   let ice = [];
   const peers = new Map();
   const levels = new Map();
-  let localMute = false,
+  let shareMode = 'net',
+    localMute = false,
     localDeaf = false,
     limits = {},
     activeSpace;
@@ -66,6 +66,8 @@ const Voice = (() => {
       engine?.openSettings();
     },
     watch,
+    look,
+    streams,
     share,
     get joinedAt() {
       return joinedAt;
@@ -84,6 +86,12 @@ const Voice = (() => {
       mix();
     },
     peers,
+    get shareMode() {
+      return shareMode;
+    },
+    set shareMode(v) {
+      if (quality[v]) shareMode = v;
+    },
     get streaming() {
       return !!screenTrack && screenTrack.readyState === 'live';
     },
@@ -101,7 +109,7 @@ const Voice = (() => {
       room,
       user,
       streaming: api.streaming,
-      watching: watched?.id || '',
+      watching: watching(),
       muted: api.muted || api.deaf,
       deaf: api.deaf,
       ...fields,
@@ -127,56 +135,34 @@ const Voice = (() => {
   function anyStream() {
     return Array.from(peers.values()).some((p) => p.streaming && p.track?.readyState === 'live');
   }
-  function hideViewer(signal = true) {
-    if (viewer) {
-      viewer.querySelector('video').srcObject = null;
-      viewer.close();
-      viewer.remove();
-      viewer = watched = null;
-      if (signal && room) emit('ping');
-    }
+  const live = (p) => p.streaming && p.track?.readyState === 'live';
+  // Plusieurs écrans à la fois : la page du vocal dit lesquels elle affiche, chaque émetteur n'envoie
+  // que ceux-là. Un seul : son identifiant entier, comme avant. Plusieurs : des débuts d'identifiants.
+  const most = 6;
+  const watching = () => {
+    const ids = [...watched].map((p) => p.id);
+    return ids.length > 1 ? '+' + ids.map((id) => id.slice(0, 18)).join(',') : ids[0] || '';
+  };
+  const wanted = (value) =>
+    typeof value === 'string' && (value === KumoStore.id || (value[0] === '+' && value.slice(1).split(',').includes(KumoStore.id.slice(0, 18))));
+  function look(users) {
+    const next = new Set([...peers.values()].filter((p) => live(p) && users.includes(p.user)).slice(0, most));
+    if (next.size === watched.size && [...next].every((p) => watched.has(p))) return;
+    watched = next;
+    if (room) emit('ping');
   }
+  function streams() {
+    const list = [...peers.values()].filter(live).map((p) => ({ user: p.user, track: p.track }));
+    if (api.streaming) list.unshift({ user, track: screenTrack, own: true });
+    return list;
+  }
+  // Ouvre la page du vocal sur les partages.
   function watch(member) {
-    hideViewer(false);
-    const available = Array.from(peers.values()).filter((p) => p.streaming && p.track?.readyState === 'live');
-    const index = member == null ? 0 : available.findIndex((p) => p.user === member);
-    if (!available[index]) {
+    if (!anyStream() && !api.streaming) {
       if (room) emit('ping');
-      warn('Ce partage n’est pas encore disponible.');
-      return;
+      return warn('Ce partage n’est pas encore disponible.');
     }
-    const node = (viewer = document.createElement('dialog'));
-    node.id = 'ka-viewer';
-    node.setAttribute('aria-label', 'Partages d’écran du salon');
-    node.innerHTML =
-      '<header><select aria-label="Écran à regarder"></select><button class="icon" aria-label="Plein écran">' +
-      icon('Expand', 19) +
-      '</button><button class="icon" aria-label="Fermer">' +
-      icon('X', 19) +
-      '</button></header><video playsinline muted autoplay></video>';
-    const select = node.querySelector('select'),
-      video = node.querySelector('video');
-    available.forEach((p, i) => select.add(new Option(person(p.user)?.name || 'Membre', String(i))));
-    select.selectedIndex = index;
-    select.onchange = () => {
-      watched = available[Number(select.value)];
-      if (
-        !watched?.streaming ||
-        watched.track.readyState !== 'live' ||
-        !Array.from(peers.values()).includes(watched)
-      )
-        return hideViewer();
-      video.srcObject = new MediaStream([watched.track]);
-      emit('ping');
-    };
-    node.querySelector('button').onclick = () => video.requestFullscreen?.().catch(() => {});
-    node.querySelector('button:last-child').onclick = hideViewer;
-    node.onclose = () => {
-      if (viewer === node) hideViewer();
-    };
-    document.body.append(node);
-    node.showModal();
-    select.onchange();
+    KumoRoom.watch(member);
   }
   function sendDisplay(peer) {
     // Une piste vidéo réservée dès l’offre permet de changer de source sans renégocier l’audio.
@@ -196,32 +182,40 @@ const Voice = (() => {
     if (room) update();
   }
   // Partage lancé d'un clic, sans question : les participants du vocal sont les seuls à le voir.
-  async function share() {
-    if (screenTrack) return void stopDisplay();
-    await capture();
-    return !!screenTrack;
+  async function share(swap = false) {
+    if (screenTrack && !swap) return void stopDisplay();
+    return capture(swap === true);
   }
-  async function capture() {
-    if (!room || capturePending || screenTrack) return;
+  const quality = { fluide: { width: 1280, height: 720, frameRate: 60, hint: 'motion' }, net: { width: 1920, height: 1080, frameRate: 30, hint: 'detail' } };
+  async function capture(swap) {
+    if (!room || capturePending || (screenTrack && !swap)) return false;
     if (!navigator.mediaDevices?.getDisplayMedia)
-      return warn('Le partage d’écran est indisponible sur cet appareil.');
+      return void warn('Le partage d’écran est indisponible sur cet appareil.');
     capturePending = true;
-    const started = generation;
+    const started = generation,
+      want = quality[shareMode];
     try {
-      const feed = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const feed = await navigator.mediaDevices.getDisplayMedia({
+        video: { width: { max: want.width }, height: { max: want.height }, frameRate: { ideal: want.frameRate, max: want.frameRate } },
+        audio: false,
+      });
       if (!room || started !== generation) {
         feed.getTracks().forEach((t) => t.stop());
-        return;
+        return false;
       }
-      screenTrack = feed.getVideoTracks()[0];
-      if (!screenTrack) throw Error();
-      const t = screenTrack;
+      const t = feed.getVideoTracks()[0];
+      if (!t) throw Error();
+      const old = screenTrack;
+      screenTrack = t;
+      if ('contentHint' in t) t.contentHint = want.hint;
       t.onended = () => {
         if (t === screenTrack) stopDisplay();
       };
       peers.forEach(sendDisplay);
+      old?.stop();
       changed();
       update();
+      return true;
     } catch (error) {
       if (error.name !== 'NotAllowedError' && error.name !== 'AbortError')
         warn('Impossible de partager cet écran.');
@@ -241,7 +235,7 @@ const Voice = (() => {
     const entry = peers.get(id);
     if (!entry) return;
     peers.delete(id);
-    if (watched === entry) hideViewer();
+    watched.delete(entry);
     healthy(entry);
     engine?.forget(id);
     entry.pc.close();
@@ -252,7 +246,7 @@ const Voice = (() => {
   function stop() {
     generation++;
     joinedAt = 0;
-    hideViewer(false);
+    watched.clear();
     if (room) {
       emit('leave');
       effect('leave', user);
@@ -467,7 +461,7 @@ const Voice = (() => {
       user: msg.user,
       seen: Date.now(),
       joinedAt: Date.now(),
-      subscribed: msg.watching === KumoStore.id,
+      subscribed: wanted(msg.watching),
       queue: [],
       muted: msg.muted,
       deaf: msg.deaf,
@@ -486,7 +480,7 @@ const Voice = (() => {
       if (e.track.kind === 'video') {
         peer.track = e.track;
         e.track.onended = () => {
-          if (watched === peer) hideViewer();
+          watched.delete(peer);
           onChange();
         };
         onChange();
@@ -546,13 +540,13 @@ const Voice = (() => {
       const { pc, queue } = peer;
       peer.seen = Date.now();
       if (msg.kind === 'ping') {
-        if (peer.subscribed !== (msg.watching === KumoStore.id)) {
-          peer.subscribed = msg.watching === KumoStore.id;
+        if (peer.subscribed !== wanted(msg.watching)) {
+          peer.subscribed = wanted(msg.watching);
           sendDisplay(peer);
         }
         if (peer.muted !== msg.muted || peer.deaf !== msg.deaf || peer.streaming !== !!msg.streaming) {
           peer.streaming = !!msg.streaming;
-          if (!peer.streaming && watched === peer) hideViewer();
+          if (!peer.streaming) watched.delete(peer);
           peer.muted = msg.muted;
           peer.deaf = msg.deaf;
           mix();

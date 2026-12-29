@@ -389,5 +389,5 @@ $('#forgot').onclick = () =>
     $('#auth-error').textContent = e.message;
   });
 dialog.addEventListener('close', () => {
-  if (!dialog.open) dialog.replaceChildren();
+  KumoMouvements.vider(dialog);
 });

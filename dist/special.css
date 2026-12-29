@@ -103,6 +103,99 @@
     opacity: 1;
   }
 }
+/* Mouvements en quatre images : chacune son tour, d'un coup. */
+.px-q {
+  opacity: 0;
+}
+.px-q:first-child {
+  opacity: 1;
+}
+.kv .ks-nuage {
+  --quart: 0.26s;
+}
+.kv .ks-nuage[data-pose='tourne'] {
+  --quart: 0.1s;
+}
+.kv .ks-nuage:is([data-pose='jongle'], [data-pose='ko']) {
+  --quart: 0.16s;
+}
+.kv .ks-nuage:is([data-pose='mange'], [data-pose='gomme'], [data-pose='etire']) {
+  --quart: 0.55s;
+}
+.kv .ks-nuage[data-pose='eternue'] {
+  --quart: 0.42s;
+}
+.kv .ks-nuage[data-pose='lit'] {
+  --quart: 0.9s;
+}
+.kv .px-q {
+  opacity: 0;
+  animation: px-q calc(var(--quart) * 4) calc(var(--quart) * (var(--i) - 4)) step-end infinite;
+}
+@keyframes px-q {
+  0% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+.ks-grain {
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+}
+.ks-vole {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  animation: ks-vole 0.6s steps(6) both;
+}
+.ks-vole svg {
+  display: block;
+  width: 100%;
+}
+.ks-poussiere {
+  width: 9px;
+  height: 9px;
+  background: #e6eeff;
+  box-shadow: 0 0 0 3px #5474d666;
+}
+@keyframes ks-vole {
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.5);
+  }
+}
+.ks-ko {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 3;
+}
+.ks-astuce {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+}
+.ks-astuce svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.ks-astuce b {
+  white-space: nowrap;
+  color: var(--white);
+}
 /* Les z restent lisibles quand le dessin est retourné. */
 .ks-chat[data-sens='-1'] .px-zzz {
   transform: translateX(53px) scaleX(-1);

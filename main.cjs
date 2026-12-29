@@ -457,11 +457,11 @@ if (!app.requestSingleInstanceLock()) {
       ses.setPermissionCheckHandler(
         (page, permission, origin, details) =>
           trusted(page) &&
-          (['display-capture', 'notifications'].includes(permission) || (permission === 'media' && details.mediaType === 'audio')),
+          (['display-capture', 'fullscreen', 'notifications'].includes(permission) || (permission === 'media' && details.mediaType === 'audio')),
       );
       ses.setPermissionRequestHandler((page, permission, done, details) => {
         // Notifications : réservées à la page de Kumo, connectée. Le réglage est dans Kumo.
-        if (['display-capture', 'notifications'].includes(permission)) return done(trusted(page));
+        if (['display-capture', 'fullscreen', 'notifications'].includes(permission)) return done(trusted(page));
         if (
           !trusted(page) ||
           permission !== 'media' ||

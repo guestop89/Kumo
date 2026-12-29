@@ -152,7 +152,9 @@ const KumoRoom = (() => {
   function open(id = Voice.room) {
     const room = details(id);
     if (!room) return;
-    modal(room.name, `<div data-kr-panel="${esc(id)}"></div>`, 'kr-window');
+    modal(room.name, `<div class="kr-scene" hidden></div><div data-kr-panel="${esc(id)}"></div>`, 'kr-window');
+    hidden.clear();
+    big = null;
     // Nom de salon ou de membre : jamais traduit.
     dialog.querySelector('h2').setAttribute('translate', 'no');
     sync();
@@ -180,6 +182,61 @@ const KumoRoom = (() => {
     dialog.querySelector('[data-kr-done]').onclick = () => back && details(room.id) ? open(room.id) : dialog.close();
     if (manage) dialog.querySelector('[data-kr-moderate]').onclick = () => KumoVoiceControls.controls(room.s.id, id);
   }
+  // ---- Les partages : autant d'écrans que voulu côte à côte, ou un seul en grand et les autres en bande.
+  const hidden = new Set(); // partages fermés à la main
+  let big = null;
+  function watch(member) {
+    if (!(dialog.open && dialog.querySelector('[data-kr-panel]')?.dataset.krPanel === Voice.room)) open(Voice.room);
+    hidden.delete(member);
+    if (member != null && Voice.streams().length > 1) big = member;
+    sync();
+  }
+  function stage(room) {
+    const node = dialog.querySelector('.kr-scene');
+    if (!node) return;
+    const list = room.id === Voice.room ? Voice.streams() : [];
+    const shown = list.filter((s) => !hidden.has(s.user));
+    if (!shown.some((s) => s.user === big)) big = null;
+    Voice.look(shown.filter((s) => !s.own).map((s) => s.user));
+    for (const el of [...node.children]) if (!shown.some((s) => String(s.user) === el.dataset.user)) el.remove();
+    for (const s of shown) {
+      let el = [...node.children].find((x) => x.dataset.user === String(s.user));
+      if (!el) {
+        el = document.createElement('figure');
+        el.dataset.user = s.user;
+        const name = person(s.user)?.name || '';
+        const tool = (act, glyph, label) => `<button type="button" class="icon" data-kr-ecran="${act}" title="${esc(tr(label))}" aria-label="${esc(tr(label))}">${icon(glyph, 17)}</button>`;
+        el.innerHTML = `<video playsinline muted autoplay></video><figcaption><b class="kr-live">LIVE</b><span class="cut" translate="no">${esc(name)}</span>
+          ${s.own ? tool('change', 'Monitor', 'Partager autre chose') : ''}${tool('grand', 'TvMinimalPlay', 'Mettre en grand')}${tool('plein', 'Expand', 'Plein écran')}${tool('fermer', 'X', s.own ? 'Arrêter le partage' : 'Fermer')}</figcaption>`;
+        node.append(el);
+      }
+      const video = el.querySelector('video');
+      if (video.srcObject?.getVideoTracks()[0] !== s.track) {
+        video.srcObject = new MediaStream([s.track]);
+        video.play().catch(() => {});
+      }
+      el.classList.toggle('kr-grand', big === s.user);
+    }
+    node.hidden = !shown.length;
+    node.dataset.count = shown.length;
+    node.classList.toggle('kr-un-grand', big !== null && shown.length > 1);
+    dialog.classList.toggle('kr-large', shown.length > 0);
+  }
+  document.addEventListener('click', (e) => {
+    const frame = e.target.closest?.('.kr-scene figure');
+    if (!frame) return;
+    const act = e.target.closest('[data-kr-ecran]')?.dataset.krEcran || 'grand',
+      user = Number(frame.dataset.user);
+    if (act === 'plein') return void frame.querySelector('video').requestFullscreen?.().catch(() => {});
+    if (act === 'change') return typeof KumoBureau !== 'undefined' ? KumoBureau.toggleShare(true, true) : Voice.share(true);
+    if (act === 'fermer') {
+      if (user === who) return void Voice.share();
+      hidden.add(user);
+    } else big = big === user ? null : user;
+    sync();
+  });
+  // Page fermée : plus personne n'envoie d'image pour rien.
+  document.addEventListener('close', (e) => e.target === dialog && Voice.look([]), true);
   // Update only on real state changes so a roster heartbeat cannot interrupt a tap.
   function replace(node, html) {
     const key = html.replace(/(<time [^>]+>)[0-9:]+/g, '$1');
@@ -202,6 +259,7 @@ const KumoRoom = (() => {
       else {
         dialog.querySelector('h2').textContent = room.name;
         replace(node, panel(room));
+        stage(room);
       }
     }
     arrivals();
@@ -241,7 +299,7 @@ const KumoRoom = (() => {
     if (!b.hasAttribute('data-kr-watch')) return;
     const user = Number(b.dataset.krWatch);
     if (user === who) return dialog.querySelector('[data-ka-screen]')?.click();
-    if (id === Voice.room) return Voice.watch(user);
+    if (id === Voice.room) return watch(user);
     // Joining shares microphone audio. Require the explicit Join action first.
     const join = panel.querySelector('[data-act="connect"], [data-kr-call]');
     if (join) {
@@ -257,5 +315,5 @@ const KumoRoom = (() => {
   });
   window.addEventListener('kumo-roster', refresh);
   window.addEventListener('kumo-voice', sync);
-  return { open, rows, timer, sync, details };
+  return { open, watch, rows, timer, sync, details };
 })();

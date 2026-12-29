@@ -366,7 +366,6 @@ const KumoActivity = (() => {
       $('#friends').innerHTML = `<div id="ka-page">
         ${KumoProgress.switcher()}
         <div id="pr-levels"></div>
-        <div id="pr-cinema" hidden></div>
         <div id="pr-stats" hidden>
         <section id="st-board"></section>
         <section id="pr-shelves"></section>

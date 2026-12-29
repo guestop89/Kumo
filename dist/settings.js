@@ -448,7 +448,6 @@ const KumoSettings = (() => {
             'Au prochain appel',
             toggle('muteJoin', 'Rejoindre avec le micro coupé') +
               toggle('echo', 'Annulation de l’écho') +
-              toggle('noise', 'Suppression du bruit') +
               toggle('gain', 'Ajustement automatique du micro'),
           ) +
           intro('Le traitement audio dépend des fonctions prises en charge par ton appareil.')
@@ -810,7 +809,7 @@ const KumoSettings = (() => {
   });
   pane.addEventListener('close', () => {
     if (!pane.open) {
-      pane.replaceChildren();
+      KumoMouvements.vider(pane);
       dirty = false;
       seq++;
       draftMedia = {};

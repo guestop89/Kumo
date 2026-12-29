@@ -1,5 +1,5 @@
 'use strict';
-// Salle de jeux : l'entrée dans le mur, trois niches, et Blockrun, un puzzle de nuages sur 8 × 8.
+// Salle de jeux : l'entrée dans le mur, trois niches, et Blockrun, un puzzle de nuages sur 8 × 8. Snake vit dans snake.js.
 // Les règles sont dans jeux-model.js. Ici : dessin, gestes, sons et panneaux. Tout reste sur l'appareil.
 const KumoJeux = (() => {
   const M = KumoJeuxModel,
@@ -479,8 +479,10 @@ const KumoJeux = (() => {
           <li class="jx-niche jx-ouverte">${arch(300, 360, 3)}<div class="jx-fond">${pebble}<canvas class="jx-vitrine" width="440" height="440" aria-hidden="true"></canvas></div>
             <div class="jx-carte"><strong>Blockrun</strong><p>${esc(t('Pose les nuages, complète une ligne et le ciel se dégage.'))}</p>
             <button type="button" class="jx-jouer" data-jx="jouer"></button></div></li>
+          <li class="jx-niche jx-ouverte">${arch(300, 360, 9)}<div class="jx-fond">${pebble}<canvas class="sn-vitrine" width="88" height="88" aria-hidden="true"></canvas></div>
+            <div class="jx-carte"><strong>Snake</strong><p>${esc(t('Mange des pommes, allonge-toi, ne te mords pas. Avec un mode infini.'))}</p>
+            <button type="button" class="jx-jouer" data-jx="snake">${esc(t('Jouer'))}</button></div></li>
           ${soon('Mémoire d’étoiles', 'memoire', plank(150, -13, '#8f6846') + plank(196, 9, '#a67c53') + plank(254, -4, '#7f5b3d'), eyes + '<b class="jx-astre">✦</b><b class="jx-astre">✦</b><b class="jx-astre">✦</b>')}
-          ${soon('Course de gouttes', 'gouttes', plank(142, 8, '#a67c53') + plank(200, -16, '#87623f') + plank(248, 5, '#94703f'), `<span class="jx-goutte">${eyes}</span>`)}
         </ul>
       </section>
       <section class="jx-jeu" aria-label="Blockrun" hidden>
@@ -501,6 +503,7 @@ const KumoJeux = (() => {
           <button type="button" data-jx="partager">${icon('Send', 18)}<span>${esc(t('Partager mon score'))}</span></button>
         </div>
       </section>
+      <section class="jx-jeu sn" aria-label="Snake" hidden></section>
       <div class="jx-feuille" role="dialog" aria-modal="true" aria-labelledby="jx-feuille-titre" hidden><div class="jx-page"></div></div>
       <p class="jx-avis" aria-hidden="true"></p><p class="jx-voix" role="status"></p>`;
   }
@@ -550,6 +553,7 @@ const KumoJeux = (() => {
     else box.classList.add('vue');
   }
   function escape() {
+    if (KumoSnake.active) return toRoom();
     if (entering) return entering();
     if (drag) return dropBack();
     if (!q('.jx-feuille').hidden) return closeSheet();
@@ -569,6 +573,7 @@ const KumoJeux = (() => {
   }
   function cleanup() {
     save();
+    KumoSnake.unmount();
     entering?.();
     cancelAnimationFrame(frame);
     clearTimeout(quiet);
@@ -734,14 +739,33 @@ const KumoJeux = (() => {
     for (const [id, x, y, color] of lay)
       drawShape(c, skin, { s: id, c: color }, 20 + x * s, y * s, s, s, 1);
     c.restore();
+    KumoSnake.showcase(q('.sn-vitrine'));
   }
   function playLabel() {
     const saved = memory.games[memory.mode];
     q('[data-jx=jouer]').textContent = t(saved && !saved.over && saved.moves ? 'Reprendre la partie' : 'Jouer');
   }
+  function toSnake() {
+    q('.jx-salle').hidden = true;
+    const node = q('.sn');
+    node.hidden = false;
+    KumoSnake.mount(node, { key: slotKey, tool, notes, say, moving, level, share: send });
+    refreshSound();
+    if (moving()) node.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' });
+  }
+  function refreshSound() {
+    for (const b of box.querySelectorAll('[data-jx=son]')) {
+      const label = t(memory.muted ? 'Activer les sons' : 'Couper les sons');
+      b.innerHTML = icon(memory.muted ? 'VolumeX' : 'Volume2', 20);
+      b.title = label;
+      b.setAttribute('aria-label', label);
+    }
+  }
   function toRoom() {
+    KumoSnake.unmount();
+    q('.sn').hidden = true;
     save();
-    dropBack();
+    if (g) dropBack();
     q('.jx-jeu').hidden = true;
     q('.jx-salle').hidden = false;
     playLabel();
@@ -1559,6 +1583,9 @@ const KumoJeux = (() => {
   function share() {
     const mode = t(modes.find(([id]) => id === g.mode)[1]);
     const text = tr('{jeu}, {mode} : {score} points, {lines}, meilleur combo ×{n}.', { jeu: 'Blockrun', mode, score: number(g.score), lines: lineText(g.lines), n: g.top });
+    send(text);
+  }
+  function send(text) {
     if (home() || draft.disabled || draft.readOnly || !draft.offsetParent) return hint(t('Ouvre d’abord une discussion, puis reviens partager ton score.'));
     hideSheet();
     leave(() => {
@@ -1583,6 +1610,7 @@ const KumoJeux = (() => {
     const act = {
       fermer: () => leave(),
       jouer: toGame,
+      snake: toSnake,
       retour() {
         hideSheet();
         toRoom();
@@ -1590,7 +1618,8 @@ const KumoJeux = (() => {
       son() {
         memory.muted = !memory.muted;
         save();
-        refresh();
+        if (g) refresh();
+        refreshSound();
         if (!memory.muted) sounds.lines(1, 1);
       },
       habits: wardrobe,
