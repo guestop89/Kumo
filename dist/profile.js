@@ -93,6 +93,7 @@ const KumoProfile = (() => {
           }</div>
           ${preview ? '' : `<div data-vx-card="${p.id}"></div>`}
           ${kit().badges(p)}
+          ${preview ? '' : `<div class="pc-direct" data-detail-id="${p.id}">${KumoActivity.detail(p)}</div>${KumoDehors.links(p)}`}
           ${preview ? '' : `<div class="pc-acts">${own ? `<button type="button" class="secondary compact" data-pc="settings">${icon('Pencil', 15)}${t('Modifier le profil')}</button>` : KumoFriends.buttons(p)}${KumoFounder.allowed() && !own ? `<button type="button" class="secondary compact" data-pc="manage">${icon('Shield', 16)}${t('Modérer')}</button>` : ''}</div>`}
           ${p.bio ? `<p class="pc-bio">${esc(p.bio)}</p>` : ''}
           ${preview ? '' : facts(p) + note(p)}

@@ -55,13 +55,30 @@ function savedServer() {
 const connected = (id) => cloudPages.has(id) && !!cloud.profile(id);
 
 const bureau = require('./bureau.cjs');
+// Ozone sélectionne son backend avant le chargement du script principal.
+// Réutiliser le même processus conserve le montage de l’AppImage.
+if (bureau.forceX11(path.join(app.getPath('userData'), 'bureau.json'))) {
+  const args = [...process.argv.slice(1), '--ozone-platform=x11'];
+  if (typeof process.execve === 'function')
+    process.execve(process.execPath, [process.execPath, ...args], { ...process.env });
+  else {
+    app.relaunch({ args });
+    app.exit(0);
+    return;
+  }
+}
+const xwayland = process.platform === 'linux' && !!process.env.WAYLAND_DISPLAY &&
+  app.commandLine.getSwitchValue('ozone-platform') === 'x11';
+let small;
+// Les petites fenêtres (messages, vocal par-dessus les jeux) ne comptent pas comme des fenêtres de Kumo.
+const mains = () => BrowserWindow.getAllWindows().filter((w) => !small?.has(w));
 // Toutes les fenêtres de Kumo reçoivent la demande ; seule celle qui est en vocal y répond.
 const tell = (event) => {
   for (const w of BrowserWindow.getAllWindows())
     if (!w.isDestroyed() && w.webContents.getURL() === entry) w.webContents.send('kumo:event', event);
 };
 function reveal() {
-  const view = BrowserWindow.getAllWindows()[0];
+  const view = mains()[0];
   if (!view) return newWindow();
   if (view.isMinimized()) view.restore();
   view.show();
@@ -191,6 +208,16 @@ async function installBridge() {
         : null;
     });
   }
+  // Jeu en cours, pour le profil et pour l'affichage par-dessus les jeux. Rien ne quitte l'appareil d'ici.
+  let gamePoll = { time: 0 };
+  ipcMain.handle('kumo:game', async (event, titles, art) => {
+    if (!checked(event) || gate.locked() || !(connected(event.sender.id) || service.has(event.sender.id))) return null;
+    const custom = Array.isArray(titles) ? titles.slice(0, 12) : [],
+      config = JSON.stringify(custom);
+    if (gamePoll.config !== config || Date.now() - gamePoll.time > 4000) gamePoll = { time: Date.now(), config, result: media.gameInfo(process.platform, undefined, custom) };
+    const info = await gamePoll.result;
+    return info?.title ? { title: info.title, art: art === true ? await media.gameArt(info, require('electron').nativeImage) : '' } : null;
+  });
   ipcMain.handle('kumo:smtp', async (event, operation, config) => {
     if (gate.locked() || !checked(event) || !service.isFounder(event.sender.id))
       return { error: 'Réservé au fondateur.' };
@@ -354,7 +381,7 @@ function newWindow(local = false) {
     icon: path.join(__dirname, 'kumo.png'),
     width: 1400,
     height: 900,
-    ...(BrowserWindow.getAllWindows().length ? {} : desk.bounds()),
+    ...(mains().length ? {} : desk.bounds()),
     minWidth: 375,
     minHeight: 460,
     show: false,
@@ -373,6 +400,7 @@ function newWindow(local = false) {
     },
   });
   desk.attach(view);
+  view.once('closed', () => mains().some((w) => w !== view) || small.clear());
   const page = view.webContents;
   const sessionId = page.id;
   if (!local) cloudPages.add(sessionId);
@@ -382,7 +410,10 @@ function newWindow(local = false) {
     service.logout(sessionId);
     if (sessionId === hostWindow) stopSharing();
   });
-  page.setWindowOpenHandler(({ url }) => {
+  page.setWindowOpenHandler((details) => {
+    const { url } = details;
+    const allowed = page.getURL() === entry && small.handler(details);
+    if (allowed) return allowed;
     try {
       const link = new URL(url);
       if (['https:', 'http:'].includes(link.protocol)) {
@@ -391,12 +422,16 @@ function newWindow(local = false) {
     } catch {}
     return { action: 'deny' };
   });
+  page.on('did-create-window', (child, details) => small.adopt(child, details));
   page.on('will-navigate', (event, url) => {
     if (url !== entry) event.preventDefault();
   });
   page.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || !input.control || input.alt || input.isAutoRepeat) return;
-    if (input.key.toLowerCase() === 'n') {
+    if (['+', '=', '-', '0'].includes(input.key)) {
+      event.preventDefault();
+      page.setZoomLevel(input.key === '0' ? 0 : Math.max(-3, Math.min(5, page.getZoomLevel() + (input.key === '-' ? -0.5 : 0.5))));
+    } else if (input.key.toLowerCase() === 'n') {
       event.preventDefault();
       newWindow();
     } else if (input.key.toLowerCase() === 'w') {
@@ -408,7 +443,7 @@ function newWindow(local = false) {
     }
   });
   // Lancé avec l'ordinateur : Kumo démarre rangé près de l'horloge.
-  const discreet = desk.hidden(process.argv) && BrowserWindow.getAllWindows().length === 1;
+  const discreet = desk.hidden(process.argv) && mains().length === 1;
   view.once('ready-to-show', () => !discreet && view.show());
   view.loadFile(index).catch((err) => {
     dialog.showErrorBox('Kumo', 'Impossible de charger la conversation.\n' + err.message);
@@ -429,7 +464,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
-    desk = bureau.create({ electron: require('electron'), root: __dirname, send: tell, reveal, windows: () => BrowserWindow.getAllWindows() });
+    small = require('./fenetres.cjs').create(require('electron'));
+    desk = bureau.create({ electron: require('electron'), root: __dirname, send: tell, reveal, windows: mains, small, xwayland });
     desk.start();
     await installBridge();
     Menu.setApplicationMenu(null);
@@ -457,7 +493,7 @@ if (!app.requestSingleInstanceLock()) {
       ses.setPermissionCheckHandler(
         (page, permission, origin, details) =>
           trusted(page) &&
-          (['display-capture', 'fullscreen', 'notifications'].includes(permission) || (permission === 'media' && details.mediaType === 'audio')),
+          (['display-capture', 'fullscreen', 'notifications'].includes(permission) || (permission === 'media' && ['audio', 'video'].includes(details.mediaType))),
       );
       ses.setPermissionRequestHandler((page, permission, done, details) => {
         // Notifications : réservées à la page de Kumo, connectée. Le réglage est dans Kumo.
@@ -466,11 +502,12 @@ if (!app.requestSingleInstanceLock()) {
           !trusted(page) ||
           permission !== 'media' ||
           details.mediaTypes?.length !== 1 ||
-          details.mediaTypes[0] !== 'audio'
+          !['audio', 'video'].includes(details.mediaTypes[0])
         ) {
           return done(false);
         }
-        // Le micro est accordé d'office à la page de Kumo connectée, et à elle seule :
+        // Micro et caméra sont accordés d'office à la page de Kumo connectée, et à elle seule. La caméra
+        // ne s'ouvre que sur un clic dans un vocal. Le micro :
         // il ne s'ouvre que quand la personne entre en vocal, enregistre ou teste son micro.
         done(true);
       });

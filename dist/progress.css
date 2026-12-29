@@ -877,3 +877,26 @@
     transform: translateY(-4px);
   }
 }
+
+/* Badges : la rareté se lit dans le métal, puis dans la lueur */
+.pr-coin { overflow: visible; }
+.pf-r1 { --rare: #c98f66; }
+.pf-r2 { --rare: #b9c6d8; }
+.pf-r3 { --rare: #f0bd45; }
+.pf-r4 { --rare: #b08bff; }
+.pf-r5 { --rare: #3fdcae; }
+.pr-badge .pr-r4, .pf-medal .pr-r4 { filter: drop-shadow(0 0 5px #9d7bffaa); }
+.pr-badge .pr-r5, .pf-medal .pr-r5 { filter: drop-shadow(0 0 5px #35d0a0aa); }
+.pf-rarete {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 720;
+  color: var(--rare);
+  background: color-mix(in srgb, var(--rare) 16%, transparent);
+}
+.pf-gallery .pf-shelf button:not(.locked) { border-color: color-mix(in srgb, var(--rare) 45%, transparent); }
+.pf-gallery .pf-shelf button:not(.locked):is(:hover, [aria-pressed='true']) { border-color: var(--rare); box-shadow: inset 0 0 0 1px var(--rare); }
+.pf-gallery [data-star] { margin: 4px auto 10px; }
+.pf-gallery [data-star][aria-pressed='true'] svg { fill: currentColor; }

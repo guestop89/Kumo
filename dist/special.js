@@ -26,9 +26,13 @@ const KumoSpecial = (() => {
     ['glitch', 'Glitché'],
     ['pixel', 'Pixel'],
     ['etoile', 'Étoile filante'],
-    ['patte', 'Patte'],
-    ['bulle', 'Bulle'],
+    ['sandy', 'Sandy'],
+    ['encre', 'Encre vivante'],
+    ['constel', 'Constellation'],
   ];
+  // Couleurs du curseur pixel : haut et bas du dégradé
+  const inks = { rose: ['#ffd3ec', '#ff6fb5'], azur: ['#d3f1ff', '#3f9dff'], menthe: ['#dcffe9', '#2fcf8d'], or: ['#fff6c9', '#ffb422'], corail: ['#ffe0d0', '#ff6a4d'], violet: ['#eadcff', '#8a5cff'], neige: ['#ffffff', '#c3cde6'], nuit: ['#7c86b8', '#262c52'] };
+  const rainbow = ['#ff5f6d', '#ff9f43', '#ffe14a', '#4be38a', '#3fc8ff', '#6f7bff', '#d76bff'];
   const paces = { discrete: 'Discrète', normale: 'Normale', bavarde: 'Bavarde' };
   // Un accessoire par palier de niveau, porté par le chat ou par le nuage.
   const gifts = [
@@ -67,23 +71,25 @@ const KumoSpecial = (() => {
   ];
   const base = {
     cat: false, name: '', coat: 'roux', size: 100, speed: 100, catWear: '',
-    cursor: '', force: 60, calm: false,
-    cloud: false, pace: 'normale', talk: true, cloudWear: '', cloudTint: '', cloudTrail: '', ko: 0,
+    cursor: '', force: 60, calm: false, pixel: 'rose', arc: true,
+    cloud: false, pace: 'normale', talk: true, cloudWear: '', cloudTint: '', cloudTrail: '', ko: 0, love: 0,
   };
   function clean(raw) {
     const v = { ...base };
     if (!raw || typeof raw !== 'object') return v;
-    for (const k of ['cat', 'calm', 'cloud', 'talk']) if (typeof raw[k] === 'boolean') v[k] = raw[k];
+    for (const k of ['cat', 'calm', 'arc', 'cloud', 'talk']) if (typeof raw[k] === 'boolean') v[k] = raw[k];
     for (const [k, min, max] of [['size', 70, 150], ['speed', 50, 160], ['force', 10, 100]])
       if (Number.isFinite(raw[k])) v[k] = clamp(Math.round(raw[k]), min, max);
     if (typeof raw.name === 'string') v.name = raw.name.slice(0, 16);
     if (Object.hasOwn(coats, raw.coat)) v.coat = raw.coat;
     if (Object.hasOwn(paces, raw.pace)) v.pace = raw.pace;
     if (cursors.some(([id]) => id === raw.cursor)) v.cursor = raw.cursor;
+    if (Object.hasOwn(inks, raw.pixel)) v.pixel = raw.pixel;
     for (const k of ['catWear', 'cloudWear']) if (gifts.some((g) => g.id === raw[k])) v[k] = raw[k];
     if (tints.some((g) => g.id === raw.cloudTint)) v.cloudTint = raw.cloudTint;
     if (trails.some((g) => g.id === raw.cloudTrail)) v.cloudTrail = raw.cloudTrail;
     if (Number.isInteger(raw.ko) && raw.ko > 0) v.ko = Math.min(raw.ko, 1e6);
+    if (Number.isInteger(raw.love) && raw.love > 0) v.love = Math.min(raw.love, 1e6);
     return v;
   }
   let set;
@@ -486,11 +492,24 @@ const KumoSpecial = (() => {
     pris: ['Hé, ça chatouille !', 'Je vole !'],
     atchoum: ['Atchoum !'],
     retour: ['Même pas mal !', 'Encore !', 'J’ai vu des étoiles…'],
+    calin: ['Hihi !', 'Encore un câlin ?', 'Je t’aime bien, toi.'],
+    miam: ['Miam !', 'C’est mon préféré !', 'Tu en veux un bout ?'],
+    balle: ['Je l’ai !', 'Tu relances ?'],
+    papote: ['Tu travailles trop, non ?', 'Mon rêve ? Pleuvoir des bonbons.', 'Il fait bon ici.', 'J’ai croisé une montgolfière hier.', 'Tu connais la salle de jeux, en haut à droite ?', 'Un nuage, ça ne ronfle pas. Enfin, presque.', 'Je garde ta place si tu pars.'],
+    dodo: ['Bonne nuit…', 'Cinq minutes, promis.'],
+    reveil: ['Hein ? Quoi ? Je ne dormais pas !'],
+    maison: ['À tout à l’heure !'],
+    papillon: ['Un papillon !', 'Attends-moi !'],
+    cachecache: ['Coucou, je suis là !'],
   };
   const hobbies = [
     ['salut', 'clin', 1800], ['fete', 'heureux', 1300], ['tourne', 'heureux', 1600], ['eternue', 'bouche', 1700], ['gomme', 'normal', 3200],
     ['mange', 'heureux', 3600], ['etire', 'dort', 2400], ['yoyo', 'heureux', 4000], ['lit', 'lecture', 6500], ['jongle', 'heureux', 4200],
+    ['guitare', 'heureux', 5200], ['peche', 'normal', 5600], ['parapluie', 'heureux', 4400], ['bulles', 'bouche', 4200], ['ballon', 'heureux', 4200], ['muscle', 'effort', 3800],
+    ['fantome', 'surpris', 4200], ['robot', 'normal', 3600], ['cache', 'normal', 4400], ['colere', 'effort', 3000], ['arcenciel', 'bouche', 3600], ['photo', 'clin', 3200], ['console', 'lecture', 5600], ['cafe', 'heureux', 4600],
   ];
+  // Rares et plus grands : au plus un toutes les trois minutes, et seulement s'il est déjà là.
+  const scenes = ['papillon', 'envol', 'cachecache', 'pluie', 'etoiles'];
   const rests = { discrete: [240, 480], normale: [70, 160], bavarde: [12, 30] };
   const stays = { discrete: 2, normale: 4, bavarde: 8 };
   const cloud = {
@@ -504,6 +523,11 @@ const KumoSpecial = (() => {
       Object.assign(this, { on: true, mode: 'dehors', until: now() + 1600, plan: [], dir: -1, x: innerWidth + 80, y: innerHeight, said: 0 });
       this.el.hidden = true;
       this.el.onpointerdown = (e) => this.grab(e);
+      this.el.oncontextmenu = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.pointerType !== 'touch') this.menu(e.clientX, e.clientY);
+      };
       actors.add(this);
       wake();
     },
@@ -511,6 +535,8 @@ const KumoSpecial = (() => {
       this.on = false;
       actors.delete(this);
       this.el?.remove();
+      this.ball?.remove();
+      closeMenu();
       this.hush();
     },
     dress() {
@@ -626,6 +652,10 @@ const KumoSpecial = (() => {
         this.say('nuit');
         return this.act('dort', 'dort', rand(14000, 26000));
       }
+      if (now() - (this.grand || 0) > 180000 && Math.random() < 0.3) {
+        this.grand = now();
+        return this.show(pick(scenes.filter((x) => x !== this.lastScene)));
+      }
       const roll = Math.random();
       if (roll < 0.24) {
         this.act('assis', 'normal', rand(4000, 8000));
@@ -641,6 +671,142 @@ const KumoSpecial = (() => {
       if (roll < 0.92) return this.act('dort', 'dort', rand(6000, 12000));
       this.act('debout', 'normal', rand(1600, 3200));
       this.say('calme');
+    },
+    // ---- Grandes scènes
+    show(id) {
+      this.lastScene = id;
+      if (id === 'papillon') {
+        const r = this.range(), side = this.x < (r.left + r.right) / 2 ? 1 : -1;
+        const goal = clamp(this.x + side * rand(220, 460), r.left, r.right);
+        const fly = this.prop('ks-papillon', KumoPixels.toy('papillon'), this.x + side * 60, this.y - this.size * 0.9);
+        const ms = Math.max(1600, (Math.abs(goal - this.x) / 52) * 1000 + 700);
+        const steps = Array.from({ length: 13 }, (_, i) => ({ transform: `translate(${((goal - this.x) * i) / 12}px,${Math.sin(i * 1.9) * 24 - (i > 10 ? (i - 10) * 60 : 0)}px)` }));
+        fly.animate(steps, { duration: ms, easing: 'linear', fill: 'forwards' });
+        setTimeout(() => fly.remove(), ms + 60);
+        this.say('papillon', true);
+        return this.walkTo(goal, 'joie');
+      }
+      if (id === 'envol') {
+        // Un ballon l'emporte, puis il redescend doucement.
+        this.mode = 'envol';
+        this.x0 = this.x;
+        this.look('ballon', 'heureux');
+        return;
+      }
+      if (id === 'cachecache') {
+        const r = this.range(), side = r.side || (this.x > innerWidth / 2 ? 1 : -1);
+        this.hunt = true;
+        return this.walkTo(side > 0 ? innerWidth + this.size : -this.size, 'cache');
+      }
+      const kind = id === 'pluie' ? pick(['bonbon', 'goutte']) : 'etoile';
+      for (let i = 0; i < 16; i++) {
+        const el = this.prop('ks-chute', KumoPixels.toy(kind, i), clamp(this.x + rand(-190, 190), 10, innerWidth - 20), this.y - this.size * rand(2.2, 3.4));
+        el.animate([{ opacity: 0, transform: 'translateY(-20px)' }, { opacity: 1, offset: 0.15 }, { opacity: 1, transform: `translateY(${this.size * 2.4}px) rotate(${rand(-90, 90)}deg)`, offset: 0.85 }, { opacity: 0, transform: `translateY(${this.size * 2.5}px)` }], { duration: rand(1300, 2100), delay: i * 110, fill: 'both', easing: 'ease-in' }).onfinish = () => el.remove();
+      }
+      this.act(id === 'pluie' ? 'parapluie' : 'fete', 'heureux', 3800);
+    },
+    prop(cls, html, x, y) {
+      const el = document.createElement('i');
+      el.className = 'ks-objet ' + cls;
+      el.innerHTML = html;
+      el.style.left = Math.round(x) + 'px';
+      el.style.top = Math.round(y) + 'px';
+      ground().append(el);
+      return el;
+    },
+    // ---- Menu du clic droit, ou appui long au doigt
+    menu(x, y) {
+      closeMenu();
+      const asleep = this.svg.dataset.pose === 'dort';
+      const list = [['calin', '♥', 'Un câlin'], ['cookie', '', 'Donner un cookie'], ['balle', '', 'Lancer la balle'], ['danse', '', 'Danser'], ['parler', '', 'Papoter'], ['air', '', 'Le lancer en l’air'], ['tour', '', 'Fais-moi un tour !'], ['dodo', '', asleep ? 'Le réveiller' : 'Au dodo'], ['habits', '', 'L’habiller'], ['maison', '', 'Rentre à la maison']];
+      const glyphs = { calin: 'Heart', cookie: 'Star', balle: 'Gamepad2', danse: 'Music', parler: 'MessageCircle', air: 'Send', tour: 'Sparkles', dodo: 'Cloud', habits: 'Palette', maison: 'House' };
+      const box = document.createElement('div');
+      box.id = 'ks-menu';
+      box.setAttribute('role', 'menu');
+      box.setAttribute('aria-label', t('Petit nuage'));
+      const hearts = Math.min(5, Math.floor(Math.sqrt(set.love / 3)));
+      box.innerHTML = `<header><strong>${esc(t('Petit nuage'))}</strong><span role="img" aria-label="${esc(fill('Amitié : {n} sur 5', { n: hearts }))}" title="${esc(fill('Amitié : {n} sur 5', { n: hearts }))}">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5 - hearts)}</i></span></header>` +
+        list.map(([id, , name]) => `<button type="button" role="menuitem" data-ks-fait="${id}">${icon(glyphs[id], 17)}<span>${esc(t(name))}</span></button>`).join('');
+      document.body.append(box);
+      if (box.showPopover) (box.popover = 'manual'), box.showPopover();
+      const r = box.getBoundingClientRect();
+      box.style.left = clamp(x, 8, innerWidth - r.width - 8) + 'px';
+      box.style.top = clamp(y - r.height - 44, 8, innerHeight - r.height - 8) + 'px';
+      box.querySelector('button').focus({ preventScroll: true });
+      box.onclick = (e) => {
+        const id = e.target.closest('[data-ks-fait]')?.dataset.ksFait;
+        if (!id) return;
+        closeMenu();
+        this.do(id);
+      };
+      box.onkeydown = (e) => {
+        const all = [...box.querySelectorAll('button')], at = all.indexOf(document.activeElement);
+        if (e.key === 'Escape') closeMenu();
+        else if (e.key === 'ArrowDown') all[(at + 1) % all.length].focus();
+        else if (e.key === 'ArrowUp') all[(at - 1 + all.length) % all.length].focus();
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      setTimeout(() => {
+        const out = (e) => {
+          if (box.contains(e.target)) return;
+          closeMenu();
+        };
+        document.addEventListener('pointerdown', out, { capture: true });
+        box.off = () => document.removeEventListener('pointerdown', out, { capture: true });
+      });
+    },
+    do(id) {
+      if (id === 'habits') return KumoSettings.open('special');
+      if (!moving() || ['ko', 'dehors', 'pris'].includes(this.mode)) return;
+      this.visits = Math.max(this.visits, 2);
+      if (['calin', 'cookie', 'balle', 'danse', 'parler', 'tour'].includes(id)) {
+        set.love++;
+        save();
+      }
+      if (id === 'calin') {
+        this.act('fete', 'heureux', 2200);
+        for (let i = 0; i < 5; i++) {
+          const el = this.prop('ks-coeur-vole', `<svg viewBox="0 0 7 7" shape-rendering="crispEdges">${KumoPixels.heart}</svg>`, this.x + rand(-34, 22), this.y - this.size * 0.9);
+          el.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: `translate(${rand(-10, 10)}px,-24px)`, offset: 0.4 }, { opacity: 0, transform: `translate(${rand(-20, 20)}px,-74px)` }], { duration: 1500, delay: i * 130, fill: 'both' }).onfinish = () => el.remove();
+        }
+        this.say('calin', true);
+      } else if (id === 'cookie') {
+        this.act('mange', 'heureux', 3600);
+        this.say('miam', true);
+      } else if (id === 'balle') {
+        const r = this.range(), side = this.x < (r.left + r.right) / 2 ? 1 : -1, goal = clamp(this.x + side * rand(200, 420), r.left, r.right);
+        this.ball?.remove();
+        this.ball = this.prop('ks-balle', KumoPixels.toy('balle'), goal - 9, this.floor(goal) - 18);
+        const back = this.x - goal;
+        this.ball.animate([{ transform: `translate(${back}px,-40px)` }, { transform: `translate(${back * 0.5}px,-150px) rotate(300deg)`, offset: 0.4 }, { transform: 'translate(0,0) rotate(620deg)', offset: 0.72 }, { transform: 'translate(0,-34px) rotate(700deg)', offset: 0.86 }, { transform: 'none' }], { duration: 1100, easing: 'ease-in-out' });
+        this.act('saute', 'surpris', 500);
+        this.fetch = goal;
+        this.until = now() + 700;
+        this.mode = 'guette';
+      } else if (id === 'danse') this.act('danse', 'heureux', 5200);
+      else if (id === 'parler') {
+        this.act('salut', 'heureux', 2600);
+        this.said = 0;
+        this.hush();
+        this.say('papote', true);
+      } else if (id === 'air') {
+        Object.assign(this, { mode: 'vol', vx: rand(-260, 260), v: -1080, dusted: 0, shocked: 0 });
+        this.look('vol', 'effort');
+      } else if (id === 'tour') this.show(pick(scenes));
+      else if (id === 'dodo') {
+        const asleep = this.svg.dataset.pose === 'dort';
+        this.said = 0;
+        this.act(asleep ? 'etire' : 'dort', asleep ? 'surpris' : 'dort', asleep ? 1800 : 45000);
+        this.say(asleep ? 'reveil' : 'dodo', true);
+      } else if (id === 'maison') {
+        const r = this.range(), side = r.side || (this.x > innerWidth / 2 ? 1 : -1);
+        this.said = 0;
+        this.say('maison', true);
+        this.walkTo(side > 0 ? innerWidth + this.size : -this.size, 'dehors');
+      }
+      wake();
     },
     step(time, dt) {
       if (!inside() || $('#app').hidden) {
@@ -678,16 +844,40 @@ const KumoSpecial = (() => {
         else this.walkTo(this.edge > 0 ? r.right - rand(20, 160) : r.left + rand(20, 160));
       }
       if (this.mode === 'vol') return this.fly(time, dt);
+      if (this.mode === 'guette') {
+        if (time < this.until) return this.until - time;
+        this.walkTo(this.fetch, 'balle');
+      }
+      if (this.mode === 'envol') {
+        this.y -= 62 * dt;
+        this.x = this.x0 + Math.sin(this.y / 46) * 14;
+        this.draw();
+        if (this.y > innerHeight * 0.3) return 0;
+        // Le ballon éclate : retour en parachute.
+        crumb(this.x, this.y - this.size);
+        thud(0.5);
+        this.x0 = this.x - Math.sin(this.y / 70) * 16;
+        this.soft = true;
+        this.mode = 'parachute';
+        this.look('parachute', 'surpris');
+      }
       if (this.mode === 'ko') {
         if (time < this.until) return this.until - time;
-        // Retour en parachute, encore sonné, quelque part au milieu.
+        // Retour : en parachute, accroché à un ballon, ou en tombant de tout là-haut.
         const r = this.range();
         this.x = clamp(innerWidth * rand(0.3, 0.7), r.left, r.right);
         this.y = -this.size * 0.4;
         this.x0 = this.x;
         this.el.hidden = false;
-        this.mode = 'parachute';
-        this.look('parachute', 'ko');
+        const way = pick(['parachute', 'parachute', 'ballon', 'tombe']);
+        this.soft = false;
+        if (way === 'tombe') {
+          Object.assign(this, { mode: 'tombe', v: 300, dizzy: true });
+          this.look('tombe', 'ko');
+        } else {
+          this.mode = 'parachute';
+          this.look(way, 'ko');
+        }
       }
       if (this.mode === 'parachute') {
         this.y += 135 * dt;
@@ -695,10 +885,11 @@ const KumoSpecial = (() => {
         const y = this.floor(clamp(this.x, 1, innerWidth - 1));
         if (this.y >= y) {
           this.y = y;
-          this.act('ko', 'ko', 2300);
+          if (this.soft) this.act('atterrit', 'heureux', 620);
+          else this.act('ko', 'ko', 2300);
           this.visits = Math.max(this.visits, 2);
           this.said = 0;
-          this.say('retour', true);
+          if (!this.soft) this.say('retour', true);
         }
         this.draw();
         return 0;
@@ -714,7 +905,9 @@ const KumoSpecial = (() => {
             this.y -= 1;
           } else {
             this.v = 0;
-            this.act('atterrit', 'surpris', 620);
+            if (this.dizzy) this.act('ko', 'ko', 2300);
+            else this.act('atterrit', 'surpris', 620);
+            this.dizzy = false;
           }
         }
         this.draw();
@@ -741,11 +934,33 @@ const KumoSpecial = (() => {
             this.until = time + rand(a, b) * 1000;
             return this.until - time;
           }
-          this.act('debout', 'normal', rand(500, 1200));
+          if (this.after === 'cache') {
+            // Cache-cache : il ressort de l'autre côté, juste le bout du nez.
+            const side = this.x > innerWidth / 2 ? -1 : 1;
+            this.edge = side;
+            this.x = side > 0 ? innerWidth + this.size * 0.02 : -this.size * 0.02;
+            this.y = this.floor(clamp(this.x, 1, innerWidth - 1));
+            this.dir = -side;
+            this.mode = 'coucou';
+            this.until = time + 2600;
+            this.look('coucou', 'clin');
+            this.said = 0;
+            this.say('cachecache', true);
+            this.draw();
+            return 2600;
+          }
+          if (this.after === 'balle') {
+            this.ball?.remove();
+            this.ball = null;
+            this.said = 0;
+            this.say('balle', true);
+            this.act('jongle', 'heureux', 2600);
+          } else if (this.after === 'joie') this.act('fete', 'heureux', 1400);
+          else this.act('debout', 'normal', rand(500, 1200));
           this.draw();
           return 30;
         }
-        const step = Math.sign(left) * Math.min(Math.abs(left), 52 * dt),
+        const step = Math.sign(left) * Math.min(Math.abs(left), (this.after === 'balle' ? 130 : 52) * dt),
           ahead = this.x + Math.sign(left) * 24,
           y = this.floor(clamp(ahead, 1, innerWidth - 1));
         if (Math.abs(y - this.y) > 5) {
@@ -829,7 +1044,11 @@ const KumoSpecial = (() => {
       set.ko++;
       save();
       for (const el of document.querySelectorAll('[data-ks-ko]')) el.textContent = fill('KO : {n}', { n: set.ko });
-      blast(x, y, -dx, -dy);
+      // Cinq façons de finir KO, jamais deux fois la même de suite.
+      const ways = ['colonne', 'etoile', 'vitre', 'pluie', 'feu'].filter((w) => w !== this.lastKo);
+      this.lastKo = pick(ways);
+      if (this.lastKo === 'colonne') blast(x, y, -dx, -dy);
+      else finish(this.lastKo, x, y, -dx, -dy, this.svg);
       return 60;
     },
     grab(e) {
@@ -841,6 +1060,8 @@ const KumoSpecial = (() => {
       const trace = [];
       const el = this.el;
       el.setPointerCapture?.(e.pointerId);
+      const long = e.pointerType === 'touch' ? setTimeout(() => !far && (held = true) && this.menu(start.x, start.y), 520) : 0;
+      let held = false;
       const move = (ev) => {
         if (!far && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
         if (!moving()) return;
@@ -860,6 +1081,7 @@ const KumoSpecial = (() => {
       const drop = (ev) => {
         el.removeEventListener('pointermove', move);
         el.classList.remove('ks-tenu');
+        clearTimeout(long);
         for (const type of ['pointerup', 'pointercancel']) el.removeEventListener(type, drop);
         if (far) {
           // Élan des derniers instants : un geste vif le lance, un geste lent le repose.
@@ -882,7 +1104,7 @@ const KumoSpecial = (() => {
           this.look('tombe', 'surpris');
           return wake();
         }
-        if (ev.type !== 'pointerup') return;
+        if (ev.type !== 'pointerup' || held) return;
         // Un simple appui sur un bouton caché derrière lui revient à ce bouton.
         const under = document.elementsFromPoint(ev.clientX, ev.clientY).find((n) => !world.contains(n));
         const wanted = under?.closest(active);
@@ -928,6 +1150,71 @@ const KumoSpecial = (() => {
     el.style.cssText = `left:${Math.round(x + rand(-8, 8))}px;top:${Math.round(y + rand(-8, 8))}px`;
     ground().append(el);
     setTimeout(() => el.remove(), 620);
+  }
+  function closeMenu() {
+    const box = document.getElementById('ks-menu');
+    box?.off?.();
+    box?.remove();
+  }
+  // Les autres fins : étoile au loin, écrasé sur la vitre, éclaté en gouttes, feu d'artifice.
+  function finish(kind, x, y, nx, ny, art) {
+    thud(1);
+    const layer = document.createElement('div');
+    layer.className = 'ks-fin';
+    document.body.append(layer);
+    if (layer.showPopover) (layer.popover = 'manual'), layer.showPopover();
+    setTimeout(() => layer.remove(), 2350);
+    const put = (html, size, px, py, cls = '') => {
+      const el = document.createElement('i');
+      el.className = cls;
+      el.innerHTML = html;
+      el.style.cssText = `width:${size}px;height:${size}px;left:${px - size / 2}px;top:${py - size / 2}px`;
+      layer.append(el);
+      return el;
+    };
+    const word = (px, py, size, delay) => {
+      const g = ['K', 'O', '!'].map((ch, i) => KumoPixels.letters[ch].flatMap((row, b) => [...row].map((k, a) => (k === 'X' ? `<path d="M${a + i * 6} ${b}h1v1h-1Z"/>` : ''))).join('')).join('');
+      const el = put(`<svg viewBox="-1 -1 16 9" shape-rendering="crispEdges"><g fill="#14204f" stroke="#14204f" stroke-width="1.400">${g}</g><g fill="#fff">${g}</g></svg>`, size, clamp(px, size / 2 + 10, innerWidth - size / 2 - 10), clamp(py, size / 2, innerHeight - size / 2));
+      el.animate([{ opacity: 0, transform: 'scale(2.4) rotate(-8deg)' }, { opacity: 1, transform: 'scale(.92) rotate(3deg)', offset: 0.18 }, { opacity: 1, transform: 'none', offset: 0.75 }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 1450, delay, fill: 'both', easing: 'ease-out' });
+    };
+    const look = (face, pose = 'vol') => cloudArt({ wear: worn(set.cloudWear), tint: owned(tints, set.cloudTint), face, pose });
+    if (kind === 'etoile') {
+      // Projeté si loin qu'il devient une étoile, qui brille une dernière fois.
+      const gx = clamp(x + (nx || rand(-0.6, 0.6)) * innerWidth * 0.34, 80, innerWidth - 80), gy = innerHeight * 0.16;
+      const el = put(look('ko', 'tourne'), 78, x, y);
+      el.animate([{ transform: 'none' }, { transform: `translate(${(gx - x) * 0.7}px,${(gy - y) * 0.9}px) rotate(900deg) scale(.4)`, offset: 0.6 }, { transform: `translate(${gx - x}px,${gy - y}px) rotate(1500deg) scale(.02)` }], { duration: 950, easing: 'cubic-bezier(.2,.6,.5,1)', fill: 'forwards' });
+      const star = put('<svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path fill="#fff" d="M5 0h1v11H5ZM0 5h11v1H0ZM4 4h3v3H4Z"/><path fill="#ffe45c" d="M3 3h1v1H3ZM7 3h1v1H7ZM3 7h1v1H3ZM7 7h1v1H7Z"/></svg>', 74, gx, gy);
+      star.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.3) rotate(45deg)', offset: 0.3 }, { opacity: 1, transform: 'scale(.5) rotate(90deg)', offset: 0.6 }, { opacity: 0, transform: 'scale(0) rotate(180deg)' }], { duration: 760, delay: 900, fill: 'both' });
+      word(gx, gy + 90, 170, 1000);
+    } else if (kind === 'vitre') {
+      // Aplati contre l'écran, tout près, puis il glisse vers le bas.
+      const size = Math.min(320, innerWidth * 0.55), cx = clamp(x + nx * size, size / 2, innerWidth - size / 2), cy = clamp(y + ny * size, size / 2, innerHeight * 0.6);
+      const crack = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 6.28 + 0.2; let d = 'M50 50', r = 8; for (let k = 1; k < 5; k++) { r += 8 + ((i * k) % 5); d += `L${(50 + Math.cos(a + (k % 2 ? 0.14 : -0.12)) * r).toFixed(1)} ${(50 + Math.sin(a + (k % 2 ? 0.14 : -0.12)) * r).toFixed(1)}`; } return d; }).join('');
+      const glass = put(`<svg viewBox="0 0 100 100"><path d="${crack}" fill="none" stroke="#fff" stroke-width="1" opacity=".85"/><path d="${crack}" fill="none" stroke="#9fc4ff" stroke-width=".4" transform="translate(.8 .8)"/></svg>`, size * 1.5, cx, cy);
+      glass.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none', offset: 0.1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 2000, delay: 170, fill: 'both' });
+      const el = put(look('ko', 'atterrit'), size, cx, cy);
+      el.animate([{ transform: `translate(${x - cx}px,${y - cy}px) scale(.2)` }, { transform: 'scale(1.16,1.05)', offset: 0.09 }, { transform: 'scale(1.06,.96)', offset: 0.14 }, { transform: 'scale(1.06,.96)', offset: 0.45 }, { transform: `translateY(${size * 0.3}px) scale(1.02,1)`, offset: 0.75, easing: 'ease-in' }, { transform: `translateY(${innerHeight}px)` }], { duration: 2150, fill: 'both' });
+      word(cx, Math.max(60, cy - size * 0.55), 190, 260);
+    } else if (kind === 'pluie') {
+      const tone = owned(tints, set.cloudTint) ? ['#ffffff', '#d5bdfb', '#a9ecd0'] : ['#ffffff', '#cddcfb', '#7fb4f2'];
+      for (let i = 0; i < 46; i++) {
+        const s = 5 + (i % 4) * 4, el = put('', s, x, y), a = rand(-1, 1) * 1.35 + (nx ? (nx > 0 ? 0 : Math.PI) : Math.PI / 2), v = rand(90, 330);
+        el.style.background = tone[i % 3];
+        const tx = Math.cos(a) * v, ty = Math.sin(a) * v - 90;
+        el.animate([{ transform: 'scale(1.6)', opacity: 1 }, { transform: `translate(${tx * 0.8}px,${ty}px)`, opacity: 1, offset: 0.35, easing: 'ease-in' }, { transform: `translate(${tx * 1.2}px,${innerHeight - y + 30}px)`, opacity: 0.9 }], { duration: rand(1100, 1900), easing: 'ease-out', fill: 'both' });
+      }
+      word(x + nx * 130, y + ny * 130, 180, 120);
+    } else {
+      for (let k = 0; k < 4; k++) {
+        const cx = clamp(x + nx * (90 + k * 130) + rand(-40, 40), 50, innerWidth - 50), cy = clamp(y + ny * 140 + rand(-130, 90), 60, innerHeight - 60);
+        for (let i = 0; i < 18; i++) {
+          const el = put('', 7, cx, cy), a = (i / 18) * 6.28, d = 70 + (i % 2) * 34;
+          el.style.background = rainbow[(i + k * 2) % 7];
+          el.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`, offset: 0.55 }, { opacity: 0, transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d + 44}px) scale(.4)` }], { duration: 980, delay: k * 260, fill: 'both', easing: 'ease-out' });
+        }
+      }
+      word(x + nx * 180, y + ny * 150, 200, 200);
+    }
   }
   let ear = null;
   function thud(force) {
@@ -1077,29 +1364,19 @@ const KumoSpecial = (() => {
       const rows = bits[state],
         [ox, oy] = { fleche: [0, 0], main: [-8, -1], texte: [-5, -9] }[state];
       const cells = rows.flatMap((row, y) => [...row].map((c, x) => (c === 'o' ? [ox + x * 2, oy + y * 2, y / rows.length] : null))).filter(Boolean);
-      return svgc(`<g shape-rendering="crispEdges">${cells.map(([x, y]) => `<path d="M${x - 2} ${y}h6v2h-6ZM${x} ${y - 2}h2v6h-2Z" fill="#1a1636"/>`).join('')}${cells.map(([x, y, k]) => `<path d="M${x} ${y}h2v2h-2Z" fill="${bar ? '#8ff5ff' : k < 0.34 ? '#8ff5ff' : k < 0.67 ? '#a8a4ff' : '#ff9ee0'}"/>`).join('')}</g>`);
+      return svgc(`<g shape-rendering="crispEdges">${cells.map(([x, y]) => `<path d="M${x - 2} ${y}h6v2h-6ZM${x} ${y - 2}h2v6h-2Z" fill="#1a1636"/>`).join('')}${cells.map(([x, y, k]) => `<path d="M${x} ${y}h2v2h-2Z" fill="${bar || k < 0.45 ? inks[set.pixel][0] : inks[set.pixel][1]}"/>`).join('')}</g>`);
     }
     if (style === 'etoile') {
       if (state === 'fleche') return svgc(`<path d="M${five(15, 7)}Z" fill="url(#ks-or)" stroke="#8a4a12" stroke-width="1.7" stroke-linejoin="round"/><path d="M6.5 9.5l3-2.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`);
       return svgc(plain('url(#ks-or)', '#8a4a12') + (bar ? '' : `<path transform="translate(5 17) scale(1.3)" d="M0-4 1.2-1.2 4 0 1.2 1.2 0 4-1.2 1.2-4 0-1.2-1.2Z" fill="#fff"/>`));
     }
-    if (style === 'patte') {
-      const c = coats[set.coat],
-        toe = (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="1.7" ry="2.1" transform="rotate(${r} ${x} ${y})" fill="#ff9db0"/>`;
-      const arm = c.mark === 'masque' ? c.dark : c.base;
-      if (bar) return svgc(plain('#ff9db0', c.line === '#aeb8e8' ? '#1c1f33' : c.line));
-      // Le bout du premier doigt est la pointe exacte.
-      const open = state === 'main';
-      const toes = [[3.2, 3.2, 4], [11.2, 0.4, 3.8], [0.4, 11.2, 3.8], [18.4, 3.6, 3.5]];
-      const lobes = (color, more) => `<g fill="${color}" stroke="${color}" stroke-linecap="round"><path d="M13 13 26 27" stroke-width="${10 + more * 2}"/>${toes.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + more}" stroke="none"/>`).join('')}<circle cx="11" cy="11.6" r="${8.6 + more}" stroke="none"/></g>`;
-      return svgc(`<g transform="translate(1.5 1.5)">${lobes(c.line, 1.9)}${lobes(arm, 0)}<path d="M10.5 8c3.600-1 6.5 1.800 5.700 4.600-.7 2.200-2.700 1.800-4 2.500-1.5.8-3.700 1.600-5-.4-1.600-2.700.3-5.900 3.300-6.700Z" fill="#ff9db0"/>${toe(3.4, 3.4, -45)}${toe(11, 0.8, -8)}${toe(0.9, 11, -82)}${toe(17.8, 4, 22)}</g>${open ? '<path d="M-5-2-8-4M-1.5-6-2.5-9.5M-6.5 4-10 4" stroke="#ff7f9f" stroke-width="2" stroke-linecap="round"/>' : ''}`);
-    }
-    // Bulle
-    const drop = 'M0 0 15.5 1A12.6 12.6 0 1 1 1 15.5Z';
-    const skin = `<path d="${drop}" fill="url(#ks-savon)" stroke="#6b93ee" stroke-width="1.9" stroke-linejoin="round"/><path d="M6.5 9.5Q9 5.5 14 5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="19" cy="18.5" r="1.6" fill="#fff" opacity=".9"/>`;
-    if (bar) return svgc(`<circle r="13" fill="url(#ks-savon)" stroke="#3f63b8" stroke-width="1.4" opacity=".8"/>` + plain('#ffffff', '#2f4d9c'));
-    return svgc(skin + (state === 'main' ? `<circle cx="13" cy="13.5" r="4.5" fill="#fff" stroke="#3f63b8" stroke-width="1.8"/>` : ''));
+    if (style === 'sandy') return svgc(`<g transform="translate(-1.200 0)">${plain('#1fe6ff', '#1fe6ff', 1)}</g><g transform="translate(1.200 0)">${plain('#ff3fa4', '#ff3fa4', 1)}</g>` + plain('#f4fffb', '#0b1a22', 1.5));
+    if (style === 'encre') return svgc(plain('#2b2170', '#efeaff', 1.7) + (bar ? '' : '<path d="M3 5.500V15" stroke="#9d8bff" stroke-width="2" stroke-linecap="round"/>'));
+    return svgc(plain('#3450c9', '#eaf0ff', 1.7) + (bar ? '' : '<path transform="translate(5.500 12.500)" d="M0-4.500 1.200-1.200 4.500 0 1.200 1.200 0 4.500-1.200 1.200-4.500 0-1.200-1.200Z" fill="#ffe9a3"/>'));
   }
+  // Styles dont la traînée est peinte sur une toile
+  const painted = new Set(['sandy', 'pixel', 'encre', 'constel']);
+  const shapes = Object.fromEntries(Object.entries(paths).map(([k, d]) => [k, new Path2D(d)]));
   const mouse = {
     on: false,
     shown: false,
@@ -1116,7 +1393,7 @@ const KumoSpecial = (() => {
       this.tail = el.firstChild;
       this.sprites = {};
       this.dress();
-      Object.assign(this, { on: true, shown: false, state: '', x: pointer.x, y: pointer.y, lx: pointer.x, ly: pointer.y, burst: 0, calmAt: 0, parts: [], travel: 0, foot: 1, echo: [] });
+      Object.assign(this, { on: true, shown: false, state: '', x: pointer.x, y: pointer.y, lx: pointer.x, ly: pointer.y, burst: 0, calmAt: 0, parts: [], travel: 0, path: [], nodes: [] });
       this.raise();
       el.hidden = true;
       actors.add(this);
@@ -1133,8 +1410,145 @@ const KumoSpecial = (() => {
       this.tip.innerHTML = ['fleche', 'main', 'texte'].map((s) => `<span class="s-${s}">${sprite(this.style, s)}</span>`).join('');
       this.tail.replaceChildren();
       this.parts = [];
-      this.echo = [];
+      this.path = [];
+      this.nodes = [];
+      this.splash = null;
       this.state = '';
+      this.ink?.canvas.remove();
+      this.ink = null;
+      if (painted.has(this.style)) {
+        const canvas = document.createElement('canvas');
+        this.el.prepend(canvas);
+        this.ink = canvas.getContext('2d');
+      }
+    },
+    // Traînées dessinées sur une seule toile, effacée dès que tout est retombé.
+    paint(time) {
+      const c = this.ink, board = c.canvas, f = set.force / 100;
+      if (board.width !== innerWidth || board.height !== innerHeight) (board.width = innerWidth), (board.height = innerHeight);
+      const style = this.style,
+        gap = { sandy: 15, pixel: 7, encre: 5, constel: 58 }[style],
+        life = { sandy: 340 + 560 * f, pixel: 260 + 560 * f, encre: 380 + 760 * f, constel: 900 + 1500 * f }[style];
+      // Points régulièrement espacés, même quand la souris saute d'un bout à l'autre.
+      const last = this.path.at(-1);
+      if (!last || !this.shown) this.path = this.shown ? [{ x: this.x, y: this.y, t: time, n: 0, s: this.state, v: 0 }] : [];
+      else {
+        const dx = this.x - last.x, dy = this.y - last.y, far = Math.hypot(dx, dy), steps = Math.min(48, Math.floor(far / gap));
+        for (let i = 1; i <= steps; i++) {
+          const p = { x: last.x + (dx * i) / steps, y: last.y + (dy * i) / steps, t: time, n: last.n + i, s: this.state, v: far };
+          this.path.push(p);
+          if (style === 'constel') this.nodes.push({ x: p.x + rand(-15, 15), y: p.y + rand(-15, 15), t: time, r: rand(1.6, 3.4) });
+        }
+      }
+      this.path = this.path.filter((p, i, all) => time - p.t < life || i === all.length - 1).slice(-160);
+      this.nodes = this.nodes.filter((p) => time - p.t < life).slice(-60);
+      if (this.splash && time - this.splash.t > 460) this.splash = null;
+      c.clearRect(0, 0, board.width, board.height);
+      const tail = this.path.filter((p) => time - p.t < life);
+      if (style === 'sandy') {
+        // Silhouettes laissées sur place, du cyan au magenta en passant par le vert et l'or.
+        for (const p of tail) {
+          const u = (time - p.t) / life;
+          if (Math.hypot(p.x - this.x, p.y - this.y) < 9) continue;
+          this.ghost(p.x, p.y, p.s, `hsl(${(185 - 225 * u + 360) % 360} 100% ${62 - u * 8}%)`, (1 - u) ** 1.25 * 0.72, 1);
+        }
+        if (this.splash) {
+          const u = (time - this.splash.t) / 460;
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2, d = 58 * (1 - (1 - u) ** 3);
+            this.ghost(this.splash.x + Math.cos(a) * d, this.splash.y + Math.sin(a) * d, this.splash.s, `hsl(${i * 36} 100% 64%)`, (1 - u) * 0.6, 0.8);
+          }
+        }
+      } else if (style === 'pixel') {
+        for (const p of tail) {
+          const u = (time - p.t) / life, size = u < 0.4 ? 8 : 4;
+          if (Math.hypot(p.x - this.x, p.y - this.y) < 8) continue;
+          c.globalAlpha = Math.max(0, 1 - u * u) * 0.95;
+          c.fillStyle = set.arc ? rainbow[Math.floor(p.n / 2) % 7] : inks[set.pixel][p.n % 2];
+          c.fillRect(Math.round((p.x + 4) / 4) * 4, Math.round((p.y + 8 + ((p.n % 3) - 1) * 4) / 4) * 4, size, size);
+        }
+        if (this.splash) {
+          const u = (time - this.splash.t) / 460;
+          c.globalAlpha = 1 - u;
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2, d = 44 * (1 - (1 - u) ** 2);
+            c.fillStyle = set.arc ? rainbow[i % 7] : inks[set.pixel][i % 2];
+            c.fillRect(Math.round((this.splash.x + Math.cos(a) * d) / 4) * 4, Math.round((this.splash.y + Math.sin(a) * d) / 4) * 4, 4, 4);
+          }
+        }
+      } else if (style === 'encre') {
+        // Un pinceau : large quand la main ralentit, fin quand elle file.
+        c.lineCap = 'round';
+        for (let i = 1; i < tail.length; i++) {
+          const a = tail[i - 1], b = tail[i], u = (time - b.t) / life;
+          if (b.n - a.n !== 1) continue;
+          c.globalAlpha = (1 - u) * 0.85;
+          c.strokeStyle = `hsl(${250 + u * 85} 85% ${62 - u * 12}%)`;
+          c.lineWidth = Math.max(0.6, (3 + 8 * f) * (1 - u) * (1 - Math.min(0.72, b.v / 150)) + Math.sin(b.n * 0.35) * 1.1);
+          c.beginPath();
+          c.moveTo(a.x + 3, a.y + 6);
+          c.lineTo(b.x + 3, b.y + 6);
+          c.stroke();
+          if (b.n % 19 === 0) {
+            c.beginPath();
+            c.arc(b.x + 3, b.y + 8 + u * u * 46, Math.max(0.5, 2.8 * (1 - u)), 0, 7);
+            c.fillStyle = c.strokeStyle;
+            c.fill();
+          }
+        }
+        if (this.splash) {
+          const u = (time - this.splash.t) / 460;
+          c.fillStyle = '#7a5cff';
+          c.globalAlpha = (1 - u) * 0.7;
+          for (let i = 0; i < 9; i++) {
+            const a = i * 0.698 + 0.3, d = (18 + (i % 3) * 11) * (1 - (1 - u) ** 3);
+            c.beginPath();
+            c.arc(this.splash.x + Math.cos(a) * d, this.splash.y + Math.sin(a) * d, (5 - (i % 3)) * (1 - u * 0.6), 0, 7);
+            c.fill();
+          }
+        }
+      } else {
+        // Des étoiles naissent sur le passage et se relient entre elles.
+        const all = this.nodes;
+        c.lineWidth = 1;
+        for (let i = 0; i < all.length; i++) {
+          const p = all[i], u = (time - p.t) / life, alpha = Math.min(1, (time - p.t) / 120) * (1 - u);
+          for (let k = Math.max(0, i - 3); k < i; k++) {
+            const q = all[k], far = Math.hypot(p.x - q.x, p.y - q.y);
+            if (far > 104) continue;
+            c.globalAlpha = alpha * (1 - far / 120) * 0.9;
+            c.strokeStyle = '#a9c4ff';
+            c.beginPath();
+            c.moveTo(p.x, p.y);
+            c.lineTo(q.x, q.y);
+            c.stroke();
+          }
+          const r = p.r * (1 + 0.35 * Math.sin(time / 90 + i * 2)) * (0.6 + f * 0.7);
+          c.globalAlpha = alpha;
+          c.fillStyle = i % 4 ? '#ffffff' : '#ffe9a3';
+          c.beginPath();
+          for (let k = 0; k < 8; k++) c.lineTo(p.x + Math.cos((k * Math.PI) / 4) * (k % 2 ? r * 0.55 : r * 2), p.y + Math.sin((k * Math.PI) / 4) * (k % 2 ? r * 0.55 : r * 2));
+          c.fill();
+        }
+      }
+      c.globalAlpha = 1;
+      return tail.length > 1 || this.nodes.length || this.splash ? 0 : Infinity;
+    },
+    ghost(x, y, state, color, alpha, scale) {
+      const c = this.ink;
+      c.save();
+      c.translate(x, y);
+      c.scale(scale, scale);
+      c.globalAlpha = alpha;
+      if (state === 'texte') {
+        c.strokeStyle = color;
+        c.lineWidth = 3;
+        c.stroke(shapes[state]);
+      } else {
+        c.fillStyle = color;
+        c.fill(shapes[state] || shapes.fleche);
+      }
+      c.restore();
     },
     // Au-dessus de tout, fenêtres comprises.
     raise() {
@@ -1205,9 +1619,8 @@ const KumoSpecial = (() => {
     press(down) {
       this.el.classList.toggle('ks-appuie', down);
       if (!down || !this.shown || !moving()) return;
-      if (this.style === 'patte') this.leave('ks-empreinte', this.x + 8, this.y + 9, -36, 1100);
-      if (this.style === 'bulle') this.leave('ks-pop', this.x, this.y, 0, 420);
-      if (this.style === 'pixel') this.leave('ks-carre', this.x, this.y, 0, 380);
+      if (painted.has(this.style)) this.splash = { x: this.x, y: this.y, t: now(), s: this.state };
+      if (this.style === 'constel') for (let i = 0; i < 5; i++) this.nodes.push({ x: this.x + Math.cos(i * 1.257 + 0.4) * rand(26, 62), y: this.y + Math.sin(i * 1.257 + 0.4) * rand(26, 62), t: now(), r: rand(2, 3.6), free: true });
       if (this.style === 'etoile') for (let i = 0; i < 6; i++) this.emit(rand(-90, 90), rand(-90, 60), 0.55);
       this.calmAt = now() + 3500;
       wake();
@@ -1216,7 +1629,6 @@ const KumoSpecial = (() => {
       const n = document.createElement('i');
       n.className = cls;
       n.style.cssText = `left:${x}px;top:${y}px;--a:${turn}deg`;
-      if (cls === 'ks-empreinte') n.innerHTML = '<svg viewBox="0 0 20 20"><path fill="currentColor" d="M10 9.5c3.5 0 6 3 5 5.7-.8 2-3 1.3-5 1.3s-4.2.7-5-1.3c-1-2.7 1.5-5.7 5-5.7Z"/><ellipse cx="3.5" cy="8.5" rx="1.9" ry="2.6"/><ellipse cx="7.6" cy="4.5" rx="1.9" ry="2.7"/><ellipse cx="12.4" cy="4.5" rx="1.9" ry="2.7"/><ellipse cx="16.5" cy="8.5" rx="1.9" ry="2.6"/></svg>';
       this.tail.append(n);
       setTimeout(() => n.remove(), ms);
     },
@@ -1226,7 +1638,7 @@ const KumoSpecial = (() => {
       el.className = 'ks-grain';
       const s = rand(6, 13);
       el.style.width = el.style.height = s + 'px';
-      el.innerHTML = this.style === 'bulle' ? '' : `<svg viewBox="0 0 20 20"><path fill="${pick(['#ffd457', '#fff3b8', '#ffab6b', '#9fd8ff'])}" d="M10 0l2.6 7.4L20 10l-7.4 2.6L10 20l-2.6-7.4L0 10l7.4-2.6Z"/></svg>`;
+      el.innerHTML = `<svg viewBox="0 0 20 20"><path fill="${pick(['#ffd457', '#fff3b8', '#ffab6b', '#9fd8ff'])}" d="M10 0l2.6 7.4L20 10l-7.4 2.6L10 20l-2.6-7.4L0 10l7.4-2.6Z"/></svg>`;
       this.tail.append(el);
       this.parts.push({ el, x: this.x + 7 - s / 2, y: this.y + 7 - s / 2, vx, vy, t: 0, life, spin: rand(-160, 160) });
     },
@@ -1234,7 +1646,9 @@ const KumoSpecial = (() => {
       if (!moving()) {
         this.tail.replaceChildren();
         this.parts = [];
-        this.echo = [];
+        this.path = [];
+        this.nodes = [];
+        this.ink?.clearRect(0, 0, 9999, 9999);
         this.tip.style.cssText = `transform:translate3d(${this.x}px,${this.y}px,0)`;
         return Infinity;
       }
@@ -1273,45 +1687,13 @@ const KumoSpecial = (() => {
           }
           wait = Math.min(wait, this.torn ? Math.max(30, this.torn - time) : time < this.calmAt ? Math.max(30, this.burst - time) : Infinity);
         }
-      } else if (this.style === 'pixel') {
-        while (this.echo.length < 4) {
-          const el = document.createElement('i');
-          el.className = 'ks-echo';
-          this.tail.append(el);
-          this.echo.push({ el, x: this.x, y: this.y });
-        }
-        let tx = this.x + 5,
-          ty = this.y + 9,
-          open = false;
-        for (const [i, e] of this.echo.entries()) {
-          const q = 1 - Math.exp(-dt * (20 - i * 3));
-          e.x += (tx - e.x) * q;
-          e.y += (ty - e.y) * q;
-          const gap = Math.hypot(this.x + 5 - e.x, this.y + 9 - e.y);
-          if (gap > 1) open = true;
-          e.el.style.transform = `translate3d(${Math.round(e.x / 4) * 4}px,${Math.round(e.y / 4) * 4}px,0)`;
-          e.el.style.opacity = gap < 12 ? 0 : ((1 - i * 0.2) * (0.35 + f * 0.6)).toFixed(2);
-          tx = e.x;
-          ty = e.y;
-        }
-        if (open) wait = 0;
-      } else if (this.style === 'bulle') {
-        const a = Math.atan2(dy, dx),
-          stretch = Math.min(0.28, lag / 160) * f;
-        tip.setProperty('--etire', `rotate(${a.toFixed(2)}rad) scale(${(1 + stretch).toFixed(3)},${(1 - stretch * 0.7).toFixed(3)}) rotate(${(-a).toFixed(2)}rad)`);
-      }
-      // Ce qui reste derrière : grains d'étoile, petites bulles, traces de pattes.
+      } else if (painted.has(this.style)) wait = Math.min(wait, this.paint(time));
+      // Ce qui reste derrière : grains d'étoile.
       this.travel += run;
-      const gap = this.style === 'patte' ? 62 : 26 - f * 14;
+      const gap = 26 - f * 14;
       if (this.travel > gap && this.shown) {
         this.travel = 0;
         if (this.style === 'etoile') this.emit(rand(-14, 14), rand(4, 30), 0.45 + f * 0.5);
-        if (this.style === 'bulle' && Math.random() < 0.6) this.emit(rand(-10, 10), rand(-40, -16), 0.7 + f * 0.4);
-        if (this.style === 'patte') {
-          this.foot *= -1;
-          const a = Math.atan2(-dy, -dx);
-          this.leave('ks-empreinte', this.lx + 6 - Math.sin(a) * 7 * this.foot, this.ly + 8 + Math.cos(a) * 7 * this.foot, (a * 180) / Math.PI + 90, 1100);
-        }
       }
       this.parts = this.parts.filter((p) => {
         p.t += dt;
@@ -1588,6 +1970,8 @@ const KumoSpecial = (() => {
         'Curseur',
         `${touch ? `<p class="st-intro">${esc(t('Sans objet ici : cet appareil n’a pas de souris. Ton choix servira sur un ordinateur.'))}</p>` : ''}
         ${row('Style du curseur', cursors.map(([id, name]) => choice('cursor', id, name, demo(id))).join(''))}
+        <div class="ks-pixel" ${set.cursor === 'pixel' ? '' : 'hidden'}>${row('Couleur du curseur pixel', Object.entries({ rose: 'Rose', azur: 'Azur', menthe: 'Menthe', or: 'Or', corail: 'Corail', violet: 'Violet', neige: 'Neige', nuit: 'Nuit' }).map(([id, name]) => choice('pixel', id, name, `<i class="ks-encre" style="--a:${inks[id][0]};--b:${inks[id][1]}"></i>`)).join(''), 'ks-garde-robe')}
+        ${toggle('arc', 'Traînée multicolore', 'Un arc-en-ciel de pixels. Sinon, la traînée garde la couleur du curseur.')}</div>
         ${slider('force', 'Intensité de l’effet', 10, 100)}
         ${toggle('calm', 'Version calme', 'Garde le dédoublement des couleurs, sans aucun saut d’image.')}`,
       )}
@@ -1619,11 +2003,12 @@ const KumoSpecial = (() => {
     if (input.type === 'range') input.parentElement.querySelector('output').textContent = value + ' %';
     const root = input.closest('.ks-page');
     root.querySelector('[data-ks-stop]').disabled = !(set.cat || set.cursor || set.cloud);
+    if (key === 'cursor') root.querySelector('.ks-pixel').hidden = value !== 'pixel';
+    if (key === 'pixel') root.querySelector('.ks-demo[data-style=pixel] .s-fleche').innerHTML = sprite('pixel', 'fleche');
     if (key === 'coat' || key === 'catWear') stages.cat.body.dress();
     if (key === 'cloudWear' || key === 'cloudTint') stages.cloud.mount(root.querySelector('[data-ks-scene=cloud]'));
     if (key === 'coat') {
       for (const label of root.querySelectorAll('input[data-ks=catWear]')) label.nextElementSibling.innerHTML = catArt(set.coat, label.value);
-      root.querySelector('[data-style=patte] .s-fleche').innerHTML = sprite('patte', 'fleche');
     }
     refresh();
   }

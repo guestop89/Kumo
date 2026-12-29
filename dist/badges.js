@@ -125,7 +125,7 @@ const KumoBadges = (() => {
       },
       {
         id: 'moderator',
-        name: t('Modérateur'),
+        name: t({ admin: 'Admin', cofounder: 'Cofondateur' }[p.staff] || 'Modérateur'),
         owned: !!p.moderator,
         at: null,
         text: t('Aide le fondateur à garder Kumo agréable.'),

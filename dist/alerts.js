@@ -63,7 +63,7 @@ const KumoAlerts = (() => {
       if (text) KumoNotif.message(m, place(m), data.settings.previews ? text.body : t('Nouveau message'));
       return;
     }
-    if (!data.settings.systemAlerts || !granted()) return;
+    if (!data.settings.systemAlerts || !(granted() || KumoDehors.ready())) return;
     // Une notification par discussion : la plus récente remplace la précédente.
     const latest = new Map(list.map((m) => [m.thread || m.channel, m]));
     for (const m of [...latest.values()].slice(-3)) post(m);
@@ -73,6 +73,11 @@ const KumoAlerts = (() => {
     if (!text) return;
     await icon();
     const target = { id: m.id, channel: m.channel, thread: m.thread || null, who };
+    // Application installée : notre propre petit message, en haut à droite de l'écran.
+    // Il ne passe pas par l'historique du système : un message privé peut y montrer son vrai texte.
+    // Pendant un partage d'écran, personne d'autre ne doit le lire.
+    const body = Voice.streaming ? t('Nouveau message') : m.encrypted && !m.locked && data.settings.systemContent ? plain(m.text).slice(0, 140) || t('Image') : text.body;
+    if (await KumoDehors.message({ ...text, body, person: person(m.author), key: m.thread || m.channel, open: () => visit(target) })) return;
     const options = {
       body: text.body,
       tag: 'kumo-' + who + '-' + (m.thread || m.channel),

@@ -98,6 +98,8 @@ function pack(dir, key) {
     'dist',
     'main.cjs',
     'bureau.cjs',
+    'fenetres.cjs',
+    'comptes.cjs',
     'package.json',
     'kumo.png',
     'update.cjs',

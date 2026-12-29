@@ -328,9 +328,9 @@ async function windowsSteam(call, read) {
   const get = async (name) => call(exe, ['query', 'HKCU\\Software\\Valve\\Steam', '/v', name]);
   const hex = /RunningAppID\s+REG_DWORD\s+(0x[\da-f]+)/i.exec(await get('RunningAppID'))?.[1];
   const id = Number(hex);
-  if (!id) return '';
+  if (!id) return null;
   const root = /SteamPath\s+REG_SZ\s+([^\r\n]+)/i.exec(await get('SteamPath'))?.[1]?.trim();
-  if (!root || !/^[A-Za-z]:[\\/]/.test(root)) return '';
+  if (!root || !/^[A-Za-z]:[\\/]/.test(root)) return null;
   const apps = (dir) => path.win32.join(dir, 'steamapps');
   const vdf = await read(path.win32.join(apps(root), 'libraryfolders.vdf'));
   const libraries = new Set([root]);
@@ -341,9 +341,9 @@ async function windowsSteam(call, read) {
   for (const dir of libraries) {
     const text = await read(path.win32.join(apps(dir), 'appmanifest_' + id + '.acf'));
     const title = steamTitle(text, String(id));
-    if (title) return title;
+    if (title) return { title, appid: id, roots: [root] };
   }
-  return '';
+  return null;
 }
 const libraryCache = new Map();
 async function linuxSteam(processes, read) {
@@ -374,19 +374,49 @@ async function linuxSteam(processes, read) {
             files.slice(j, j + 12).map(async (f) => {
               const text = await read(path.join(base, f));
               const dir = /^\s*"installdir"\s+"([^"\r\n]+)"/im.exec(text)?.[1];
-              if (dir) names.set(dir, steamTitle(text, f.slice(12, -4), dir));
+              if (dir) names.set(dir, { title: steamTitle(text, f.slice(12, -4), dir), appid: Number(f.slice(12, -4)) });
             }),
           );
         if (libraryCache.size >= 16) libraryCache.delete(libraryCache.keys().next().value);
         libraryCache.set(base, { expiry: Date.now() + 180000, names });
       }
-      const title = libraryCache.get(base).names.get(folder);
-      if (title) return title;
+      const found = libraryCache.get(base).names.get(folder);
+      if (found?.title) return { ...found, roots: [path.dirname(base)] };
     }
+    // Hors de Steam : un programme lancé depuis un dossier de jeux connu porte le nom de son dossier.
+    for (const file of paths) {
+      const title = folderGame(file);
+      if (title) return { title };
+    }
+  }
+  return null;
+}
+// Dossiers où les autres lanceurs rangent les jeux. Seul le nom du dossier du jeu est retenu.
+const shelf = /^(?:games|jeux|heroic|gog games|epic games|ea games|riot games|xboxgames|apps)$/i;
+const tools = /launcher|heroic|lutris|prefix|proton|wine|redist|directx|tools?$|crash|updater|helper|client|galaxy|online services|^epic|^logs?$|runtime|content$/i;
+function folderGame(file) {
+  const parts = String(file || '').split(/[\\/]/);
+  for (let i = parts.length - 2; i > 0; i--) {
+    if (!shelf.test(parts[i]) || (/^apps$/i.test(parts[i]) && !/^itch$/i.test(parts[i - 1]))) continue;
+    const name = parts[i + 1];
+    if (!name || shelf.test(name) || tools.test(name)) return '';
+    const title = tidy(name.replace(/_+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s*[\[(].*$/, '').replace(/\.(?:exe|x86_64|appimage)$/i, ''));
+    return title.length > 1 ? title.slice(0, 60) : '';
   }
   return '';
 }
-async function currentGame(platform = process.platform, call = run, custom = [], read = localText) {
+// Windows : les chemins demandent PowerShell, plus lent. Un relevé toutes les vingt secondes au plus.
+let folders = { time: 0, value: null };
+async function windowsFolders(call) {
+  if (Date.now() - folders.time < 20000) return folders.value;
+  const exe = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const list = await call(exe, ['-NoProfile', '-NonInteractive', '-Command', 'Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.Path }']).catch(() => '');
+  const title = list.split(/\r?\n/).map(folderGame).find(Boolean);
+  folders = { time: Date.now(), value: title ? { title } : null };
+  return folders.value;
+}
+const currentGame = async (...args) => (await gameInfo(...args))?.title || '';
+async function gameInfo(platform = process.platform, call = run, custom = [], read = localText) {
   const known = gameMap(custom);
   try {
     const rows =
@@ -416,11 +446,54 @@ async function currentGame(platform = process.platform, call = run, custom = [],
       if (match) processes.push({ pid: match[1], name: match[2] });
       const raw = platform === 'win32' ? /^"([^"]+)"/.exec(row)?.[1] : match ? match[2].trim() : row.trim();
       const title = known.get(raw?.toLowerCase().replace(/\.exe$/, ''));
-      if (title) return title;
+      if (title) {
+        // Le nom suffit ; Steam ajoute son image si le même jeu vient de lui.
+        const steam = platform === 'linux' ? await linuxSteam(processes, read).catch(() => null) : platform === 'win32' && call === run ? await windowsSteam(call, read).catch(() => null) : null;
+        return steam?.title === title ? steam : { title };
+      }
     }
-    if (platform === 'win32') return await windowsSteam(call, read);
+    if (platform === 'win32') return (await windowsSteam(call, read)) || (call === run ? await windowsFolders(call) : null);
     if (platform === 'linux') return await linuxSteam(processes, read);
   } catch {}
-  return '';
+  return null;
 }
-module.exports = { nowPlaying, currentGame, albumURL };
+// Jaquette du jeu : lue dans le cache local de Steam, jamais demandée à un site.
+const covers = new Map();
+async function gameArt(info, nativeImage, home = require('node:os').homedir()) {
+  if (!info?.appid || !nativeImage) return '';
+  if (covers.has(info.appid)) return covers.get(info.appid);
+  const roots = [...(info.roots || []), ...['.local/share/Steam', '.steam/steam', '.steam/root', '.var/app/com.valvesoftware.Steam/.local/share/Steam', 'snap/steam/common/.local/share/Steam'].map((x) => path.join(home, x))];
+  let art = '';
+  for (const root of new Set(roots)) {
+    const cache = path.join(root, 'appcache', 'librarycache'), found = [];
+    const look = async (dir, deep) => {
+      for (const e of (await fs.readdir(dir, { withFileTypes: true }).catch(() => [])).slice(0, 60))
+        if (e.isDirectory() && deep) await look(path.join(dir, e.name), deep - 1);
+        else if (/^(?:library_600x900|library_capsule|header|library_header)\.(?:jpg|png)$/.test(e.name)) found.push(path.join(dir, e.name));
+    };
+    await look(path.join(cache, String(info.appid)), 1);
+    for (const kind of ['library_600x900', 'header']) found.push(path.join(cache, info.appid + '_' + kind + '.jpg'));
+    found.sort((a, b) => /header/.test(a) - /header/.test(b));
+    for (const file of found)
+      try {
+        if ((await fs.stat(file)).size > 4e6) continue;
+        const image = nativeImage.createFromPath(file), { width, height } = image.getSize();
+        if (!width || !height) continue;
+        // Carré pris en haut de la jaquette, là où se trouve le plus souvent le dessin.
+        const side = Math.min(width, height), square = image.crop({ x: Math.floor((width - side) / 2), y: 0, width: side, height: side }).resize({ width: 112, height: 112, quality: 'best' });
+        for (const q of [82, 65, 45]) {
+          const url = 'data:image/jpeg;base64,' + square.toJPEG(q).toString('base64');
+          if (url.length <= 24000) {
+            art = url;
+            break;
+          }
+        }
+        if (art) break;
+      } catch {}
+    if (art) break;
+  }
+  if (covers.size > 40) covers.delete(covers.keys().next().value);
+  covers.set(info.appid, art);
+  return art;
+}
+module.exports = { nowPlaying, currentGame, gameInfo, gameArt, folderGame, albumURL };

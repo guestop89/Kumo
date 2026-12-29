@@ -310,12 +310,12 @@ const KumoPixels = (() => {
     nuit: { o: '#15173a', w: '#4a4f9e', b: '#343874', k: '#fff3b8', stars: true },
     aurore: { o: '#3a3f86', w: '#c9fff0', b: '#b7a8ff', k: '#262a66', band: ['#b9ffe6', '#a5f3ee', '#a4dcff', '#b4c4ff', '#cdb4ff', '#eeb0f5'] },
   };
-  const four = ['tourne', 'eternue', 'gomme', 'mange', 'etire', 'yoyo', 'lit', 'ko', 'jongle'];
+  const four = ['tourne', 'eternue', 'gomme', 'mange', 'etire', 'yoyo', 'lit', 'ko', 'jongle', 'guitare', 'peche', 'parapluie', 'bulles', 'ballon', 'muscle', 'fantome', 'robot', 'cache', 'colere', 'arcenciel', 'photo', 'console', 'cafe'];
   function cloud({ wear, pose, face: mood, rain, extra, tint }, f) {
     const g = new Grid(),
       low = pose === 'atterrit' || (pose === 'dort' && !f),
-      up = { fete: f ? 4 : 0, saute: 2, pris: f, marche: f, danse: f, debout: f, salut: f * 2, coucou: f * 2, dort: -1, atterrit: -2, assis: f - 1, vol: 0, parachute: 1, tourne: [0, 1, 2, 1][f], etire: [0, -1, 2, 0][f], eternue: [0, 1, 1, -1][f], yoyo: [0, 1, 0, 1][f], jongle: [0, 1, 0, 1][f] }[pose] ?? 0,
-      x = 1 + ({ danse: f ? 1 : -1, salut: f ? 1 : 0, pris: f ? 1 : 0, eternue: [0, 1, 1, -2][f], ko: [0, 1, 0, -1][f] }[pose] || 0),
+      up = { fete: f ? 4 : 0, saute: 2, pris: f, marche: f, danse: f, debout: f, salut: f * 2, coucou: f * 2, dort: -1, atterrit: -2, assis: f - 1, vol: 0, parachute: 1, ballon: [1, 2, 3, 2][f], robot: [0, 2, 0, 2][f], guitare: f % 2, muscle: [0, 0, 1, 0][f], cache: [-6, -9, -9, -4][f], colere: f % 2, bulles: f % 2, tourne: [0, 1, 2, 1][f], etire: [0, -1, 2, 0][f], eternue: [0, 1, 1, -1][f], yoyo: [0, 1, 0, 1][f], jongle: [0, 1, 0, 1][f] }[pose] ?? 0,
+      x = 1 + ({ danse: f ? 1 : -1, salut: f ? 1 : 0, pris: f ? 1 : 0, eternue: [0, 1, 1, -2][f], ko: [0, 1, 0, -1][f], robot: [-2, -2, 2, 2][f], guitare: [-1, 0, 1, 0][f], colere: f % 2 ? 1 : -1 }[pose] || 0),
       body = low || (pose === 'etire' && f === 1) || (pose === 'eternue' && f === 3) ? flat : fluff,
       y = 18 - body.length - up + (pose === 'dort' ? 1 : 0);
     if (wear === 'cape') g.stamp(['.NNNNNNNNNNNNNNNNNN.', 'NNSNNNNNNSNNNNNNSNNN', 'NNNNNNSNNNNNNSNNNNNN', 'NN..NNNN..NNNN..NNNN'], x, y + body.length - 2);
@@ -362,6 +362,70 @@ const KumoPixels = (() => {
       for (let j = 0; j < drop; j++) g.put(x + 17, base - 1 + j, '7');
       g.stamp(['.RR.', 'RWRR', 'RRRQ', '.RQ.'], x + 15, base - 1 + drop - 1);
     }
+    if (pose === 'guitare') {
+      g.stamp(['.BBB....', 'BCCCB999', 'BCKCB777', 'BCCCB999', '.BBB....'], x + 5, base - 4 + (f % 2));
+      g.stamp([['..N', '..N', 'NNN'], ['UU.', '.U.', 'UU.'], ['P..', 'PP.', 'P.P'], ['..V', '.VV', 'V.V']][f], x + 18 + f, y - 3 - f * 2);
+    }
+    if (pose === 'peche') {
+      g.line([[x + 17, base - 3], [x + 24, y - 4 + (f === 2 ? 2 : 0)]], 1, '9');
+      const line = [9, 10, 12, 6][f];
+      for (let j = 0; j < line; j++) g.put(x + 25, y - 3 + (f === 2 ? 2 : 0) + j, '7');
+      if (f === 3) g.stamp(['.UUU.U', 'UWUUUU', '.UUU.U'], x + 23, y + 3);
+      else g.stamp(['R', 'W'], x + 25, y - 3 + line);
+    }
+    if (pose === 'parapluie') {
+      g.stamp(['.....V.....', '...VVVVV...', '.VVPVVVPVV.', 'VVPVVVVVPVV', 'V..V.8.V..V'], x + 5, y - 6 + (f % 2));
+      for (let j = 0; j < 3; j++) g.put(x + 10, y - 2 + j + (f % 2), '8');
+      for (const [i, j] of [[0, 0], [4, 5], [18, 2], [20, 7], [-2, 8], [22, 0]]) g.put(x + i, y - 7 + ((j + f * 3) % 12), 'I');
+    }
+    if (pose === 'bulles') {
+      g.stamp(['.7', '77', '.7'], x + 16, base - 5);
+      for (const [k, r] of [[0, 1.3], [1, 2], [2, 1.1]]) {
+        const at = (f + k * 1.4) % 4;
+        const o = new Grid().oval(Math.round(x + 20 + at * 2.4 + k), Math.round(base - 4 - at * 3.6), r + 0.5, r + 0.5, 'I');
+        o.put(Math.round(x + 19.500 + at * 2.4 + k), Math.round(base - 5 - at * 3.6), 'W');
+        g.over(o);
+      }
+    }
+    if (pose === 'ballon') {
+      for (let j = 0; j < 6; j++) g.put(x + 10 + (j % 3 === f % 3 ? 1 : 0), y - 1 - j, '7');
+      g.stamp(['.RRRR.', 'RORRRR', 'RORRRR', 'RRRRRQ', '.RRRQ.', '..QQ..'], x + 7 + (f % 2), y - 12);
+    }
+    if (pose === 'muscle') {
+      const lift = [0, -5, -9, -5][f];
+      g.stamp(['88..............88', '88..............88', '887777777777777788', '88..............88', '88..............88'], x + 1, base - 5 + lift);
+      if (f === 2) for (const [i, j] of [[-1, 2], [21, 3]]) g.put(x + i, y + j, 'I'), g.put(x + i, y + j + 1, 'I');
+    }
+    if (pose === 'fantome' && f) {
+      const veil = new Grid();
+      shape.each((i, j) => void veil.put(i, j, 'W'));
+      for (let i = 0; i < 20; i++) for (let j = 0; j < 2 + ((i + f) % 4 < 2 ? 1 : 0); j++) veil.put(x + i, base + j - 1, j ? '7' : 'W');
+      g.over(veil.outline('8'));
+      for (const i of [6, 7, 12, 13]) for (const j of [6, 5, 4]) g.put(x + i, base - j, 'K');
+      if (f > 1) g.stamp(['KK', 'KK'], x + 9, base - 3);
+    }
+    if (pose === 'robot') g.stamp(f % 2 ? ['1.1', '...', '1.1'] : ['.1.', '1.1', '.1.'], x + (f < 2 ? -4 : 21), y + 1);
+    if (pose === 'colere') {
+      g.stamp(['R.R', '.R.', 'R.R'], x + 16, y);
+      if (f % 2) g.stamp(['..5', '.55', '555', '.5.', '5..'], x + (f === 1 ? 3 : 14), base + 1);
+    }
+    if (pose === 'arcenciel') {
+      const inks = ['R', '5', 'G', 'U', 'V'], reach = [0, 5, 10, 12][f];
+      for (let i = 0; i < reach; i++) for (let k = 0; k < 5; k++) g.put(x + 14 + i, Math.round(base - 5 + k + (i * i) / 22), inks[k]);
+    }
+    if (pose === 'photo') {
+      g.stamp(['..88...', 'KKKKKKK', 'KK777KK', 'KK7I7KK', 'KKKKKKK'], x + 13, base - 7);
+      if (f === 2) g.stamp(['..S..', '.SWS.', 'SWWWS', '.SWS.', '..S..'], x + 14, base - 10);
+    }
+    if (pose === 'console') {
+      g.stamp(['DDDDDDDDD', 'DR1111I5D', 'D8111118D', 'DDDDDDDDD'], x + 5, base - 3);
+      g.put(x + 7 + f, base - 2, 'Y');
+      if (f === 3) g.stamp(['Y'], x + 17, y - 2);
+    }
+    if (pose === 'cafe') {
+      g.stamp(['99999.', 'UWUUUT', 'UUUUUT', 'UUUUU.', '.TTT..'], x + 14, base - 5 - (f === 2 ? 2 : 0));
+      for (const [i, j] of [[0, 0], [1, 2], [0, 4]]) g.put(x + 15 + ((i + f) % 2) + (j ? 1 : 0), base - 8 - j - (f % 2), '7');
+    }
     if (pose === 'jongle')
       [['R', 0], ['5', 1], ['U', 2]].forEach(([ink, k]) => {
         const at = ((f + k * 1.34) / 4) * Math.PI * 2;
@@ -379,6 +443,8 @@ const KumoPixels = (() => {
       g.stamp(['......RRRRRRRR......', '...RRRWWRRRRWWRRR...', '..RRRWWWRRRRWWWRRR..', '.RRRRWWWRRRRWWWRRRR.', 'RR..WW..RRRR..WW..RR'], x, y - 13 + f);
       for (let k = 0; k < 8; k++) g.put(x + 1 + Math.floor(k / 2), y - 8 + f + k, '8'), g.put(x + 18 - Math.floor(k / 2), y - 8 + f + k, '8');
     }
+    // Caché : tout ce qui passe sous la ligne du sol disparaît.
+    if (pose === 'cache') for (const k of [...g.c.keys()]) if (Number(k.split(',')[1]) > 19) g.c.delete(k);
     // Statut occupé : une petite averse
     if (rain) for (const [i, j] of [[4, 0], [9, 1], [14, 0], [18, 1], [6, 2], [12, 2]]) g.put(x + i, 18 + ((j + f) % 3) - (up > 0 ? 1 : 0), 'g');
     return g;
@@ -411,6 +477,19 @@ const KumoPixels = (() => {
   };
   const speck = (id) => new Grid().stamp(dust[id].rows, 0, 0).svg(dust[id].ink);
 
-  return { catFrames, cloudFrames, sprite, puff, heart, letters, speck };
+  // Jouets et petites choses qui tombent
+  const toys = {
+    balle: { rows: ['..RRRR..', '.RRRWWR.', 'RRRWWWRR', 'WWWWWWWW', 'WWWWWWWW', 'UUUWWUUU', '.UUUUUU.', '..UUUU..'] },
+    papillon: { rows: ['VV...VV', 'VPV.VPV', 'VVVKVVV', '.VVKVV.', 'VP.K.PV', 'VV...VV'] },
+    bonbon: { rows: ['P....P', 'PPRRPP', '.RWWR.', 'PPRRPP', 'P....P'] },
+    goutte: { rows: ['..U..', '.UUU.', 'UIUUU', 'UIUUU', '.UUU.'] },
+    etoile: { rows: ['..Y..', '..Y..', 'YYSYY', '.YYY.', '.Y.Y.'] },
+  };
+  const swaps = [{}, { P: extras.V, R: extras.U }, { P: extras.G, R: extras[5] }];
+  const toy = (id, n = 0) => {
+    const rows = toys[id].rows;
+    return `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${new Grid().stamp(rows, 0, 0).svg({ ...extras, ...(id === 'bonbon' ? swaps[n % 3] : {}) })}</svg>`;
+  };
+  return { catFrames, cloudFrames, sprite, puff, heart, letters, speck, toy };
 })();
 if (typeof module !== 'undefined') module.exports = KumoPixels;

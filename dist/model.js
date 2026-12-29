@@ -545,6 +545,7 @@ const KumoModel = (() => {
           message.author === who ||
             (!message.channel.startsWith('dm-') &&
               (community.admin(state, who) ||
+                (community.staff(state, who) === 'cofounder' && !community.admin(state, message.author)) ||
                 spaces.can(roomServer, who, 'moderate') ||
                 (community.moderator(state, who) &&
                   roomServer?.kind !== 'group' &&

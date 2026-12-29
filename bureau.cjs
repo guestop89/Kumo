@@ -31,14 +31,14 @@ const desktopEntry = (command) =>
   `[Desktop Entry]\nType=Application\nName=Kumo\nExec=${command} --discret\nIcon=kumo\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`;
 const quote = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : '"' + s.replace(/(["\\$`])/g, '\\$1') + '"');
 
-function create({ electron, root, send, reveal, windows }) {
+function create({ electron, root, send, reveal, windows, small, xwayland = false }) {
   const { app, Tray, Menu, nativeImage, globalShortcut, screen, desktopCapturer, Notification } = electron;
   const wayland = process.platform === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY);
   const file = path.join(app.getPath('userData'), 'bureau.json');
-  const settings = { background: true, startup: false, explained: false, bounds: null };
+  const settings = { background: true, startup: false, explained: false, dehors: true, bounds: null };
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    for (const k of ['background', 'startup', 'explained']) if (typeof saved[k] === 'boolean') settings[k] = saved[k];
+    for (const k of ['background', 'startup', 'explained', 'dehors']) if (typeof saved[k] === 'boolean') settings[k] = saved[k];
     const b = saved.bounds;
     if (b && [b.x, b.y, b.width, b.height].every(Number.isInteger)) settings.bounds = b;
   } catch {}
@@ -99,7 +99,7 @@ function create({ electron, root, send, reveal, windows }) {
     failed = [];
     if (!keys.enabled) return;
     // Hors Wayland, les touches ne sont prises que pendant un vocal : elles restent libres pour les autres logiciels.
-    if (!wayland && !status.voice) return;
+    if ((!wayland || xwayland) && !status.voice) return;
     for (const action of ['mic', 'sound', 'leave']) {
       if (!keys[action]) continue;
       const combo = accelerator(keys[action]);
@@ -177,11 +177,12 @@ function create({ electron, root, send, reveal, windows }) {
     tray: !!tray,
     wayland,
     failed,
+    dehors: settings.dehors,
     command: launcher(),
   });
   async function handle(action, value) {
     if (action === 'state') return state();
-    if (action === 'set' && value && typeof value.on === 'boolean' && ['background', 'startup'].includes(value.key)) {
+    if (action === 'set' && value && typeof value.on === 'boolean' && ['background', 'startup', 'dehors'].includes(value.key)) {
       if (value.key === 'startup') startup(value.on);
       settings[value.key] = value.on;
       save();
@@ -201,7 +202,7 @@ function create({ electron, root, send, reveal, windows }) {
         unread: Math.max(0, Math.min(999, Number(value.unread) || 0)),
         locale: Object.hasOwn(words, value.locale) ? value.locale : 'fr',
       };
-      if (before !== status.voice && !wayland) bind();
+      if (before !== status.voice && (!wayland || xwayland)) bind();
       menu();
       try {
         app.setBadgeCount(status.unread);
@@ -209,6 +210,8 @@ function create({ electron, root, send, reveal, windows }) {
       return state();
     }
     if (action === 'sources') return sources();
+    if (action === 'petite' && value) return { shown: !!small?.place(value.name === 'jeu' ? 'kumo-jeu' : 'kumo-avis', value.on === true, value.height) };
+    if (action === 'steam') return require('./comptes.cjs').steam((url) => electron.shell.openExternal(url));
     if (action === 'share' && value) {
       share = { mode: value.mode === 'pick' ? 'pick' : 'screen', id: typeof value.id === 'string' && /^(?:screen|window):[\w:-]{1,60}$/.test(value.id) ? value.id : '' };
       return {};
@@ -219,4 +222,13 @@ function create({ electron, root, send, reveal, windows }) {
   app.on('will-quit', () => globalShortcut.unregisterAll());
   return { start, attach, bounds, source, handle, quit, hidden: (argv) => argv.includes('--discret') && settings.background && !!tray };
 }
-module.exports = { create, accelerator, commandOf, desktopEntry, words, quote };
+// Sous Wayland, seule la couche X11 laisse une fenêtre se placer elle-même au-dessus des jeux.
+function forceX11(file, env = process.env, argv = process.argv, platform = process.platform) {
+  if (platform !== 'linux' || !env.WAYLAND_DISPLAY || !env.DISPLAY || argv.some((a) => a.startsWith('--ozone-platform'))) return false;
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')).dehors !== false;
+  } catch {
+    return true;
+  }
+}
+module.exports = { create, forceX11, accelerator, commandOf, desktopEntry, words, quote };

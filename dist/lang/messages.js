@@ -57,7 +57,6 @@ Mentions et messages privés, quand Kumo n’est pas au premier plan.|Mentions a
 Indisponibles dans ce navigateur ou sans HTTPS.|Unavailable in this browser or without HTTPS.|No disponibles en este navegador o sin HTTPS.|Недоступны в этом браузере или без HTTPS.|此浏览器或非 HTTPS 环境不可用。|このブラウザーまたは HTTPS なしでは利用できません。
 Bloquées par le navigateur. Autorise-les dans les réglages du site.|Blocked by the browser. Allow them in the site settings.|Bloqueadas por el navegador. Permítelas en los ajustes del sitio.|Заблокированы браузером. Разреши их в настройках сайта.|已被浏览器阻止。请在网站设置中允许。|ブラウザーでブロックされています。サイト設定で許可してください。
 Afficher le contenu|Show content|Mostrar el contenido|Показывать содержимое|显示内容|内容を表示
-Sinon, seul l’expéditeur apparaît. Les messages chiffrés restent toujours masqués.|Otherwise only the sender appears. Encrypted messages always stay hidden.|Si no, solo aparece el remitente. Los mensajes cifrados siempre quedan ocultos.|Иначе виден только отправитель. Зашифрованные сообщения всегда скрыты.|否则仅显示发送者。加密消息始终隐藏。|オフの場合は送信者のみ表示します。暗号化メッセージは常に非表示です。
 Nouveau message|New message|Mensaje nuevo|Новое сообщение|新消息|新しいメッセージ
 Message chiffré|Encrypted message|Mensaje cifrado|Зашифрованное сообщение|加密消息|暗号化メッセージ
 Image|Image|Imagen|Изображение|图片|画像

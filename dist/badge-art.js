@@ -306,13 +306,32 @@ const KumoArt = (() => {
     const sparks = [12, 50, 22, 44].slice(0, stage).map((x, i) => `<circle class="pr-spark" style="--i:${i}" cx="${x}" cy="${20 - i * 3}" r="${2 - i * 0.2}"/>`);
     return `<svg class="pr-flame" data-stage="${stage}" viewBox="0 0 64 66" width="${size}" height="${size}" aria-hidden="true" focusable="false">${sparks.join('')}${flameBody}</svg>`;
   }
+  // 1 commun, 2 rare, 3 épique, 4 légendaire, 5 unique
+  const rare = { age: 1, language: 1, traducteur: 2, entraide: 2, chasseur: 2, createur: 3, newyear: 3, beta: 3, moderator: 3, og: 4, admin: 5 };
+  const rarity = (id) => rare[id] || 1;
+  const metals = [
+    ['#f0d2b6', '#b87f56', '#7a4c2f'],
+    ['#ffffff', '#b9c6d8', '#7485a0'],
+    ['#fff3c0', '#e9b640', '#9a6a12'],
+    ['#ffd9fb', '#9d7bff', '#3a55c9'],
+    ['#c8fff0', '#35d0a0', '#0c6b6a'],
+  ];
+  let drawn = 0;
   return {
+    rarity,
     flag: (code, size = 22) => svg(40, flags[code] || rect(0, 0, 40, 40, '#4c74e8'), size, 'pr-flag'),
     hasFlag: (code) => Object.hasOwn(flags, code),
     badge(b, size = 22) {
       if (b.id === 'language') return this.flag(b.code, size);
       const [color, body] = badges[b.id] || badges.age;
-      return svg(40, rect(0, 0, 40, 40, color) + body, size, 'pr-coin');
+      // Médaille : anneau de métal selon la rareté, émail coloré, puis le dessin. Le reflet reste au fond.
+      const [light, mid, dark] = metals[rarity(b.id) - 1],
+        id = 'm' + ++drawn;
+      const notch = rarity(b.id) > 2 ? Array.from({ length: 12 }, (_, i) => `<circle cx="20" cy="1.700" r="1.500" fill="${light}" transform="rotate(${i * 30} 20 20)"/>`).join('') : '';
+      return svg(40, `<g><defs><linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${light}"/><stop offset=".45" stop-color="${mid}"/><stop offset=".55" stop-color="${dark}"/><stop offset="1" stop-color="${light}"/></linearGradient>
+        <radialGradient id="${id}b" cx=".35" cy=".25" r=".9"><stop stop-color="#fff" stop-opacity=".42"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></radialGradient></defs>
+        <circle cx="20" cy="20" r="20" fill="url(#${id}a)"/>${notch}<circle cx="20" cy="20" r="16.600" fill="${dark}"/><circle cx="20" cy="20" r="16" fill="${color}"/><circle cx="20" cy="20" r="16" fill="url(#${id}b)"/><path d="M8.500 14A13 13 0 0 1 24 7.300" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".55"/></g>
+        <g transform="translate(4.400 4.400) scale(.78)">${body}</g>`, size, 'pr-coin pr-r' + rarity(b.id));
     },
     feat: (id, size = 32) => svg(32, feats[id] || '', size, 'pr-feat-art'),
     emblem: (tier, size = 24) => svg(48, emblems[tier] || emblems[0], size, 'pr-emblem'),

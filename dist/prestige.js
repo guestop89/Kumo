@@ -33,6 +33,14 @@ const KumoPrestige = (() => {
     const out = {};
     for (const kind of ['name', 'halo']) if (lists[kind].some((x) => x[0] === raw?.[kind])) out[kind] = raw[kind];
     if (frames.includes(raw?.frame)) out.frame = raw.frame;
+    // Comptes liés : identifiants publics seulement.
+    if (/^\d{17}$/.test(raw?.steam?.id)) out.steam = { id: raw.steam.id, name: String(raw.steam.name || 'Steam').replace(/[\x00-\x1f<>]/g, '').slice(0, 32) };
+    if (/^[\w.-]{1,40}$/.test(raw?.spotify)) out.spotify = raw.spotify;
+    // Badges mis en avant, dans l'ordre choisi. Ceux qui ne sont pas obtenus sont ignorés à l'affichage.
+    if (Array.isArray(raw?.badges)) {
+      const list = [...new Set(raw.badges.filter((x) => typeof x === 'string' && /^[a-z]{2,20}$/.test(x)))].slice(0, 4);
+      if (list.length) out.badges = list;
+    }
     return out;
   }
   const encode = (list) => {
@@ -103,6 +111,11 @@ const KumoPrestige = (() => {
     if (extra.frame && p.frame !== undefined) p.frame = extra.frame;
   }
 
+  const starred = (p) => p.extra?.badges || [];
+  async function star(id) {
+    const now = starred(me());
+    await wear({ badges: now.includes(id) ? now.filter((x) => x !== id) : [...now, id].slice(-4) });
+  }
   async function wear(change) {
     const p = me();
     const extra = { ...p.extra, ...change };
@@ -168,5 +181,5 @@ const KumoPrestige = (() => {
       b.disabled = false;
     }
   });
-  return { frame, apply, write, wear, view, frames, read, names, halos };
+  return { starred, star, wear, frame, apply, write, wear, view, frames, read, names, halos };
 })();

@@ -19,7 +19,25 @@ const KumoAdminModel = (() => {
     'role-assign',
     'role-save',
     'role-delete',
+    'warn',
   ]);
+  // Un admin fait tout ce que fait un modérateur, et ceci en plus. Le reste demande un fondateur.
+  const adminActions = Object.freeze([
+    ...staffActions,
+    'kick',
+    'purge',
+    'rename',
+    'clear-field',
+    'clear-profile',
+    'grant',
+    'broadcast',
+    'space-slow',
+    'read-only',
+    'revoke-invites',
+    'staff',
+  ]);
+  const order = ['', 'moderator', 'admin', 'cofounder', 'founder'];
+  const rankOf = (state, id) => order.indexOf(community.admin(state, id) ? 'founder' : community.staff(state, id));
   // Le catalogue des badges peut déclarer sa propre liste de badges attribuables.
   const grantable = () => [
     { id: 'beta', name: 'Bêta-testeur' },
@@ -31,12 +49,13 @@ const KumoAdminModel = (() => {
   const shownLog = 100;
 
   function power(state, who) {
-    if (community.admin(state, who)) return 'founder';
-    return community.moderator(state, who) ? 'moderator' : '';
+    return community.admin(state, who) ? 'founder' : community.staff(state, who);
   }
-  const may = (level, action) => level === 'founder' || (level === 'moderator' && staffActions.includes(action));
-  const shielded = (state, id) =>
-    community.admin(state, id) || state.people[id]?.moderator === true;
+  const top = (level) => level === 'founder' || level === 'cofounder';
+  const may = (level, action) =>
+    top(level) || (level === 'admin' && adminActions.includes(action)) || (level === 'moderator' && staffActions.includes(action));
+  // On n'agit que sur plus petit que soi. Le fondateur d'origine reste hors d'atteinte.
+  const above = (state, who, id) => rankOf(state, who) > rankOf(state, id);
   const spaceOf = (state, id) => {
     const space = state.servers.find((s) => s.id === id);
     ensure(space, 'Cet espace n’existe plus.');
@@ -104,17 +123,18 @@ const KumoAdminModel = (() => {
   }
 
   const roleTypes = { 'role-assign': 'space-assign', 'role-save': 'space-role', 'role-delete': 'space-delete-role' };
-  function manageRole(state, who, op, level) {
+  function manageRole(state, who, op, rank) {
+    const level = top(rank) ? 'founder' : 'moderator';
     const space = spaceOf(state, op.server);
     ensure(space.kind !== 'group', 'Cette action est réservée aux serveurs.');
     const role = space.roles?.find((r) => r.id === op.id);
     if (level === 'moderator') {
       if (op.action === 'role-assign')
-        ensure(op.member !== who && !shielded(state, op.member), 'Ce compte est protégé.');
+        ensure(op.member !== who && above(state, who, op.member), 'Ce compte est protégé.');
       // Modifier un rôle change les droits de tous ceux qui le portent.
       else
         ensure(
-          !role?.members.some((id) => id === who || shielded(state, id)),
+          !role?.members.some((id) => id === who || !above(state, who, id)),
           'Ce rôle est porté par un compte protégé.',
         );
     }
@@ -149,11 +169,8 @@ const KumoAdminModel = (() => {
       const space = message && state.servers.find((s) => s.channels.some((c) => c.id === message.channel));
       const room = space?.channels.find((c) => c.id === message.channel);
       ensure(space && space.kind !== 'group', 'Ce message est indisponible.');
-      if (level === 'moderator')
-        ensure(
-          room.access == null && (message.author === who || !shielded(state, message.author)),
-          'Ce compte est protégé.',
-        );
+      ensure(message.author === who || above(state, who, message.author), 'Ce compte est protégé.');
+      ensure(top(level) || room.access == null, 'Ce salon est réservé à certains membres.');
       state.messages = state.messages.filter((m) => m !== message);
       return {
         description: 'Message supprimé · ' + space.name + ' · ' + room.name,
@@ -165,12 +182,69 @@ const KumoAdminModel = (() => {
       const user = target(state, op.member);
       ensure(typeof op.value === 'boolean');
       ensure(community.active(state, op.member) && !community.admin(state, op.member), 'Ce compte est protégé.');
+      ensure(above(state, who, op.member), 'Ce compte est protégé.');
       if (op.value) user.moderator = true;
       else delete user.moderator;
+      delete user.staff;
       return { description: op.value ? 'Nommé modérateur' : 'Retrait du rôle modérateur', target: op.member };
+    },
+    // Donner un rang : toujours sous le sien, et seul le fondateur d'origine nomme des cofondateurs.
+    staff(state, who, op, level) {
+      const user = target(state, op.member);
+      ensure(['', 'moderator', 'admin', 'cofounder'].includes(op.value), 'Ce rang n’existe pas.');
+      ensure(op.member !== who && community.active(state, op.member) && above(state, who, op.member), 'Ce compte est protégé.');
+      ensure(order.indexOf(op.value) < order.indexOf(level), 'Tu ne peux donner qu’un rang plus petit que le tien.');
+      delete user.staff;
+      delete user.moderator;
+      if (op.value === 'moderator') user.moderator = true;
+      else if (op.value) user.staff = op.value;
+      const name = { '': 'Membre', moderator: 'Modérateur', admin: 'Admin', cofounder: 'Cofondateur' }[op.value];
+      return { description: 'Rang modifié · ' + name, target: op.member };
+    },
+    // Avertissement lu par la personne à sa prochaine ouverture. Les cinq derniers sont gardés.
+    warn(state, who, op) {
+      const user = target(state, op.member);
+      ensure(op.member !== who && above(state, who, op.member), 'Ce compte est protégé.');
+      const text = typeof op.text === 'string' ? op.text.replace(/[\x00-\x1f\x7f]+/g, ' ').trim() : '';
+      ensure(text && text.length <= 300, 'Écris un message de 300 caractères au plus.');
+      user.warnings = [{ text, time: Date.now(), by: who }, ...(user.warnings || [])].slice(0, 5);
+      return { description: 'Avertissement · ' + text.slice(0, 80), target: op.member };
+    },
+    // Efface les messages d'une personne dans les serveurs. Les discussions privées ne sont jamais touchées.
+    purge(state, who, op, level) {
+      target(state, op.member);
+      ensure(op.member === who || above(state, who, op.member), 'Ce compte est protégé.');
+      ensure([1, 24, 168, 0].includes(op.hours) && (op.hours || top(level)), 'Durée non prise en charge.');
+      const since = op.hours ? Date.now() - op.hours * 3600000 : 0;
+      const rooms = new Set(state.servers.filter((s) => s.kind !== 'group').flatMap((s) => s.channels.filter((c) => top(level) || c.access == null).map((c) => c.id)));
+      const before = state.messages.length;
+      state.messages = state.messages.filter((m) => m.author !== op.member || m.time < since || !rooms.has(m.channel));
+      return { description: 'Messages effacés · ' + (before - state.messages.length), target: op.member };
+    },
+    // Une annonce à la fois, affichée en haut de Kumo pour tout le monde.
+    broadcast(state, who, op) {
+      const text = typeof op.text === 'string' ? op.text.replace(/[\x00-\x1f\x7f]+/g, ' ').trim() : '';
+      if (!text) {
+        delete state.broadcast;
+        return { description: 'Annonce retirée' };
+      }
+      ensure(text.length <= 240, 'L’annonce est limitée à 240 caractères.');
+      ensure(['info', 'fete', 'alerte'].includes(op.tone) && [1, 24, 72, 168].includes(op.hours), 'Annonce invalide.');
+      const time = Date.now();
+      state.broadcast = { id: String(time), text, tone: op.tone, until: time + op.hours * 3600000, by: who };
+      return { description: 'Annonce · ' + text.slice(0, 80) };
+    },
+    // Un fondateur peut entrer dans n'importe quel serveur, jamais dans un groupe privé.
+    'space-join'(state, who, op) {
+      const space = spaceOf(state, op.server);
+      ensure(space.kind !== 'group', 'Cette action est réservée aux serveurs.');
+      ensure(!space.members.includes(who), 'Tu es déjà dans ce serveur.');
+      space.members.push(who);
+      return { description: 'Entrée dans ' + space.name };
     },
     grant(state, who, op) {
       const user = target(state, op.member);
+      ensure(op.member === who || above(state, who, op.member), 'Ce compte est protégé.');
       const badge = grantable().find((b) => b.id === op.badge);
       ensure(badge && typeof op.value === 'boolean', 'Ce badge ne peut pas être attribué.');
       const grants = new Set(user.grants);
@@ -189,14 +263,16 @@ const KumoAdminModel = (() => {
       user.grantedAt = dates;
       return { description: (op.value ? 'Badge donné · ' : 'Badge retiré · ') + badge.name, target: op.member };
     },
-    hearts(state, who, op) {
+    hearts(state, who, op, level) {
       const user = target(state, op.member);
+      ensure(level === 'founder' || op.member === who || above(state, who, op.member), 'Ce compte est protégé.');
       ensure([0, 1, 2, 3].includes(op.hearts), 'Choisis de 0 à 3 cœurs.');
       user.hearts = op.hearts;
       return { description: 'Cœurs de soutien · ' + op.hearts, target: op.member };
     },
     rename(state, who, op, level, tools) {
       const user = target(state, op.member);
+      ensure(op.member === who || above(state, who, op.member), 'Ce compte est protégé.');
       const name = tools.normalize(op.name);
       tools.validName(name);
       ensure(
@@ -228,8 +304,15 @@ const KumoAdminModel = (() => {
   function apply(state, who, op, tools) {
     const level = power(state, who);
     ensure(level, 'Accès réservé à l’administration.');
-    ensure(typeof op.action === 'string' && may(level, op.action), 'Cette action est réservée au fondateur.');
+    ensure(typeof op.action === 'string' && may(level, op.action), 'Cette action est réservée aux fondateurs.');
     const { action, member } = op;
+    if (level !== 'founder' && typeof op.server === 'string') {
+      const place = state.servers.find((s) => s.id === op.server);
+      // Un cofondateur ne supprime, ne transfère et ne renomme pas les serveurs du fondateur.
+      if (place && ['space-delete', 'space-transfer', 'space-identity'].includes(action))
+        ensure(place.owner === who || above(state, who, place.owner), 'Ce serveur est protégé.');
+      if (place?.kind === 'group' && !top(level)) throw Error('Cette action est réservée aux serveurs.');
+    }
     if (Object.hasOwn(actions, action)) {
       const done = actions[action](state, who, op, level, tools);
       state.moderationLog = [
@@ -240,14 +323,16 @@ const KumoAdminModel = (() => {
     }
     const sanction = { ban: 'ban', unban: 'ban', timeout: 'timeout' }[action];
     let space;
-    if (level === 'moderator') {
+    const onMember = ['ban', 'unban', 'timeout', 'remove', 'kick', 'permission', 'clear-field', 'clear-profile', 'language'].includes(action);
+    if (onMember && member !== who && level !== 'founder') ensure(above(state, who, member), 'Ce compte est protégé.');
+    if (!top(level) && onMember) {
       target(state, member);
-      ensure(member !== who && !shielded(state, member), 'Ce compte est protégé.');
-      // Une sanction du fondateur ne peut être ni levée ni raccourcie par un modérateur.
+      ensure(member !== who, 'Ce compte est protégé.');
+      // Une sanction plus haute ne peut être ni levée ni raccourcie par plus petit que son auteur.
       const active = action === 'unban' || (action === 'timeout' && state.timeouts?.[member] > Date.now());
       if (active)
         ensure(
-          state.sanctions?.[member]?.[sanction] === 'moderator',
+          order.indexOf(state.sanctions?.[member]?.[sanction] || 'founder') <= order.indexOf(level),
           'Cette sanction vient du fondateur. Lui seul peut la modifier.',
         );
       if (action === 'remove')
@@ -264,7 +349,10 @@ const KumoAdminModel = (() => {
       state.sanctions = { ...state.sanctions, [member]: current };
       if (!Object.keys(current).length) delete state.sanctions[member];
     }
-    if (action === 'ban') delete state.people[member].moderator;
+    if (action === 'ban') {
+      delete state.people[member].moderator;
+      delete state.people[member].staff;
+    }
     if (space && space.kind !== 'group') return { op: { type: 'remove-member', member }, server: space };
   }
 
@@ -286,13 +374,20 @@ const KumoAdminModel = (() => {
   function directory(state, who, meta) {
     const donation = { url: state.donations?.url || '', text: state.donations?.text || '' };
     const level = power(state, who);
-    if (level === 'founder') {
+    const cast = state.broadcast?.until > Date.now() ? state.broadcast : null;
+    const mine = state.people[who]?.warnings || [];
+    meta = { ...meta, ...(cast ? { broadcast: { ...cast } } : {}), ...(mine.length ? { warnings: mine.map(({ text, time }) => ({ text, time })) } : {}) };
+    const powers = { level, can: level && !top(level) ? (level === 'admin' ? adminActions : staffActions).slice() : null };
+    const warned = (id) => (state.people[id].warnings || []).map((w) => ({ ...w }));
+    if (top(level)) {
       const { moderation } = meta;
       return {
         ...meta,
         donation,
         moderation: {
           ...moderation,
+          powers,
+          broadcast: cast,
           history: moderation.history.slice(0, shownLog),
           badges: grantable().map(({ id, name }) => ({ id, name })),
           members: moderation.members.map((m) => {
@@ -300,6 +395,9 @@ const KumoAdminModel = (() => {
             return {
               ...m,
               moderator: community.moderator(state, m.id),
+              staff: community.staff(state, m.id),
+              below: above(state, who, m.id),
+              warnings: warned(m.id),
               hearts: p.hearts || 0,
               grants: grantable()
                 .filter(
@@ -318,12 +416,15 @@ const KumoAdminModel = (() => {
         },
       };
     }
-    if (level !== 'moderator') return { ...meta, donation };
+    if (!level) return { ...meta, donation };
     const now = Date.now();
     return {
       ...meta,
       donation,
       staff: {
+        powers,
+        broadcast: cast,
+        ...(level === 'admin' ? { badges: grantable().map(({ id, name }) => ({ id, name })) } : {}),
         members: state.people
           .filter((p) => p.name)
           .map((p) => ({
@@ -331,13 +432,17 @@ const KumoAdminModel = (() => {
             name: p.name,
             admin: community.admin(state, p.id),
             moderator: community.moderator(state, p.id),
+            staff: community.staff(state, p.id),
+            below: above(state, who, p.id),
+            warnings: warned(p.id),
+            grants: p.grants?.slice() || [],
             banned: !!state.banned?.[p.id],
             until: state.timeouts?.[p.id] > now ? state.timeouts[p.id] : null,
             // Seules les sanctions posées par la modération peuvent être levées par elle.
             locked: ['ban', 'timeout'].some(
               (kind) =>
                 (kind === 'ban' ? !!state.banned?.[p.id] : state.timeouts?.[p.id] > now) &&
-                state.sanctions?.[p.id]?.[kind] !== 'moderator',
+                order.indexOf(state.sanctions?.[p.id]?.[kind] || 'founder') > order.indexOf(level),
             ),
             createdAt: p.createdAt || null,
           })),
@@ -350,10 +455,12 @@ const KumoAdminModel = (() => {
             color: s.color || '#85b9ff',
             members: s.members.slice(),
             channels: s.channels.length,
+            readOnly: !!s.readOnly,
+            slow: s.slow || 0,
             roles: rolesOf(s),
             rooms: roomsOf(s, false),
           })),
-        history: (state.moderationLog || []).filter((e) => staffActions.includes(e.action)).slice(0, shownLog),
+        history: (state.moderationLog || []).filter((e) => may(level, e.action)).slice(0, shownLog),
       },
     };
   }
@@ -364,13 +471,13 @@ const KumoAdminModel = (() => {
     ensure(level, 'Accès réservé à l’administration.');
     if (input?.kind === 'log') {
       const log = state.moderationLog || [];
-      return { history: level === 'founder' ? log : log.filter((e) => staffActions.includes(e.action)) };
+      return { history: log.filter((e) => top(level) || may(level, e.action)) };
     }
     ensure(input?.kind === 'messages' && typeof input.channel === 'string');
     const space = state.servers.find((s) => s.kind !== 'group' && s.channels.some((c) => c.id === input.channel));
     const room = space?.channels.find((c) => c.id === input.channel);
     ensure(room, 'Les messages privés et les groupes ne sont pas consultables.');
-    ensure(level === 'founder' || room.access == null, 'Ce salon est réservé à certains membres.');
+    ensure(top(level) || room.access == null, 'Ce salon est réservé à certains membres.');
     const list = state.messages.filter((m) => m.channel === room.id);
     if (input.image !== undefined) {
       const image = list.find((m) => m.id === input.image)?.image;
@@ -400,6 +507,6 @@ const KumoAdminModel = (() => {
       more: found.length > 40,
     };
   }
-  return { power, may, staffActions, grantable, limit, maxLimit, own, apply, directory, read };
+  return { power, may, staffActions, adminActions, grantable, limit, maxLimit, own, apply, directory, read };
 })();
 if (typeof module !== 'undefined') module.exports = KumoAdminModel;

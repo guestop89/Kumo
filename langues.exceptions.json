@@ -1,6 +1,9 @@
 {
  "justifiees": {
-  "Motifs de pixels du serpent": ["GgG.", "GgG.."],
+  "Motifs de pixels du serpent": [
+   "GgG.",
+   "GgG.."
+  ],
   "Noms propres, identiques dans toutes les langues": [
    "Snake",
    "Kumo",
@@ -148,6 +151,12 @@
    "linear-gradient(170deg,#ffe9a8,#8d92d6 45%,#43467f)",
    "px,0) scaleX",
    "px,0) translateY(-100%)"
+  ],
+  "Marques, nom propre et version 0.9.1": [
+   "Steam",
+   "Spotify",
+   "Sandy",
+   "0.9.1 · Alpha"
   ]
  },
  "aTraduire": {

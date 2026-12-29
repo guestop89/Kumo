@@ -62,9 +62,13 @@ const KumoCommunity = (() => {
     return active(s, id) && id === (s.founderId ?? 0) && s.founderVerified === true;
   }
   // Nommé par le fondateur, sans aucun droit sur lui ni sur les autres modérateurs.
-  function moderator(s, id) {
-    return active(s, id) && s.people[id].moderator === true && !admin(s, id);
+  // Équipe : cofondateur (tous les droits, sauf sur le fondateur et les autres cofondateurs), admin, modérateur.
+  function staff(s, id) {
+    if (!active(s, id) || admin(s, id)) return '';
+    const level = s.people[id].staff;
+    return ['cofounder', 'admin'].includes(level) ? level : s.people[id].moderator === true ? 'moderator' : '';
   }
+  const moderator = (s, id) => !!staff(s, id);
   // Les politiques sont communes à cet hôte, indépendantes des rôles de chaque serveur.
   const rules = Object.freeze({
     registrations: 'Inscriptions',
@@ -281,6 +285,7 @@ const KumoCommunity = (() => {
       trackedAt: p.trackedAt || null,
       admin: admin(s, p.id),
       moderator: moderator(s, p.id),
+      staff: staff(s, p.id),
       grants: (p.grants || []).filter((g) => typeof g === 'string'),
       betaTester: !!p.betaTester || !!p.grants?.includes('beta'),
       ogAt: p.ogAt || (p.grants?.includes('og') && p.grantedAt?.og) || null,
@@ -300,7 +305,7 @@ const KumoCommunity = (() => {
       badgeClock: Date.now(),
       rules: policy(s),
     };
-    if (admin(s, who)) {
+    if (admin(s, who) || staff(s, who) === 'cofounder') {
       const now = Date.now();
       const invites = new Set(
         (s.spaceInvites || [])
@@ -639,6 +644,7 @@ const KumoCommunity = (() => {
     active,
     admin,
     moderator,
+    staff,
     rules,
     slowValues,
     permitted,

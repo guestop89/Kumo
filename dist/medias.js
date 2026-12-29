@@ -626,6 +626,7 @@ const KumoMedias = (() => {
   const viewer = document.createElement('dialog');
   viewer.id = 'media-viewer';
   document.body.append(viewer);
+  let zoom = null;
   let album = [],
     position = 0,
     turn = 0;
@@ -653,10 +654,12 @@ const KumoMedias = (() => {
     const author = person(m.author);
     viewer.innerHTML = `<header><span class="mz-name"><strong class="cut">${esc(item.name)}</strong><small class="cut">${esc(author?.name || '')} · ${dateLabel(m.time)} ${clock(m.time)}${album.length > 1 ? ' · ' + (position + 1) + ' / ' + album.length : ''}</small></span>
       <button type="button" class="primary compact" data-media="save">${icon('Download', 17)}${esc(t('Télécharger'))}</button>${tool('shut', 'X', t('Fermer'))}</header>
-      <div class="mz-stage"><button type="button" class="mz-zoom" data-media="zoom" aria-label="${esc(t('Agrandir ou réduire'))}"><img alt="${esc(item.name)}"></button></div>
+      <div class="mz-stage"><button type="button" class="mz-zoom" data-media="zoom" aria-label="${esc(t('Agrandir ou réduire'))}"><img alt="${esc(item.name)}" draggable="false"></button></div>
+      <div class="zo-barre" role="group" aria-label="${esc(t('Zoom'))}">${tool('zoom-moins', 'Minus', t('Réduire'))}<output>100 %</output>${tool('zoom-plus', 'Plus', t('Agrandir'))}${tool('zoom-un', 'Expand', t('Taille d’origine'))}</div>
       ${album.length > 1 ? tool('prev', 'ChevronRight', t('Image précédente'), position ? '' : 'disabled') + tool('next', 'ChevronRight', t('Image suivante'), position < album.length - 1 ? '' : 'disabled') : ''}`;
     viewer.querySelector('[data-media=zoom]').focus({ preventScroll: true });
     const img = viewer.querySelector('.mz-stage img');
+    zoom = KumoZoom.attach(viewer.querySelector('.mz-stage'), viewer.querySelector('.mz-zoom'), { change: (s) => (viewer.querySelector('.zo-barre output').textContent = Math.round(s * 100) + ' %') });
     try {
       const url = item.data || (item.gif ? await link(item.gif) : await source(item.file));
       if (now === turn) img.src = url;
@@ -676,13 +679,16 @@ const KumoMedias = (() => {
   viewer.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') move(-1);
     else if (e.key === 'ArrowRight') move(1);
+    else if (e.key === '+' || e.key === '=') zoom?.by(1.4);
+    else if (e.key === '-') zoom?.by(1 / 1.4);
+    else if (e.key === '0') zoom?.reset();
     else return;
     e.preventDefault();
   });
   let swipe = null;
   viewer.addEventListener('touchstart', (e) => (swipe = e.touches.length === 1 ? e.touches[0].clientX : null), { passive: true });
   viewer.addEventListener('touchend', (e) => {
-    const dx = swipe === null || viewer.querySelector('.zoomed') ? 0 : e.changedTouches[0].clientX - swipe;
+    const dx = swipe === null || zoom?.scale > 1 ? 0 : e.changedTouches[0].clientX - swipe;
     if (Math.abs(dx) > 60) move(dx > 0 ? -1 : 1);
   });
 
@@ -698,7 +704,11 @@ const KumoMedias = (() => {
     else if (media === 'shut') viewer.close();
     else if (media === 'prev') move(-1);
     else if (media === 'next') move(1);
-    else if (media === 'zoom') el.classList.toggle('zoomed');
+    // Au clavier, Entrée agrandit ; à la souris, c'est le double-clic, à l'endroit visé.
+    else if (media === 'zoom') { if (!e.detail) zoom?.scale > 1 ? zoom.reset() : zoom?.by(2.5); }
+    else if (media === 'zoom-plus') zoom?.by(1.5);
+    else if (media === 'zoom-moins') zoom?.by(1 / 1.5);
+    else if (media === 'zoom-un') zoom?.reset();
     else if (media === 'retry' && item) {
       start(item);
       drawComposer();

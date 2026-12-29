@@ -964,3 +964,13 @@ label.kp-row:hover {
     right: 0;
   }
 }
+
+/* Tableau des droits de l'équipe */
+.kp-droits { overflow-x: auto; }
+.kp-droits table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.kp-droits :is(th, td) { padding: 10px 12px; text-align: center; border-top: 1px solid var(--line); }
+.kp-droits thead :is(th, td) { border-top: 0; color: var(--soft); font-weight: 650; }
+.kp-droits tbody th { text-align: left; font-weight: 600; min-width: 190px; }
+.kp-droits td { color: var(--soft); }
+.kp-droits td svg { color: var(--mint); vertical-align: middle; }
+.kp-droits td :is(svg, span) { display: inline-block; }

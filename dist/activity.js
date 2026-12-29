@@ -23,6 +23,7 @@ const KumoActivity = (() => {
   let custom = [],
     own = {},
     game = '',
+    art = '',
     hue = 0,
     track = null,
     reading = false,
@@ -109,10 +110,10 @@ const KumoActivity = (() => {
     return `data-now-playing="${p.id}"` + (value.game ? ` data-playing style="--game-hue:${value.hue}"` : '');
   }
   function detail(p) {
-    const { song, game, hue, call } = current(p);
+    const { song, game, hue, call, art } = current(p);
     let html = '';
     if (game)
-      html += `<div class="ka-playing" style="--game-hue:${hue}">${icon('Gamepad2', 30)}<div><small>${esc(T('Joue à'))}</small><strong>${esc(game)}</strong></div></div>`;
+      html += `<div class="ka-playing" style="--game-hue:${hue}">${art ? `<img alt="" width="64" height="64" src="${esc(art)}">` : `<span class="ka-manette">${icon('Gamepad2', 30)}</span>`}<div><small>${esc(T('Joue à'))}</small><strong>${esc(game)}</strong></div></div>`;
     if (song)
       html += `<div class="ka-album">
       ${song.cover ? `<img alt="${esc(T('Pochette'))}" width="104" height="104" src="${song.cover}">` : `<div class="ka-disc">${icon('Music2', 28)}</div>`}
@@ -156,6 +157,7 @@ const KumoActivity = (() => {
       ? KumoActivityCore.presence({
           game,
           hue,
+          art,
           song: track,
           call: prefs.live && (state.stream ? 'stream' : state.voice ? 'voice' : ''),
         })
@@ -163,6 +165,7 @@ const KumoActivity = (() => {
     const changed =
       text !== last ||
       own.hue !== info.hue ||
+      own.art !== info.art ||
       own.call !== info.call ||
       own.song?.cover !== info.song?.cover ||
       own.song?.album !== info.song?.album ||
@@ -192,12 +195,14 @@ const KumoActivity = (() => {
     try {
       const [music, playing] = await Promise.allSettled([
         prefs.music ? window.kumoDesktop.nowPlaying(prefs.cover) : null,
-        prefs.game ? window.kumoDesktop.currentGame(custom) : '',
+        prefs.game ? (window.kumoDesktop.game ? window.kumoDesktop.game(custom, true) : window.kumoDesktop.currentGame(custom)) : '',
       ]);
       if (key !== source || !visible()) return;
       track = (prefs.music && music.value) || null;
       if (track && !prefs.cover) delete track.cover;
-      const title = (prefs.game && playing.value) || '';
+      const found = (prefs.game && playing.value) || '';
+      const title = found.title || (typeof found === 'string' ? found : '');
+      art = found.art || '';
       if (title !== game) hue = Math.floor(Math.random() * 360);
       game = title;
       measure();

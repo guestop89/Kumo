@@ -139,6 +139,7 @@ const KumoRoom = (() => {
       ? button('mic', Voice.muted || Voice.deaf ? 'MicOff' : 'Mic', Voice.muted || Voice.deaf ? 'Activer le micro' : 'Couper le micro', '', Voice.muted || Voice.deaf ? 'danger' : '') +
         button('sound', Voice.deaf ? 'HeadphoneOff' : 'Headphones', Voice.deaf ? 'Activer le son' : 'Couper le son', '', Voice.deaf ? 'danger' : '') +
         (navigator.mediaDevices?.getDisplayMedia || Voice.streaming ? `<button class="icon" data-ka-screen="share" aria-pressed="${Voice.streaming}" title="${esc(tr('Partager mon écran'))}" aria-label="${esc(tr('Partager mon écran'))}">${icon('Monitor')}</button>` : '') +
+        (navigator.mediaDevices?.getUserMedia ? `<button class="icon" data-kr-camera aria-pressed="${Voice.filming}" title="${esc(tr(Voice.filming ? 'Éteindre la caméra' : 'Allumer la caméra'))}" aria-label="${esc(tr(Voice.filming ? 'Éteindre la caméra' : 'Allumer la caméra'))}">${icon(Voice.filming ? 'Video' : 'VideoOff')}</button>` : '') +
         '<button class="icon" data-kr-settings title="' + esc(tr('Réglages audio')) + '" aria-label="' + esc(tr('Réglages audio')) + '">' + icon('Settings') + '</button>' +
         button('leave', 'PhoneOff', 'Raccrocher', '', 'danger')
       : `<button class="primary" ${join} ${Voice.joining ? 'disabled' : ''}>${icon('Headphones', 17)}
@@ -155,6 +156,7 @@ const KumoRoom = (() => {
     modal(room.name, `<div class="kr-scene" hidden></div><div data-kr-panel="${esc(id)}"></div>`, 'kr-window');
     hidden.clear();
     big = null;
+    full = false;
     // Nom de salon ou de membre : jamais traduit.
     dialog.querySelector('h2').setAttribute('translate', 'no');
     sync();
@@ -182,61 +184,150 @@ const KumoRoom = (() => {
     dialog.querySelector('[data-kr-done]').onclick = () => back && details(room.id) ? open(room.id) : dialog.close();
     if (manage) dialog.querySelector('[data-kr-moderate]').onclick = () => KumoVoiceControls.controls(room.s.id, id);
   }
-  // ---- Les partages : autant d'écrans que voulu côte à côte, ou un seul en grand et les autres en bande.
-  const hidden = new Set(); // partages fermés à la main
-  let big = null;
+  // ---- Les images du vocal : écrans partagés et caméras, côte à côte ou un seul en grand.
+  const hidden = new Set(); // fermés à la main
+  let big = null,
+    full = false,
+    leftFull = 0;
+  const feeds = () => [...Voice.streams().map((s) => ({ ...s, key: String(s.user) })), ...Voice.cameras().map((s) => ({ ...s, key: s.user + 'c' }))];
   function watch(member) {
     if (!(dialog.open && dialog.querySelector('[data-kr-panel]')?.dataset.krPanel === Voice.room)) open(Voice.room);
-    hidden.delete(member);
-    if (member != null && Voice.streams().length > 1) big = member;
+    hidden.delete(String(member));
+    if (member != null && feeds().length > 1) big = String(member);
     sync();
   }
   function stage(room) {
     const node = dialog.querySelector('.kr-scene');
     if (!node) return;
-    const list = room.id === Voice.room ? Voice.streams() : [];
-    const shown = list.filter((s) => !hidden.has(s.user));
-    if (!shown.some((s) => s.user === big)) big = null;
-    Voice.look(shown.filter((s) => !s.own).map((s) => s.user));
-    for (const el of [...node.children]) if (!shown.some((s) => String(s.user) === el.dataset.user)) el.remove();
+    const here = room.id === Voice.room,
+      list = here ? feeds() : [];
+    Voice.showCameras(here);
+    for (const key of [...hidden]) if (!list.some((s) => s.key === key)) hidden.delete(key);
+    const shown = list.filter((s) => !hidden.has(s.key));
+    if (!shown.some((s) => s.key === big)) big = null;
+    // En plein écran, il y a toujours une image principale.
+    if (full && !shown.length) leave();
+    if (full && big === null && shown.length) big = shown[0].key;
+    Voice.look(shown.filter((s) => !s.own && !s.camera).map((s) => s.user));
+    for (const el of node.querySelectorAll(':scope > figure')) if (!shown.some((s) => s.key === el.dataset.key)) el.remove();
     for (const s of shown) {
-      let el = [...node.children].find((x) => x.dataset.user === String(s.user));
+      let el = [...node.children].find((x) => x.dataset.key === s.key);
       if (!el) {
         el = document.createElement('figure');
+        el.dataset.key = s.key;
         el.dataset.user = s.user;
+        if (s.camera) el.classList.add('kr-camera');
+        if (s.camera && s.own) el.classList.add('kr-miroir');
         const name = person(s.user)?.name || '';
         const tool = (act, glyph, label) => `<button type="button" class="icon" data-kr-ecran="${act}" title="${esc(tr(label))}" aria-label="${esc(tr(label))}">${icon(glyph, 17)}</button>`;
-        el.innerHTML = `<video playsinline muted autoplay></video><figcaption><b class="kr-live">LIVE</b><span class="cut" translate="no">${esc(name)}</span>
-          ${s.own ? tool('change', 'Monitor', 'Partager autre chose') : ''}${tool('grand', 'TvMinimalPlay', 'Mettre en grand')}${tool('plein', 'Expand', 'Plein écran')}${tool('fermer', 'X', s.own ? 'Arrêter le partage' : 'Fermer')}</figcaption>`;
+        el.innerHTML = `<div class="kr-vue"><video playsinline muted autoplay></video></div><figcaption>${s.camera ? icon('Video', 15) : '<b class="kr-live">LIVE</b>'}<span class="cut" translate="no">${esc(name)}</span>
+          ${s.own && !s.camera ? tool('change', 'Monitor', 'Partager autre chose') : ''}${tool('grand', 'TvMinimalPlay', 'Mettre en grand')}${tool('plein', 'Expand', 'Plein écran')}${tool('fermer', 'X', s.own ? (s.camera ? 'Éteindre la caméra' : 'Arrêter le partage') : 'Fermer')}</figcaption>`;
         node.append(el);
+        KumoZoom.attach(el.querySelector('.kr-vue'), el.querySelector('video'));
       }
       const video = el.querySelector('video');
       if (video.srcObject?.getVideoTracks()[0] !== s.track) {
         video.srcObject = new MediaStream([s.track]);
         video.play().catch(() => {});
       }
-      el.classList.toggle('kr-grand', big === s.user);
+      const main = big === s.key;
+      if (el.classList.contains('kr-grand') && !main) KumoZoom.of(el.querySelector('.kr-vue')).reset();
+      el.classList.toggle('kr-grand', main);
     }
     node.hidden = !shown.length;
     node.dataset.count = shown.length;
-    node.classList.toggle('kr-un-grand', big !== null && shown.length > 1);
+    node.classList.toggle('kr-un-grand', big !== null && (full || shown.length > 1));
     dialog.classList.toggle('kr-large', shown.length > 0);
+    // En plein écran : les personnes de l'appel, sur le côté.
+    let side = node.querySelector(':scope > .kr-gens');
+    if (!full) side?.remove();
+    else {
+      if (!side) {
+        side = document.createElement('aside');
+        side.className = 'kr-gens';
+        node.append(side);
+      }
+      replace(side, participants(room).map((p) => `<span ${attrs(p, room.id)}>${portrait(p, 30)}<b class="cut" translate="no">${esc(p.member.name)}</b>${p.deaf ? icon('HeadphoneOff', 14) : p.muted ? icon('MicOff', 14) : ''}</span>`).join(''));
+    }
   }
+  // ---- Plein écran. La fenêtre du vocal s'étend d'abord à toute l'appli, puis l'écran suit si le système
+  // le permet. La vidéo ne change jamais de place dans la page : rien à relancer, rien ne se coupe.
+  async function enter(key) {
+    const node = dialog.querySelector('.kr-scene');
+    if (!node) return;
+    big = key;
+    full = true;
+    dialog.classList.add('kr-plein');
+    sync();
+    awake();
+    try {
+      if (!document.fullscreenElement) await node.requestFullscreen?.({ navigationUI: 'hide' });
+    } catch {
+      /* Refusé : l'image occupe déjà toute la fenêtre. */
+    }
+  }
+  function leave() {
+    if (!full) return;
+    full = false;
+    leftFull = Date.now();
+    dialog.classList.remove('kr-plein', 'kr-calme');
+    for (const el of dialog.querySelectorAll('.kr-vue')) KumoZoom.of(el)?.reset();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (feeds().length < 2) big = null;
+    requestAnimationFrame(sync);
+  }
+  document.addEventListener('fullscreenchange', () => !document.fullscreenElement && leave());
+  // Échap quitte le plein écran, sans fermer aussi la page du vocal.
+  dialog.addEventListener('cancel', (e) => {
+    if (e.target !== dialog || !(full || Date.now() - leftFull < 700)) return;
+    e.preventDefault();
+    leave();
+  });
+  // Commandes et souris s'effacent quand on ne bouge plus.
+  let calm;
+  function awake() {
+    if (!full) return;
+    dialog.classList.remove('kr-calme');
+    clearTimeout(calm);
+    calm = setTimeout(() => full && dialog.classList.add('kr-calme'), 2600);
+  }
+  for (const type of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(type, awake, { passive: true });
+  let single;
   document.addEventListener('click', (e) => {
     const frame = e.target.closest?.('.kr-scene figure');
     if (!frame) return;
-    const act = e.target.closest('[data-kr-ecran]')?.dataset.krEcran || 'grand',
+    const act = e.target.closest('[data-kr-ecran]')?.dataset.krEcran || 'image',
+      key = frame.dataset.key,
       user = Number(frame.dataset.user);
-    if (act === 'plein') return void frame.querySelector('video').requestFullscreen?.().catch(() => {});
+    clearTimeout(single);
+    // Double-clic : zoomer. Un seul clic attend donc un court instant avant d'agrandir.
+    if (act === 'image') {
+      if (e.detail > 1 || KumoZoom.of(frame.querySelector('.kr-vue')).scale > 1 || (full && big === key)) return;
+      single = setTimeout(() => {
+        big = big === key ? null : key;
+        sync();
+      }, 230);
+      return;
+    }
+    if (act === 'plein') return void (full ? leave() : enter(key));
     if (act === 'change') return typeof KumoBureau !== 'undefined' ? KumoBureau.toggleShare(true, true) : Voice.share(true);
     if (act === 'fermer') {
-      if (user === who) return void Voice.share();
-      hidden.add(user);
-    } else big = big === user ? null : user;
+      if (user === who) return void (key.endsWith('c') ? Voice.camera() : Voice.share());
+      hidden.add(key);
+    } else big = big === key ? null : key;
     sync();
   });
   // Page fermée : plus personne n'envoie d'image pour rien.
-  document.addEventListener('close', (e) => e.target === dialog && Voice.look([]), true);
+  document.addEventListener(
+    'close',
+    (e) => {
+      if (e.target !== dialog) return;
+      leave();
+      Voice.look([]);
+      Voice.showCameras(false);
+    },
+    true,
+  );
   // Update only on real state changes so a roster heartbeat cannot interrupt a tap.
   function replace(node, html) {
     const key = html.replace(/(<time [^>]+>)[0-9:]+/g, '$1');
@@ -292,6 +383,7 @@ const KumoRoom = (() => {
     if (b.dataset.act === 'leave') return dialog.close();
     const id = panel.dataset.krPanel;
     if (b.hasAttribute('data-kr-settings')) return Voice.openSettings();
+    if (b.hasAttribute('data-kr-camera')) return Voice.camera();
     if (b.hasAttribute('data-kr-call')) {
       dialog.close();
       return KumoCalls.call(id);
@@ -315,5 +407,5 @@ const KumoRoom = (() => {
   });
   window.addEventListener('kumo-roster', refresh);
   window.addEventListener('kumo-voice', sync);
-  return { open, watch, rows, timer, sync, details };
+  return { participants, open, watch, rows, timer, sync, details };
 })();

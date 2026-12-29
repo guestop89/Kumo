@@ -20,14 +20,27 @@ const KumoFounder = (() => {
   const slow = (n) => (!n ? T('Désactivé') : n < 60 ? n + ' s' : n / 60 + ' min');
   const slowOptions = () => KumoCommunity.slowValues.map((n) => [n, slow(n)]);
   // Les modérateurs ne peuvent agir ni sur le fondateur, ni entre eux.
-  const reachable = (p) => p.id !== who && !p.admin && (full() || !p.moderator);
+  const reachable = (p) => p.id !== who && !p.admin && (p.below ?? (full() || !p.moderator));
+  // Rangs, annonces, avertissements : seulement si le serveur les connaît.
+  const powers = () => info()?.powers;
+  const can = (action) => !!powers() && (!powers().can || powers().can.includes(action));
+  const ranks = [
+    ['', 'Membre', 'UsersRound', ''],
+    ['moderator', 'Modérateur', 'ShieldCheck', 'Peut bannir, suspendre, exclure, avertir, supprimer un message et gérer les rôles.'],
+    ['admin', 'Admin', 'ShieldCheck', 'Comme un modérateur, et aussi déconnecter, renommer, vider un profil, donner des badges, faire une annonce, ralentir un serveur et nommer des modérateurs.'],
+    ['cofounder', 'Cofondateur', 'Crown', 'Tous les droits du fondateur, sauf sur le fondateur lui-même et sur les autres cofondateurs.'],
+  ];
+  const height = (id) => ranks.findIndex((r) => r[0] === id);
+  const givable = () => ranks.filter(([id]) => (powers().level === 'founder' ? true : height(id) < height(powers().level)));
 
   const sections = () => {
     if (!info()) return [];
     const all = [
       ['overview', 'House', T('Vue d’ensemble')],
       ['members', 'UsersRound', T('Membres')],
+      ['team', 'Crown', T('Équipe')],
       ['spaces', 'Compass', T('Serveurs')],
+      ['announce', 'Bell', T('Annonces')],
       ['content', 'MessagesSquare', T('Contenus et salons')],
       ['badges', 'Star', T('Badges')],
       ['policy', 'ShieldCheck', T('Politiques')],
@@ -35,16 +48,18 @@ const KumoFounder = (() => {
       ['log', 'BookOpen', T('Journal')],
     ];
     return all
-      .filter(([id]) => full() || !['badges', 'policy', 'donations'].includes(id))
+      .filter(([id]) => full() || !['policy', 'donations'].includes(id))
+      .filter(([id]) => id !== 'badges' || !!info().badges)
+      .filter(([id]) => (id === 'team' ? !!powers() : id === 'announce' ? can('broadcast') : true))
       .map(([id, glyph, name]) => ({ id, icon: glyph, name }));
   };
   function rank(p) {
     if (p.admin) return T('Fondateur');
     if (p.banned) return T('Banni');
     if (suspended(p)) return T('Suspendu');
-    return p.moderator ? T('Modérateur') : T('Membre');
+    return T({ cofounder: 'Cofondateur', admin: 'Admin' }[p.staff] || (p.moderator ? 'Modérateur' : 'Membre'));
   }
-  const tone = (p) => (p.admin ? 'gold' : p.banned ? 'bad' : suspended(p) ? 'warn' : p.moderator ? 'good' : '');
+  const tone = (p) => (p.admin ? 'gold' : p.banned ? 'bad' : suspended(p) ? 'warn' : p.staff === 'cofounder' ? 'gold' : p.moderator ? 'good' : '');
   const chip = (label, color = '') => `<span class="kp-chip ${color}">${esc(label)}</span>`;
   const memberRow = (p) =>
     link('member', p.name, code(p.id), { id: p.id }, portrait(p), tone(p) ? chip(rank(p), tone(p)) : '');
@@ -99,7 +114,7 @@ const KumoFounder = (() => {
       `<div class="kp-tiles">
       ${tile(members.length, T('Comptes'), 'UsersRound', 'members')}
       ${tile(spaces.length, T('Serveurs'), 'Compass', 'spaces')}
-      ${tile(members.filter((p) => p.moderator).length, T('Modérateurs'), 'ShieldCheck', 'members', 'moderator')}
+      ${tile(members.filter((p) => p.moderator || p.admin).length, T('Équipe'), 'ShieldCheck', powers() ? 'team' : 'members', 'moderator')}
       ${tile(members.filter(suspended).length, T('Suspendus'), 'BellOff', 'members', 'until')}
       ${tile(members.filter((p) => p.banned).length, T('Bannis'), 'UserRoundMinus', 'members', 'banned')}</div>` +
       (full()
@@ -109,7 +124,7 @@ const KumoFounder = (() => {
               id: 'registrations',
             }),
           )
-        : `<p class="kp-note">${esc(T('Tu peux bannir, suspendre, exclure d’un serveur, supprimer un message et gérer les rôles. Le fondateur et les autres modérateurs sont protégés.'))}</p>`) +
+        : powers() ? `<p class="kp-note">${esc(T(ranks.find((r) => r[0] === powers().level)[3]))}</p>` : `<p class="kp-note">${esc(T('Tu peux bannir, suspendre, exclure d’un serveur, supprimer un message et gérer les rôles. Le fondateur et les autres modérateurs sont protégés.'))}</p>`) +
       set(
         T('Dernières actions'),
         history.slice(0, 6).map(eventRow).join('') || row(T('Aucune action enregistrée.'), ''),
@@ -140,6 +155,28 @@ const KumoFounder = (() => {
       capped(list, memberRow, T('Aucun compte trouvé.'))
     );
   }
+  const cleaner = (p) =>
+    row(
+                  T('Réinitialiser le profil'),
+                  T('Choisis un élément, ou tout.'),
+                  select(
+                    'clear',
+                    T('Élément à retirer'),
+                    [
+                      ['', T('Choisir'), true],
+                      ['photo', T('Photo')],
+                      ['banner', T('Bannière')],
+                      ['bio', T('Bio')],
+                      ['pronouns', T('Pronoms')],
+                      ['activity', T('Activité')],
+                      ['bubble', T('Bulle du jour')],
+                      ['games', T('Jeux favoris')],
+                      ['all', T('Tout le profil')],
+                    ],
+                    '',
+                    { id: p.id },
+                  ),
+                );
   function memberView(page, p) {
     page.back = () => page.go('members');
     page.title = p.name;
@@ -171,15 +208,37 @@ const KumoFounder = (() => {
                   { id: p.id },
                 ),
               ) +
-              (full()
+              (full() || can('kick')
                 ? row(T('Fermer les sessions'), T('Déconnecte tous ses appareils.'), btn('kick', T('Déconnecter'), 'LogOut', { id: p.id }))
+                : '') +
+              (can('warn') ? row(T('Avertir'), T('Un message que la personne lit à sa prochaine ouverture.'), btn('warn', T('Avertir'), 'Bell', { id: p.id })) : '') +
+              (can('purge')
+                ? row(
+                    T('Effacer ses messages'),
+                    T('Dans les serveurs seulement, jamais en privé.'),
+                    select('purge', T('Période'), [['', T('Choisir'), true], ['1', T('Dernière heure')], ['24', T('24 dernières heures')], ['168', T('7 derniers jours')], ...(full() ? [['0', T('Tous')]] : [])], '', { id: p.id }),
+                  )
                 : '') +
               row(T('Bannir'), T('Bloque le compte et retire ses amitiés.'), btn('ban', T('Bannir'), 'UserRoundMinus', { id: p.id }, 'secondary kp-bad'))),
         )
       : '';
+    const past = p.warnings?.length
+      ? set(T('Avertissements'), p.warnings.map((w) => row(w.text, nameOf(w.by) + ' · ' + when(w.time))).join(''))
+      : '';
+    const grade = powers() && can('staff') && act && !p.banned
+      ? set(T('Rang dans Kumo'), row(rank(p), T(ranks[Math.max(0, height(p.staff || (p.moderator ? 'moderator' : '')))][3] || 'Aucun droit particulier.'), select('staff', T('Rang dans Kumo'), givable().map(([id, name]) => [id, T(name)]), p.staff || (p.moderator ? 'moderator' : ''), { id: p.id })))
+      : '';
+    // Un admin agit sur le profil avec les mêmes contrôles qu'un fondateur, moins la langue et les cœurs.
+    const helper = !full() && powers()?.level === 'admin' && act
+      ? set(
+          T('Profil'),
+          `<form class="kp-row kp-inline" id="kp-rename"><label class="kp-text"><strong>${esc(T('Pseudo'))}</strong>
+          <input type="text" name="name" required minlength="2" maxlength="24" autocapitalize="off" spellcheck="false" value="${esc(p.name)}"></label></form>` + cleaner(p),
+        ) + (info().badges ? set(T('Badges'), info().badges.map((b) => toggle('grant', T(b.name), '', p.grants.includes(b.id), { id: p.id, badge: b.id })).join('')) : '')
+      : '';
     const founder = !full()
       ? ''
-      : (act && !p.banned
+      : (act && !p.banned && !powers()
           ? set(
               T('Rôle global'),
               toggle('moderator', T('Modérateur'), T('Peut bannir, suspendre, exclure, supprimer un message et gérer les rôles.'), p.moderator, { id: p.id }),
@@ -192,27 +251,7 @@ const KumoFounder = (() => {
             row(T('Badge de langue'), '', select('language', T('Badge de langue'), Object.entries(KumoCommunity.languages).map(([id, name]) => [id, T(name)]), p.langue, { id: p.id })) +
             (own
               ? ''
-              : row(
-                  T('Réinitialiser le profil'),
-                  T('Choisis un élément, ou tout.'),
-                  select(
-                    'clear',
-                    T('Élément à retirer'),
-                    [
-                      ['', T('Choisir'), true],
-                      ['photo', T('Photo')],
-                      ['banner', T('Bannière')],
-                      ['bio', T('Bio')],
-                      ['pronouns', T('Pronoms')],
-                      ['activity', T('Activité')],
-                      ['bubble', T('Bulle du jour')],
-                      ['games', T('Jeux favoris')],
-                      ['all', T('Tout le profil')],
-                    ],
-                    '',
-                    { id: p.id },
-                  ),
-                )),
+              : cleaner(p)),
         ) +
         set(
           T('Badges et soutien'),
@@ -256,7 +295,7 @@ const KumoFounder = (() => {
         details.ontoggle = () => (page.state.rights = details.open ? p.id : null);
       }
     };
-    return card + notes + quick + founder + rights + belongs;
+    return card + notes + grade + quick + past + founder + helper + rights + belongs;
   }
   const heartPicker = (p) =>
     `<span class="kp-pick" role="group" aria-label="${esc(TR('Cœurs de {name}', { name: p.name }))}">${[0, 1, 2, 3]
@@ -291,7 +330,7 @@ const KumoFounder = (() => {
         <label class="kp-color">${esc(T('Couleur'))}<input type="color" name="color" value="${esc(s.color)}"></label></form>`,
           )
         : '';
-    const rules = full()
+    const rules = full() || (can('space-slow') && !s.group)
       ? set(
           T('Modération'),
           toggle('read-only', T('Lecture seule'), T('Bloque les publications, votes et réactions.'), s.readOnly, { id: s.id }) +
@@ -360,7 +399,8 @@ const KumoFounder = (() => {
       if (form)
         page.form(form, (v) => op('space-identity', { server: s.id, owner: s.owner, name: v.get('name'), color: v.get('color') }));
     };
-    return `<p class="kp-note">${esc(spaceNote(s))}</p>` + identity + rooms + rules + roles + list + danger;
+    const enter = powers() && full() && !s.group && !s.members.includes(who) ? set('', row(T('Entrer dans ce serveur'), T('Tu apparais dans la liste de ses membres.'), btn('space-join', T('Entrer'), 'Compass', { id: s.id }))) : '';
+    return `<p class="kp-note">${esc(spaceNote(s))}</p>` + enter + identity + rooms + rules + roles + list + danger;
   }
 
   // Les messages sont lus à la demande, jamais inclus dans la vue synchronisée.
@@ -445,6 +485,49 @@ const KumoFounder = (() => {
           page.run(() => KumoPage.send(handlers(form.dataset.picker, picked(form.elements.pick.value))));
         };
     };
+  }
+  function team() {
+    const crew = [
+      [T('Fondateur'), (p) => p.admin],
+      [T('Cofondateurs'), (p) => p.staff === 'cofounder'],
+      [T('Admins'), (p) => p.staff === 'admin'],
+      [T('Modérateurs'), (p) => p.staff ? p.staff === 'moderator' : p.moderator],
+    ];
+    const lines = [
+      ['Supprimer un message, suspendre, bannir', 1],
+      ['Avertir et exclure d’un serveur', 1],
+      ['Gérer les rôles des serveurs', 1],
+      ['Déconnecter, renommer, vider un profil', 2],
+      ['Donner des badges, faire une annonce', 2],
+      ['Ralentir ou fermer un serveur à l’écriture', 2],
+      ['Nommer des modérateurs', 2],
+      ['Nommer des admins', 3],
+      ['Politiques, dons, cœurs, droits individuels', 3],
+      ['Renommer, transférer ou supprimer un serveur', 3],
+      ['Entrer dans tous les serveurs et salons', 3],
+      ['Nommer des cofondateurs', 4],
+    ];
+    const heads = ['Modérateur', 'Admin', 'Cofondateur', 'Fondateur'];
+    return (
+      crew.map(([title, ok]) => { const list = info().members.filter(ok); return set(title + ' · ' + list.length, list.map(memberRow).join('') || row(T('Personne pour le moment.'), '')); }).join('') +
+      `<section class="kp-set"><h3>${esc(T('Qui peut faire quoi'))}</h3><div class="kp-rows kp-droits"><table><thead><tr><th></th>${heads.map((h) => `<th>${esc(T(h))}</th>`).join('')}</tr></thead>
+      <tbody>${lines.map(([label, from]) => `<tr><th>${esc(T(label))}</th>${heads.map((h, i) => `<td>${i + 1 >= from ? `<span role="img" aria-label="${esc(T('Oui'))}">${icon('Check', 16)}</span>` : `<span aria-label="${esc(T('Non'))}" role="img">·</span>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+      <p class="kp-note">${esc(T('Personne, pas même le fondateur, ne peut lire les messages privés : ils sont chiffrés.'))}</p>`
+    );
+  }
+  function announce(page) {
+    const now = info().broadcast;
+    page.after = (body) => {
+      const form = body.querySelector('#kp-cast');
+      page.form(form, (v) => op('broadcast', { text: v.get('text'), tone: v.get('tone'), hours: Number(v.get('hours')) }));
+    };
+    return (
+      (now ? set(T('En ce moment'), row(now.text, nameOf(now.by) + ' · ' + TR('Jusqu’au {date}', { date: when(now.until) }), btn('cast-stop', T('Retirer'), 'X'))) : '') +
+      `<section class="kp-set"><h3>${esc(T('Nouvelle annonce'))}</h3><form id="kp-cast" class="kp-fields"><label class="field">${esc(T('Message'))}<textarea name="text" required maxlength="240" rows="3"></textarea></label>
+      <div class="kp-pair"><label class="field">${esc(T('Style'))}<select name="tone"><option value="info">${esc(T('Information'))}</option><option value="fete">${esc(T('Fête'))}</option><option value="alerte">${esc(T('Important'))}</option></select></label>
+      <label class="field">${esc(T('Durée'))}<select name="hours"><option value="1">1 h</option><option value="24" selected>24 h</option><option value="72">3 ${esc(T('jours'))}</option><option value="168">7 ${esc(T('jours'))}</option></select></label></div></form></section>
+      <p class="kp-note">${esc(T('Elle s’affiche en haut de Kumo pour tout le monde. Chacun peut la fermer.'))}</p>`
+    );
   }
   function badges(page) {
     bindPickers(page, (badge, p) => op('grant', { member: p.id, badge, value: true }));
@@ -674,6 +757,25 @@ const KumoFounder = (() => {
         minutes !== '0',
       );
     },
+    staff: ({ id }, input, value) => {
+      const p = member(id), label = input.selectedOptions[0].textContent;
+      input.value = p.staff || (p.moderator ? 'moderator' : '');
+      ask('staff', TR('{name} devient {rang} ?', { ...name(id), rang: label }), T(ranks[height(value)][3] || 'Il redeviendra un membre ordinaire.'), T('Confirmer'), { member: Number(id), value }, value === 'cofounder');
+    },
+    warn: ({ id }) =>
+      page.confirm({
+        title: TR('Avertir {name}', name(id)),
+        label: T('Envoyer'),
+        body: `<label class="field">${esc(T('Message'))}<textarea name="text" required maxlength="300" rows="4"></textarea></label>`,
+        op: async (v) => KumoPage.send(op('warn', { member: Number(id), text: v.get('text') })),
+      }),
+    purge: ({ id }, input, hours) => {
+      const label = input.selectedOptions[0].textContent;
+      input.value = '';
+      ask('purge', TR('Effacer les messages de {name} ?', name(id)), label + ' · ' + T('C’est définitif.'), T('Effacer'), { member: Number(id), hours: Number(hours) });
+    },
+    'space-join': ({ id }) => page.run(op('space-join', { server: id })),
+    'cast-stop': () => page.run(op('broadcast', { text: '' })),
     moderator: ({ id }, input, value) => {
       input.checked = !value;
       ask(
@@ -811,12 +913,12 @@ const KumoFounder = (() => {
       page.status(KumoI18n.message(error.message), true);
     }
   }
-  const views = { overview, members, spaces: spacesView, content, badges, policy, donations, log };
+  const views = { overview, members, team, announce, spaces: spacesView, content, badges, policy, donations, log };
   const page = KumoPage.create({
     id: 'founder-panel',
-    title: () => (full() ? T('Panneau du fondateur') : T('Modération')),
+    title: () => T(!full() && powers()?.level === 'admin' ? 'Administration' : full() ? 'Panneau du fondateur' : 'Modération'),
     brand: () =>
-      `<img src="assets/kumo.svg" width="34" height="34" alt=""><span><strong>${esc(full() ? T('Fondateur') : T('Modération'))}</strong><small>Kumo</small></span>`,
+      `<img src="assets/kumo.svg" width="34" height="34" alt=""><span><strong>${esc(T(full() ? 'Fondateur' : powers()?.level === 'admin' ? 'Administration' : 'Modération'))}</strong><small>Kumo</small></span>`,
     search: () => (full() ? T('Chercher ou /commande') : T('Rechercher')),
     sections,
     watch: () => (info() ? [data.moderation || data.staff, data.donation] : null),

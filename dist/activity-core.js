@@ -128,6 +128,7 @@ const KumoActivityCore = (() => {
       .slice(0, 120);
   }
   // Le serveur et le client n'acceptent qu'une fiche très bornée, sans URL externe.
+  const jpeg = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
   function presence(input) {
     const safe = (v, n = 120) =>
       typeof v === 'string'
@@ -140,6 +141,7 @@ const KumoActivityCore = (() => {
     const out = {};
     if (game) {
       out.game = game;
+      if (typeof input.art === 'string' && input.art.length <= 24023 && jpeg.test(input.art)) out.art = input.art;
       out.hue = Number.isInteger(input.hue) && input.hue >= 0 && input.hue < 360 ? input.hue : 218;
     }
     const song = input.song;
@@ -150,7 +152,7 @@ const KumoActivityCore = (() => {
       if (
         typeof cover === 'string' &&
         cover.length <= 32023 &&
-        /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover)
+        jpeg.test(cover)
       )
         out.song.cover = cover;
     }

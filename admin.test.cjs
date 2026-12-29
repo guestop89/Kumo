@@ -326,3 +326,58 @@ test('Six langues : chaque texte des pages de gestion est traduit', () => {
     for (const [slot] of text.matchAll(/\{\w+\}/g))
       assert(rows.get(text).every((x) => x.includes(slot)), text + ' perd ' + slot);
 });
+
+test('Rangs : cofondateur, admin et modérateur n’agissent que sur plus petit qu’eux', () => {
+  const s = init();
+  mod(s, 0, 'staff', { member: 1, value: 'cofounder' });
+  mod(s, 1, 'staff', { member: 2, value: 'admin' });
+  mod(s, 2, 'staff', { member: 3, value: 'moderator' });
+  assert.deepEqual([0, 1, 2, 3, 4].map((id) => admin.power(s, id)), ['founder', 'cofounder', 'admin', 'moderator', '']);
+  // Personne ne s'élève, ni ne touche à son égal ou à plus grand.
+  assert.throws(() => mod(s, 1, 'staff', { member: 4, value: 'cofounder' }), /plus petit que le tien/);
+  assert.throws(() => mod(s, 2, 'staff', { member: 4, value: 'admin' }), /plus petit que le tien/);
+  assert.throws(() => mod(s, 3, 'staff', { member: 4, value: 'moderator' }), /fondateurs/);
+  assert.throws(() => mod(s, 2, 'staff', { member: 2, value: '' }), /protégé/);
+  for (const [who, member] of [[1, 0], [2, 1], [2, 0], [3, 2], [3, 1]])
+    for (const [action, fields] of [['ban', {}], ['timeout', { minutes: 10 }], ['warn', { text: 'x' }], ['staff', { value: '' }]])
+      assert.throws(() => mod(s, who, action, { member, ...fields }), undefined, who + ' ' + action + ' ' + member);
+  for (const [action, fields] of [['kick', {}], ['clear-profile', {}], ['rename', { name: 'Zut' }], ['hearts', { hearts: 0 }], ['language', { langue: 'en' }]])
+    assert.throws(() => mod(s, 1, action, { member: 0, ...fields }), /protégé/, action);
+  // Le cofondateur voit et fait tout le reste ; l'admin non.
+  const seen = (id) => snapshot(s, id);
+  assert(seen(1).moderation && !seen(1).staff && !seen(2).moderation && seen(2).staff);
+  assert.equal(seen(2).staff.powers.level, 'admin');
+  assert(!seen(4).staff && !seen(4).moderation);
+  mod(s, 1, 'policy', { key: 'slow', value: 5 });
+  assert.throws(() => mod(s, 2, 'policy', { key: 'slow', value: 0 }), /fondateurs/);
+  for (const action of ['donations', 'space-delete', 'space-transfer', 'space-join', 'permission', 'hearts'])
+    assert.throws(() => mod(s, 2, action, { member: 4, server: club }), /fondateurs/, action);
+  assert.throws(() => mod(s, 1, 'space-delete', { server: 'home-0', owner: 0, name: space(s, 'home-0').name }), /protégé/);
+  // Bannir retire le rang.
+  mod(s, 1, 'ban', { member: 2 });
+  mod(s, 1, 'unban', { member: 2 });
+  assert.equal(admin.power(s, 2), '');
+});
+
+test('Avertir, effacer, annoncer, entrer dans un serveur', () => {
+  const s = init();
+  mod(s, 1, 'warn', { member: 4, text: ' Doucement\nstp ' });
+  assert.deepEqual(snapshot(s, 4).warnings.map((w) => w.text), ['Doucement stp']);
+  assert.equal(snapshot(s, 3).warnings, undefined);
+  assert.throws(() => mod(s, 1, 'warn', { member: 4, text: ' ' }));
+  const old = say(s, 4), fresh = say(s, 4), other = say(s, 3);
+  s.messages.find((m) => m.id === old).time -= 7200000;
+  assert.throws(() => mod(s, 1, 'purge', { member: 4, hours: 1 }), /fondateurs/);
+  mod(s, 0, 'purge', { member: 4, hours: 1 });
+  const left = s.messages.map((m) => m.id);
+  assert(left.includes(old) && left.includes(other) && !left.includes(fresh));
+  mod(s, 0, 'broadcast', { text: 'Soirée jeux', tone: 'fete', hours: 24 });
+  assert.equal(snapshot(s, 4).broadcast.text, 'Soirée jeux');
+  s.broadcast.until = 1;
+  assert.equal(snapshot(s, 4).broadcast, undefined);
+  assert.throws(() => mod(s, 0, 'broadcast', { text: 'x', tone: 'rouge', hours: 24 }));
+  mod(s, 0, 'broadcast', { text: '' });
+  apply(s, 4, { type: 'space-create', id: '22222222-2222-4222-8222-222222222222', name: 'Ailleurs' });
+  mod(s, 0, 'space-join', { server: '22222222-2222-4222-8222-222222222222' });
+  assert(space(s, '22222222-2222-4222-8222-222222222222').members.includes(0));
+});

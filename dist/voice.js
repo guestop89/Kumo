@@ -8,6 +8,9 @@ const Voice = (() => {
     stream,
     heartbeat,
     screenTrack = null,
+    cameraTrack = null,
+    cameraPending = false,
+    wantCams = false,
     capturePending = false,
     generation = 0,
     watched = new Set(),
@@ -68,6 +71,9 @@ const Voice = (() => {
     watch,
     look,
     streams,
+    cameras,
+    camera,
+    showCameras,
     share,
     get joinedAt() {
       return joinedAt;
@@ -91,6 +97,9 @@ const Voice = (() => {
     },
     set shareMode(v) {
       if (quality[v]) shareMode = v;
+    },
+    get filming() {
+      return !!cameraTrack && cameraTrack.readyState === 'live';
     },
     get streaming() {
       return !!screenTrack && screenTrack.readyState === 'live';
@@ -140,13 +149,19 @@ const Voice = (() => {
   // que ceux-là. Un seul : son identifiant entier, comme avant. Plusieurs : des débuts d'identifiants.
   const most = 6;
   const watching = () => {
-    const ids = [...watched].map((p) => p.id);
-    return ids.length > 1 ? '+' + ids.map((id) => id.slice(0, 18)).join(',') : ids[0] || '';
+    // Après « ~ » : v, sait recevoir une caméra ; c, la sienne est allumée ; o, il regarde celles des autres.
+    const flags = '~v' + (api.filming ? 'c' : '') + (wantCams ? 'o' : '');
+    return '+' + [...[...watched].map((p) => p.id.slice(0, 18)), flags].join(',');
   };
+  const flagsOf = (value) => (typeof value === 'string' && /~([a-z]*)/.exec(value)?.[1]) || '';
   const wanted = (value) =>
     typeof value === 'string' && (value === KumoStore.id || (value[0] === '+' && value.slice(1).split(',').includes(KumoStore.id.slice(0, 18))));
-  function look(users) {
-    const next = new Set([...peers.values()].filter((p) => live(p) && users.includes(p.user)).slice(0, most));
+  // Plusieurs endroits peuvent regarder en même temps : la page du vocal et l'affichage par-dessus les jeux.
+  const lookers = new Map();
+  function look(users, where = 'page') {
+    lookers.set(where, users);
+    const all = [...lookers.values()].flat();
+    const next = new Set([...peers.values()].filter((p) => live(p) && all.includes(p.user)).slice(0, most));
     if (next.size === watched.size && [...next].every((p) => watched.has(p))) return;
     watched = next;
     if (room) emit('ping');
@@ -155,6 +170,63 @@ const Voice = (() => {
     const list = [...peers.values()].filter(live).map((p) => ({ user: p.user, track: p.track }));
     if (api.streaming) list.unshift({ user, track: screenTrack, own: true });
     return list;
+  }
+  function cameras() {
+    const list = [...peers.values()].filter((p) => p.camera && p.camTrack?.readyState === 'live').map((p) => ({ user: p.user, track: p.camTrack, camera: true }));
+    if (api.filming) list.unshift({ user, track: cameraTrack, own: true, camera: true });
+    return list;
+  }
+  const showing = new Set();
+  function showCameras(on, where = 'page') {
+    on ? showing.add(where) : showing.delete(where);
+    if (wantCams === showing.size > 0) return;
+    wantCams = showing.size > 0;
+    if (room) emit('ping');
+  }
+  function sendCamera(peer) {
+    const source = peer.wantsCam ? cameraTrack : null;
+    if (!peer.cam || peer.cam.sender.track === source) return;
+    return peer.cam.sender
+      .replaceTrack(source)
+      .then(async () => {
+        const params = peer.cam.sender.getParameters();
+        if (!source || !params.encodings?.length) return;
+        params.encodings[0].maxBitrate = peers.size > 4 ? 250000 : 600000;
+        await peer.cam.sender.setParameters(params);
+      })
+      .catch(() => {});
+  }
+  function stopCamera() {
+    const t = cameraTrack;
+    cameraTrack = null;
+    if (!t) return;
+    t.stop();
+    peers.forEach(sendCamera);
+    changed();
+    if (room) update();
+  }
+  // La caméra ne s'allume que d'un clic, et s'éteint en quittant le vocal.
+  async function camera() {
+    if (cameraTrack) return void stopCamera();
+    if (!room || cameraPending) return;
+    cameraPending = true;
+    const started = generation;
+    try {
+      const feed = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' } });
+      const [t] = feed.getVideoTracks();
+      if (!room || started !== generation) return void feed.getTracks().forEach((x) => x.stop());
+      cameraTrack = t;
+      if ('contentHint' in t) t.contentHint = 'motion';
+      t.onended = () => t === cameraTrack && stopCamera();
+      peers.forEach(sendCamera);
+      changed();
+      update();
+      return true;
+    } catch (error) {
+      warn(error.name === 'NotFoundError' ? 'Aucune caméra trouvée.' : 'Caméra indisponible. Vérifie qu’elle est branchée et autorisée.');
+    } finally {
+      cameraPending = false;
+    }
   }
   // Ouvre la page du vocal sur les partages.
   function watch(member) {
@@ -247,6 +319,7 @@ const Voice = (() => {
     generation++;
     joinedAt = 0;
     watched.clear();
+    lookers.clear();
     if (room) {
       emit('leave');
       effect('leave', user);
@@ -256,6 +329,7 @@ const Voice = (() => {
     activeSpace = undefined;
     room = null;
     stopDisplay();
+    stopCamera();
     changed();
     clearInterval(heartbeat);
     engine?.stop();
@@ -469,6 +543,8 @@ const Voice = (() => {
       suspended: false,
       steady: 0,
       streaming: !!msg.streaming,
+      camera: flagsOf(msg.watching).includes('c'),
+      wantsCam: flagsOf(msg.watching).includes('o'),
     };
     if (msg.kind === 'ping' && !msg.to && ![...peers.values()].some((p) => p.user === msg.user))
       effect('join', msg.user);
@@ -478,6 +554,11 @@ const Voice = (() => {
     pc.ontrack = (e) => {
       if (peers.get(msg.from) !== peer) return;
       if (e.track.kind === 'video') {
+        // La première ligne vidéo porte l'écran partagé, la deuxième la caméra.
+        if (pc.getTransceivers().filter((t) => t.receiver.track.kind === 'video').indexOf(e.transceiver) > 0) {
+          peer.camTrack = e.track;
+          return onChange();
+        }
         peer.track = e.track;
         e.track.onended = () => {
           watched.delete(peer);
@@ -544,6 +625,15 @@ const Voice = (() => {
           peer.subscribed = wanted(msg.watching);
           sendDisplay(peer);
         }
+        const flags = flagsOf(msg.watching);
+        if (peer.wantsCam !== flags.includes('o')) {
+          peer.wantsCam = flags.includes('o');
+          sendCamera(peer);
+        }
+        if (peer.camera !== flags.includes('c')) {
+          peer.camera = flags.includes('c');
+          onChange();
+        }
         if (peer.muted !== msg.muted || peer.deaf !== msg.deaf || peer.streaming !== !!msg.streaming) {
           peer.streaming = !!msg.streaming;
           if (!peer.streaming) watched.delete(peer);
@@ -558,6 +648,10 @@ const Voice = (() => {
           peer.offering = true;
           peer.video = pc.addTransceiver('video', { direction: 'sendrecv' });
           await sendDisplay(peer);
+          if (flags.includes('v')) {
+            peer.cam = pc.addTransceiver('video', { direction: 'sendrecv' });
+            await sendCamera(peer);
+          }
           await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createOffer()));
           if (peers.get(id) !== peer) return;
           emit('sdp', { to: id, sdp: pc.localDescription.toJSON() });
@@ -572,6 +666,11 @@ const Voice = (() => {
           if (peer.video) {
             peer.video.direction = 'sendrecv';
             await sendDisplay(peer);
+          }
+          peer.cam = pc.getTransceivers().filter((t) => t.receiver.track.kind === 'video')[1];
+          if (peer.cam) {
+            peer.cam.direction = 'sendrecv';
+            await sendCamera(peer);
           }
           await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createAnswer()));
           if (peers.get(id) !== peer) return;

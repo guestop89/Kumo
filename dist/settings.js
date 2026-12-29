@@ -73,18 +73,26 @@ const KumoSettings = (() => {
     b.at
       ? KumoBadges.t('Obtenu le {date}', { date: KumoBadges.stamp(b.at) })
       : KumoBadges.t(b.owned ? 'Obtenu' : 'À débloquer');
+  // Les badges mis en avant d'abord, puis du plus rare au plus courant.
+  const rarities = ['Commun', 'Rare', 'Épique', 'Légendaire', 'Unique'];
+  function ranked(p) {
+    const first = KumoPrestige.starred(p),
+      place = (b) => (first.includes(b.id) ? first.indexOf(b.id) - 100 : -KumoArt.rarity(b.id));
+    return collection(p)
+      .filter((b) => b.owned)
+      .sort((a, b) => place(a) - place(b));
+  }
   function badges(p) {
     return (
       '<div class="pr-badges">' +
-      collection(p)
-        .filter((b) => b.owned)
+      ranked(p)
         .map((b) => KumoProgress.round(b, p.id))
         .join('') +
       '</div>'
     );
   }
   function gallery(p, first) {
-    const list = collection(p),
+    const list = collection(p).sort((a, b) => b.owned - a.owned || KumoArt.rarity(b.id) - KumoArt.rarity(a.id)),
       unlocked = list.filter((b) => b.owned).length;
     const modal = document.createElement('dialog');
     modal.className = 'pf-gallery';
@@ -100,7 +108,7 @@ const KumoSettings = (() => {
         <div class="pf-shelf">${list
           .map(
             (b, i) =>
-              `<button type="button" data-achievement="${b.id}" style="--delay:${Math.min(i, 9) * 28}ms" class="${b.owned ? '' : 'locked'}">
+              `<button type="button" data-achievement="${b.id}" style="--delay:${Math.min(i, 9) * 28}ms" class="pf-r${KumoArt.rarity(b.id)} ${b.owned ? '' : 'locked'}">
             <span>${KumoArt.badge(b, 40)}</span>${esc(b.name)}
             ${b.owned ? '' : '<i aria-label="' + esc(KumoBadges.t('À débloquer')) + '">' + icon('LockKeyhole', 13) + '</i>'}</button>`,
           )
@@ -112,14 +120,26 @@ const KumoSettings = (() => {
         button.setAttribute('aria-pressed', String(button.dataset.achievement === badge.id));
       modal.querySelector('.pf-award').innerHTML = `<article class="${badge.owned ? '' : 'locked'}">
         <div class="pf-medal">${KumoArt.badge(badge, 96)}</div>
-        <h3>${esc(badge.name)}</h3>
+        <h3>${esc(badge.name)}</h3><span class="pf-rarete pf-r${KumoArt.rarity(badge.id)}">${esc(T(rarities[KumoArt.rarity(badge.id) - 1]))}</span>
         <p>${esc(badge.text)}</p>
         ${badge.owned || !badge.how ? '' : `<p>${esc(badge.how)}</p>`}
         ${badge.progress == null ? '' : `<progress value="${badge.progress}" max="1" aria-label="${esc(T('Progression'))}"></progress><p>${esc(badge.detail)}</p>`}
+        ${badge.owned && p.id === who ? `<button type="button" class="secondary" data-star="${badge.id}" aria-pressed="${KumoPrestige.starred(me()).includes(badge.id)}">${icon('Star', 16)}${esc(T(KumoPrestige.starred(me()).includes(badge.id) ? 'Ne plus mettre en avant' : 'Mettre en avant'))}</button>` : ''}
         <strong>${icon(badge.owned ? 'CircleCheck' : 'LockKeyhole', 16)}${esc(obtained(badge))}</strong>
       </article>`;
     }
     modal.onclick = (event) => {
+      const star = event.target.closest('[data-star]');
+      if (star) {
+        star.disabled = true;
+        KumoPrestige.star(star.dataset.star)
+          .then(() => select(star.dataset.star))
+          .catch((error) => {
+            star.disabled = false;
+            notify(KumoI18n.message(error.message));
+          });
+        return;
+      }
       const item = event.target.closest('[data-achievement]');
       if (item) {
         select(item.dataset.achievement);
@@ -344,6 +364,7 @@ const KumoSettings = (() => {
         );
       case 'privacy':
         return (
+          KumoDehors.accounts(group) +
           group(
             'Qui peut me contacter ?',
             toggle(
@@ -407,10 +428,11 @@ const KumoSettings = (() => {
           group(
             'Notifications système',
             KumoAlerts.setting(description) +
+              KumoDehors.alertSetting() +
               toggle(
                 'systemContent',
                 'Afficher le contenu',
-                'Sinon, seul l’expéditeur apparaît. Les messages chiffrés restent toujours masqués.',
+                'Sinon, seul l’expéditeur apparaît. Dans le petit message de Kumo, le texte se cache pendant un partage d’écran.',
               ),
           ) +
           group(
@@ -444,6 +466,7 @@ const KumoSettings = (() => {
               KumoSounds.setting(description) +
               KumoBureau.shareSetting(),
           ) +
+          KumoDehors.gameSetting(group) +
           group(
             'Au prochain appel',
             toggle('muteJoin', 'Rejoindre avec le micro coupé') +
