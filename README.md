@@ -1,18 +1,18 @@
-# Kumo 0.9.1 · Alpha
+# Kumo 0.9.2 · Alpha
 
 Kumo est une messagerie pour Windows, Linux et le Web. Crée un espace pour tes amis, organise tes salons et partage une activité ou un appel.
 
 **Version minimale pour se connecter au serveur Kumo : 0.8.2.** [Ouvrir Kumo dans le navigateur](https://kumo-entre-amis.topsiren2.chatgpt.site/v8/)
 
 
-La version 0.9.1 ajoute la caméra en appel, les notifications hors de Kumo, la superposition en jeu, le zoom et un journal de mises à jour.
+La version 0.9.2 refait l’affichage en jeu (Maj + F1), ajoute la voix nette par réseau de neurones et le son dans les partages d’écran, jusqu’en 1080p à 60 images par seconde.
 
 ## Installer Kumo
 
 Ferme l’ancienne version avant l’installation. Garde une sauvegarde de ton profil.
 
-- **Windows x64** · Lance `Kumo-0.9.1-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
-- **Linux x64** · Rends `Kumo-0.9.1-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.9.1-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
+- **Windows x64** · Lance `Kumo-0.9.2-Setup.exe`. Le programme ajoute des raccourcis au bureau et au menu Démarrer. Il n’est pas signé avec un certificat Authenticode.
+- **Linux x64** · Rends `Kumo-0.9.2-Linux-x64.run` exécutable dans ses propriétés puis lance-le, ou utilise `sh Kumo-0.9.2-Linux-x64.run`. Le programme installe l’application dans ton espace utilisateur et ajoute un lanceur au menu.
 
 ## Première connexion
 

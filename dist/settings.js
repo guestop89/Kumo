@@ -466,7 +466,7 @@ const KumoSettings = (() => {
               KumoSounds.setting(description) +
               KumoBureau.shareSetting(),
           ) +
-          KumoDehors.gameSetting(group) +
+          KumoOverlay.setting(group) +
           group(
             'Au prochain appel',
             toggle('muteJoin', 'Rejoindre avec le micro coupé') +

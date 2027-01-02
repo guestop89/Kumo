@@ -4,6 +4,14 @@ const KumoJournal = (() => {
   const t = (s) => KumoI18n.t(s);
   const seen = 'kumo.journal';
   const log = [
+    ['0.9.2', '2027-01-02', [
+      ['TvMinimalPlay', 'Affichage en jeu refait', 'Maj + F1 l’ouvre par-dessus ton jeu : déplace les blocs, règle les volumes, regarde les partages, réponds aux messages. Ce que tu épingles reste visible en jouant.'],
+      ['AudioWaveform', 'Voix nette', 'Un réseau de neurones efface clavier, souris, ventilateur et rue pendant que tu parles. Le bouton est dans la page du vocal.'],
+      ['Volume2', 'Partage d’écran avec le son', 'Tes amis entendent ton jeu, avec un volume à part. Les voix de l’appel n’y passent pas.'],
+      ['Monitor', 'Partage en 1080p à 60 images', 'Nouvelle qualité Maximale, débit plus haut pour les jeux, et le nombre de spectateurs sur ton partage.'],
+      ['Gamepad2', 'Kumo sait quand tu quittes le jeu', 'L’affichage se cache dès qu’une autre fenêtre passe devant, et revient avec le jeu.'],
+      ['ShieldCheck', 'Tes messages restent à toi', 'La discussion affichée en jeu n’apparaît pas dans tes partages d’écran.'],
+    ]],
     ['0.9.1', '2026-12-29', [
       ['ScrollText', 'Journal des mises à jour', 'Ce bouton papier. Il garde l’explication de chaque version.'],
       ['Monitor', 'Plein écran des partages refait', 'Il ne coupe plus rien. Échap revient au vocal, les autres partages restent en petit en bas à gauche.'],

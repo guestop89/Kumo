@@ -72,7 +72,8 @@ test('Partage d’écran · une sélection tardive ne peut pas passer dans un au
     getUserMedia: async () => ({ getTracks: () => [], getAudioTracks: () => [{}] }),
     getDisplayMedia: (config) => {
       requests++;
-      assert.equal(config.audio, false);
+      // Le son est demandé avec l'image, sans les voix de l'appel.
+      assert.equal(config.audio.restrictOwnAudio, true);
       return new Promise((resolve) => {
         capture = resolve;
       });
@@ -99,11 +100,12 @@ test('Partage d’écran · une sélection tardive ne peut pas passer dans un au
   function display() {
     const video = {
       readyState: 'live',
+      getSettings: () => ({}),
       stop() {
         this.readyState = 'ended';
       },
     };
-    capture({ getTracks: () => [video], getVideoTracks: () => [video] });
+    capture({ getTracks: () => [video], getVideoTracks: () => [video], getAudioTracks: () => [] });
     return video;
   }
   await voice.join('salle-1', 0);

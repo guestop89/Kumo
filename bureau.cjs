@@ -25,7 +25,7 @@ function accelerator(combo) {
   return [...parts.map((p) => (p === 'Ctrl' ? 'CommandOrControl' : p)), known].join('+');
 }
 // Demandes venues de la ligne de commande : « kumo --micro » se lie à une touche du bureau.
-const commands = { '--micro': 'mic', '--son': 'sound', '--raccrocher': 'leave', '--partager': 'share' };
+const commands = { '--micro': 'mic', '--son': 'sound', '--raccrocher': 'leave', '--partager': 'share', '--overlay': 'overlay' };
 const commandOf = (argv) => commands[(argv || []).find((a) => Object.hasOwn(commands, a))] || '';
 const desktopEntry = (command) =>
   `[Desktop Entry]\nType=Application\nName=Kumo\nExec=${command} --discret\nIcon=kumo\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`;
@@ -60,7 +60,14 @@ function create({ electron, root, send, reveal, windows, small, xwayland = false
     status = { voice: false, muted: false, deaf: false, unread: 0, locale: 'fr' },
     keys = { enabled: false, mic: '', sound: '', leave: '' },
     failed = [],
-    share = { mode: 'screen', id: '' };
+    share = { mode: 'screen', id: '' },
+    overlay = { on: false, key: '' };
+  const front = require('./devant.cjs').create({
+    screen,
+    folderGame: require('./media.cjs').folderGame,
+    changed: (now) => send({ type: 'shell', action: 'devant', now }),
+  });
+  const sound = require('./son.cjs').create({ mine: () => app.getAppMetrics().map((m) => m.pid) });
   const say = (i) => (words[status.locale] || words.fr)[i];
 
   function menu() {
@@ -97,18 +104,22 @@ function create({ electron, root, send, reveal, windows, small, xwayland = false
   function bind() {
     globalShortcut.unregisterAll();
     failed = [];
+    // L'affichage en jeu a sa touche dès qu'un jeu ou un vocal est en cours.
+    if (overlay.on && overlay.key) take('overlay', overlay.key);
     if (!keys.enabled) return;
     // Hors Wayland, les touches ne sont prises que pendant un vocal : elles restent libres pour les autres logiciels.
     if ((!wayland || xwayland) && !status.voice) return;
     for (const action of ['mic', 'sound', 'leave']) {
-      if (!keys[action]) continue;
-      const combo = accelerator(keys[action]);
-      let ok = false;
-      try {
-        ok = !!combo && globalShortcut.register(combo, () => send({ type: 'shell', action }));
-      } catch {}
-      if (!ok) failed.push(action);
+      if (keys[action]) take(action, keys[action]);
     }
+  }
+  function take(action, key) {
+    const combo = accelerator(key);
+    let ok = false;
+    try {
+      ok = !!combo && globalShortcut.register(combo, () => send({ type: 'shell', action }));
+    } catch {}
+    if (!ok) failed.push(action);
   }
 
   function startup(on) {
@@ -180,7 +191,7 @@ function create({ electron, root, send, reveal, windows, small, xwayland = false
     dehors: settings.dehors,
     command: launcher(),
   });
-  async function handle(action, value) {
+  async function handle(action, value, page) {
     if (action === 'state') return state();
     if (action === 'set' && value && typeof value.on === 'boolean' && ['background', 'startup', 'dehors'].includes(value.key)) {
       if (value.key === 'startup') startup(value.on);
@@ -209,8 +220,28 @@ function create({ electron, root, send, reveal, windows, small, xwayland = false
       } catch {}
       return state();
     }
+    // Bouton de l'affichage en jeu : le clic a eu lieu dans l'autre fenêtre, qui doit être devant.
+    if (action === 'partager') {
+      if (small?.held()) await shareFrom(page);
+      return {};
+    }
+    if (action === 'son') return sound.set(value?.on === true);
     if (action === 'sources') return sources();
-    if (action === 'petite' && value) return { shown: !!small?.place(value.name === 'jeu' ? 'kumo-jeu' : 'kumo-avis', value.on === true, value.height) };
+    if (action === 'petite' && value)
+      return { shown: !!small?.place({ jeu: 'kumo-jeu', actif: 'kumo-jeu-actif' }[value.name] || 'kumo-avis', value.on === true, { height: value.height, shape: value.shape, near: front.now?.game ? front.now : null }) };
+    if (action === 'overlay' && value) {
+      const next = { on: value.on === true, key: String(value.key || '').slice(0, 40) };
+      if (next.on !== overlay.on || next.key !== overlay.key) {
+        overlay = next;
+        bind();
+      }
+      front.watch(next.on);
+      return { ...state(), now: front.now };
+    }
+    if (action === 'montrer') {
+      reveal();
+      return {};
+    }
     if (action === 'steam') return require('./comptes.cjs').steam((url) => electron.shell.openExternal(url));
     if (action === 'share' && value) {
       share = { mode: value.mode === 'pick' ? 'pick' : 'screen', id: typeof value.id === 'string' && /^(?:screen|window):[\w:-]{1,60}$/.test(value.id) ? value.id : '' };
@@ -219,9 +250,14 @@ function create({ electron, root, send, reveal, windows, small, xwayland = false
     throw Error('Action indisponible.');
   }
   app.on('before-quit', () => (quitting = true));
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    front.watch(false);
+    sound.set(false);
+  });
   return { start, attach, bounds, source, handle, quit, hidden: (argv) => argv.includes('--discret') && settings.background && !!tray };
 }
+const shareFrom = (page) => page.executeJavaScript('typeof Voice !== "undefined" && Voice.room && void KumoBureau.toggleShare(false)', true).catch(() => {});
 // Sous Wayland, seule la couche X11 laisse une fenêtre se placer elle-même au-dessus des jeux.
 function forceX11(file, env = process.env, argv = process.argv, platform = process.platform) {
   if (platform !== 'linux' || !env.WAYLAND_DISPLAY || !env.DISPLAY || argv.some((a) => a.startsWith('--ozone-platform'))) return false;
@@ -231,4 +267,4 @@ function forceX11(file, env = process.env, argv = process.argv, platform = proce
     return true;
   }
 }
-module.exports = { create, forceX11, accelerator, commandOf, desktopEntry, words, quote };
+module.exports = { create, share: shareFrom, forceX11, accelerator, commandOf, desktopEntry, words, quote };

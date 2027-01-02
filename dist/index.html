@@ -9,7 +9,7 @@
     <link rel="icon" href="assets/kumo.svg" type="image/svg+xml" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: kumo-fichier:; img-src 'self' blob: data: kumo-fichier:; media-src 'self' blob: data: kumo-fichier:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: kumo-fichier:; img-src 'self' blob: data: kumo-fichier:; media-src 'self' blob: data: kumo-fichier:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <link rel="stylesheet" href="style.css" />
     <script defer src="icons.js"></script>
@@ -138,7 +138,9 @@
     <script defer src="annonces.js"></script>
     <script defer src="journal.js"></script>
     <script defer src="dehors.js"></script>
+    <script defer src="overlay.js"></script>
     <script defer src="lang/v091.js"></script>
+    <script defer src="lang/v092.js"></script>
     <script defer src="jeux-model.js"></script>
     <script defer src="snake.js"></script>
     <script defer src="jeux.js"></script>
@@ -154,7 +156,7 @@
     <section id="gate" aria-label="Compte Kumo">
       <div class="brand">
         <img src="assets/kumo.svg" alt="" width="43" height="43" />Kumo
-        <small class="preview-tag">0.9.1 · Alpha</small>
+        <small class="preview-tag">0.9.2 · Alpha</small>
       </div>
       <div class="gate-center">
         <div class="access">

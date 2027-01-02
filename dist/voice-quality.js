@@ -7,15 +7,16 @@ const KumoVoiceQuality = (() => {
   const steps = [128000, 96000, 64000, 40000, 24000];
   const gates = ['auto', 'manuel', 'non'];
   // `clear` : clarté et niveau régulier. `equal` : voix des autres au même niveau. `ptt` : touche pour parler.
-  let choice = { preset: 'voix', mic: '', speaker: '', gate: 'auto', threshold: '-48', clear: 'oui', equal: 'oui', ptt: '', bruit: 'normal' };
+  let choice = { preset: 'voix', mic: '', speaker: '', gate: 'auto', threshold: '-48', clear: 'oui', equal: 'oui', ptt: '', bruit: 'net' };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of Object.keys(choice)) if (typeof saved[k] === 'string') choice[k] = saved[k].slice(0, 200);
   } catch {}
   if (!Object.hasOwn(presets, choice.preset)) choice.preset = 'voix';
   if (!gates.includes(choice.gate)) choice.gate = 'auto';
-  const noises = ['non', 'normal', 'fort'];
-  if (!noises.includes(choice.bruit)) choice.bruit = 'normal';
+  // « net » : réseau de neurones. « leger » : ancien filtre, pour les appareils modestes.
+  const noises = ['non', 'leger', 'net'];
+  if (!noises.includes(choice.bruit)) choice.bruit = 'net';
   // L'ancienne fenêtre « Réglages du micro » gardait ses propres choix : ils sont repris une fois.
   function adopt(id) {
     const key = 'kumo.voice.device.v1.' + id;
@@ -31,7 +32,8 @@ const KumoVoiceQuality = (() => {
       });
     } catch {}
   }
-  const chain = () => ({ gate: choice.gate, threshold: Math.max(-70, Math.min(-20, Number(choice.threshold) || -48)), clear: choice.clear !== 'non', noise: noises.indexOf(choice.bruit) });
+  const chain = () => ({ gate: choice.gate, threshold: Math.max(-70, Math.min(-20, Number(choice.threshold) || -48)), clear: choice.clear !== 'non', noise: { non: 0, leger: 2, net: 3 }[choice.bruit] });
+  const net = () => choice.bruit === 'net' && !music();
   const preset = () => presets[choice.preset];
   const music = () => choice.preset === 'musique';
   const canPick = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
@@ -252,12 +254,12 @@ const KumoVoiceQuality = (() => {
       '<section class="st-section" id="kc-tune"><h3>' +
       t('Traitement de la voix') +
       '</h3><div class="st-set"><label class="st-row kc-device">' +
-      desc('Suppression de bruit', 'Retire ventilateur, clavier et rue pendant que tu parles. Tout se passe sur cet appareil.') +
+      desc('Suppression de bruit', 'Un réseau de neurones garde la voix et efface clavier, souris, ventilateur et rue, même pendant que tu parles. Rien ne quitte cet appareil.') +
       '<select id="kc-bruit">' +
       [
         ['non', 'Désactivée'],
-        ['normal', 'Normale'],
-        ['fort', 'Forte'],
+        ['leger', 'Légère'],
+        ['net', 'Voix nette'],
       ]
         .map(([v, name]) => '<option value="' + v + '" ' + (choice.bruit === v ? 'selected' : '') + '>' + t(name) + '</option>')
         .join('') +
@@ -303,7 +305,7 @@ const KumoVoiceQuality = (() => {
       if (!select) continue;
       while (select.options.length > 1) select.remove(1);
       // Avant la première autorisation, le navigateur masque les noms et les identifiants.
-      for (const d of (list || []).filter((d) => d.kind === kind && d.deviceId && d.deviceId !== 'default'))
+      for (const d of (list || []).filter((d) => d.kind === kind && d.deviceId && d.deviceId !== 'default' && !/Son-du-partage-Kumo/.test(d.label)))
         select.add(new Option(d.label || KumoI18n.t('Appareil sans nom'), d.deviceId));
       select.value = [...select.options].some((o) => o.value === choice[key]) ? choice[key] : '';
     }
@@ -377,7 +379,7 @@ const KumoVoiceQuality = (() => {
       if (direct) {
         sink(context);
         (parts ? parts.gate : context.createMediaStreamSource(stream)).connect(context.destination);
-        live = parts?.gate.port;
+        live = parts?.gate;
         return say('Tu t’entends comme tes amis t’entendent. Mets un casque pour éviter le sifflement.');
       }
       say('Parle quelques secondes…');
@@ -409,6 +411,13 @@ const KumoVoiceQuality = (() => {
       finish();
     }
   }
+  // Bouton du vocal : active ou arrête la voix nette pendant l'appel.
+  function toggleNet() {
+    save({ bruit: choice.bruit === 'net' ? 'non' : 'net' });
+    KumoVoiceAudio.tune();
+    Voice.recapture();
+    notify(KumoI18n.t(choice.bruit === 'net' ? 'Voix nette activée.' : 'Voix nette arrêtée.'));
+  }
   function bind(pane) {
     const root = pane.querySelector('#kc-voice'),
       tune = pane.querySelector('#kc-tune');
@@ -435,7 +444,8 @@ const KumoVoiceQuality = (() => {
       bar.querySelector('output').textContent = e.target.value + ' dB';
       save({ threshold: e.target.value });
       KumoVoiceAudio.tune();
-      live?.postMessage(chain());
+      live?.port.postMessage(chain());
+      live?.learn();
     });
     tune.addEventListener('change', (e) => {
       e.stopPropagation();
@@ -450,7 +460,8 @@ const KumoVoiceQuality = (() => {
       if (id === 'kc-equal') save({ equal: checked ? 'oui' : 'non' });
       bar.hidden = choice.gate !== 'manuel';
       KumoVoiceAudio.tune();
-      live?.postMessage(chain());
+      live?.port.postMessage(chain());
+      live?.learn();
       Voice.setVolume(Voice.config.volume);
     });
     const ptt = tune.querySelector('#kc-ptt');
@@ -508,5 +519,5 @@ const KumoVoiceQuality = (() => {
   const talking = () => !choice.ptt || pressed;
   const processed = () => !music();
   const equal = () => choice.equal !== 'non';
-  return { constraints, open, tune, chain, adopt, sink, canSink, talking, processed, equal, target, limit, speaker, grade, badge, view, bind, save, get choice() { return choice; } };
+  return { constraints, open, tune, chain, net, toggleNet, adopt, sink, canSink, talking, processed, equal, target, limit, speaker, grade, badge, view, bind, save, get choice() { return choice; } };
 })();

@@ -20,6 +20,7 @@ const mime = {
   '.avif': 'image/avif',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
+  '.bin': 'application/octet-stream',
   '.woff': 'font/woff',
   '.ttf': 'font/ttf',
   '.txt': 'text/plain',
@@ -96,7 +97,7 @@ function makeServer(service, host, invite = '', site = null, { updates = '' } = 
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     );
     const json = (obj, status = 200) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });

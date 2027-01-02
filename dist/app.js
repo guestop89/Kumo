@@ -585,6 +585,20 @@ async function send(e) {
   draft.focus();
   deliver();
 }
+// Message écrit ailleurs que dans la discussion ouverte (affichage en jeu). Faux si ce n'est pas possible.
+function sendTo(channel, text) {
+  text = String(text).trim().slice(0, 2000);
+  if (!text || text.startsWith('/')) return false;
+  const mode = indexView().direct.has(channel) ? cryptoDM.status(channel) : { ready: true };
+  if (!mode.ready) return false;
+  const named = KumoMedias.names(text);
+  const op = { type: 'post', text, image: null, channel, reply: null, ...(mode.plain ? { plainId: mode.plainId } : {}), ...named };
+  outbox.push({ id: 'local-' + KumoStore.uuid(), local: true, op, author: who, channel, text, image: null, ...named, reply: null, time: Date.now(), reactions: {} });
+  markRead(channel);
+  if (channel === cid) drawMessages(true);
+  deliver();
+  return true;
+}
 function plainMode(editing) {
   if (sid || editing?.box) return {};
   const mode = cryptoDM.status(cid);

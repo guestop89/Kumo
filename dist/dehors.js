@@ -1,16 +1,18 @@
 'use strict';
-// Kumo en dehors de Kumo, avec l'application installée : petits messages en haut à droite de l'écran, et
-// vocal affiché par-dessus les jeux. Les comptes Steam et Spotify liés au profil sont aussi ici.
+// Kumo en dehors de Kumo, avec l'application installée : petits messages en haut à droite de l'écran.
+// Les comptes Steam et Spotify liés au profil sont aussi ici. L'affichage en jeu est dans overlay.js.
 const KumoDehors = (() => {
   const t = (s) => KumoI18n.t(s);
   const fill = (s, v) => t(s).replace(/\{(\w+)\}/g, (all, k) => v[k] ?? all);
   const shell = KumoStore.desktop?.shell;
   const store = 'kumo.dehors';
-  let prefs = { avis: true, jeu: 'jeux' };
+  let prefs = { avis: true },
+    oldMode = '',
+    game = true;
   try {
     const saved = JSON.parse(localStorage.getItem(store)) || {};
     if (typeof saved.avis === 'boolean') prefs.avis = saved.avis;
-    if (['jeux', 'toujours', 'non'].includes(saved.jeu)) prefs.jeu = saved.jeu;
+    if (['jeux', 'toujours', 'non'].includes(saved.jeu)) oldMode = saved.jeu;
   } catch {
     /* Réglages de départ. */
   }
@@ -22,7 +24,13 @@ const KumoDehors = (() => {
       /* Valable pour cette fenêtre. */
     }
     // Sous Linux, ces deux affichages demandent la couche X11 au prochain lancement.
-    shell?.('set', { key: 'dehors', on: prefs.avis || prefs.jeu !== 'non' });
+    shell?.('set', { key: 'dehors', on: prefs.avis || game });
+  }
+  // L'affichage en jeu (overlay.js) partage ces fenêtres et cette couche.
+  function layer(on) {
+    if (game === on) return;
+    game = on;
+    keep({});
   }
   const base = new URL('.', document.baseURI).href;
   const look = `@font-face{font-family:'DM Sans';src:url('${base}assets/dm-sans.woff2') format('woff2');font-weight:100 1000}
@@ -119,131 +127,14 @@ const KumoDehors = (() => {
     return true;
   }
 
-  // ---- Vocal par-dessus les jeux
-  let game = null,
-    asked = 0,
-    shown = false;
-  const away = () => document.hidden || !document.hasFocus();
-  async function playing() {
-    if (Date.now() - asked < 6000) return;
-    asked = Date.now();
-    game = (await KumoStore.desktop.game?.([], false).catch(() => null)) || null;
-  }
-  const wanted = () => !!shell && prefs.jeu !== 'non' && !!Voice.room && !!data && away() && (prefs.jeu === 'toujours' || !!game);
-  function hide() {
-    if (!shown) return;
-    shown = false;
-    Voice.look([], 'jeu');
-    Voice.showCameras(false, 'jeu');
-    shell('petite', { name: 'jeu', on: false });
-    for (const v of opened['kumo-jeu']?.document.querySelectorAll('video') || []) v.srcObject = null;
-    opened['kumo-jeu']?.document.body.replaceChildren();
-  }
-  function draw() {
-    const w = pane('kumo-jeu', `.gens{position:absolute;left:14px;top:18%;display:grid;gap:7px;max-width:230px}
-      .gens span.un{display:flex;align-items:center;gap:9px;width:fit-content;max-width:100%;padding:4px 13px 4px 4px;border-radius:26px;background:#0b1024b8;opacity:.72;transition:opacity .15s}
-      .gens .un.parle{opacity:1}.gens .parle .face{box-shadow:0 0 0 2.5px #2fdc92}.gens b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}.gens .muet{color:#ff8d9b}
-      .gens svg{flex:none;width:15px;height:15px}
-      .ecrans{position:absolute;left:14px;bottom:18px;display:flex;align-items:flex-end;gap:9px}
-      .ecrans figure{position:relative;width:250px;aspect-ratio:16/9;border-radius:11px;overflow:hidden;background:#000;box-shadow:0 5px 18px #000a}.ecrans figure.cam{width:150px}
-      .ecrans video{width:100%;height:100%;object-fit:contain}.ecrans .cam video{object-fit:cover}
-      .ecrans figcaption{position:absolute;left:7px;bottom:6px;padding:2px 9px;border-radius:9px;background:#000a;font-size:12px;font-weight:650}`);
-    if (!w) return;
-    const doc = w.document;
-    let list = doc.querySelector('.gens'),
-      screens = doc.querySelector('.ecrans');
-    if (!list) {
-      list = doc.createElement('div');
-      list.className = 'gens';
-      screens = doc.createElement('div');
-      screens.className = 'ecrans';
-      doc.body.append(list, screens);
-    }
-    const room = KumoRoom.details(Voice.room);
-    if (!room) return hide();
-    const people = KumoRoom.participants(room).slice(0, 14),
-      key = JSON.stringify(people.map((p) => [p.user, p.muted, p.deaf, p.member.name, p.member.photo?.length]));
-    if (list.dataset.key !== key) {
-      list.dataset.key = key;
-      list.replaceChildren(
-        ...people.map((p) => {
-          const el = doc.createElement('span'),
-            name = doc.createElement('b');
-          el.className = 'un';
-          el.dataset.user = p.user;
-          name.textContent = p.member.name;
-          el.append(portrait(doc, p.member, 32), name);
-          if (p.muted || p.deaf) {
-            const mark = doc.createElement('span');
-            mark.className = 'muet';
-            mark.innerHTML = icon(p.deaf ? 'HeadphoneOff' : 'MicOff', 15);
-            el.append(mark);
-          }
-          return el;
-        }),
-      );
-    }
-    for (const p of people) list.querySelector(`[data-user="${p.user}"]`)?.classList.toggle('parle', !!p.speaking);
-    Voice.look(Voice.streams().filter((s) => !s.own).map((s) => s.user).slice(0, 3), 'jeu');
-    Voice.showCameras(true, 'jeu');
-    const feeds = [...Voice.streams(), ...Voice.cameras()].filter((s) => !s.own).slice(0, 4).map((s) => ({ ...s, key: s.user + (s.camera ? 'c' : '') }));
-    for (const el of [...screens.children]) if (!feeds.some((s) => s.key === el.dataset.key)) el.remove();
-    for (const s of feeds) {
-      let el = [...screens.children].find((x) => x.dataset.key === s.key);
-      if (!el) {
-        el = doc.createElement('figure');
-        el.dataset.key = s.key;
-        if (s.camera) el.className = 'cam';
-        const video = doc.createElement('video'),
-          name = doc.createElement('figcaption');
-        video.muted = video.autoplay = video.playsInline = true;
-        name.textContent = person(s.user)?.name || '';
-        el.append(video, name);
-        screens.append(el);
-      }
-      const video = el.firstChild;
-      if (video.srcObject?.getVideoTracks()[0] !== s.track) {
-        video.srcObject = new MediaStream([s.track]);
-        video.play().catch(() => {});
-      }
-    }
-    if (!shown) {
-      shown = true;
-      shell('petite', { name: 'jeu', on: true });
-    }
-  }
-  function tick() {
-    if (!shell || typeof Voice === 'undefined') return;
-    if (Voice.room && prefs.jeu === 'jeux' && away()) playing().catch(() => {});
-    if (wanted()) draw();
-    else hide();
-  }
-  if (shell) {
-    setInterval(tick, 1000);
-    window.addEventListener('kumo-speaking', () => shown && draw());
-    window.addEventListener('focus', tick);
-    window.addEventListener('blur', () => setTimeout(tick, 200));
-    window.addEventListener('pagehide', () => Object.values(opened).forEach((w) => w.close()));
-  }
+  if (shell) window.addEventListener('pagehide', () => Object.values(opened).forEach((w) => w.close()));
 
   // ---- Réglages
   const row = (id, title, note, on) =>
     `<label class="st-row"><span class="st-desc"><strong>${esc(t(title))}</strong><small>${esc(t(note))}</small></span><input type="checkbox" role="switch" data-de="${id}" ${on ? 'checked' : ''}></label>`;
   const alertSetting = () => (shell ? row('avis', 'Petit message en haut à droite de l’écran', 'Avec un son, pendant cinq secondes. Clique dessus pour ouvrir la discussion.', prefs.avis) : '');
-  const gameSetting = (group) =>
-    shell
-      ? group(
-          t('Par-dessus les jeux'),
-          `<label class="st-row"><span class="st-desc"><strong>${esc(t('Afficher le vocal en jeu'))}</strong><small>${esc(t('Les personnes de l’appel sur le côté, les partages et caméras en petit en bas à gauche. Les clics passent au travers.'))}</small></span>
-          <select data-de="jeu">${[['jeux', 'Quand un jeu est lancé'], ['toujours', 'Dès que Kumo n’est pas devant'], ['non', 'Jamais']].map(([id, name]) => `<option value="${id}" ${prefs.jeu === id ? 'selected' : ''}>${esc(t(name))}</option>`).join('')}</select></label>
-          <p class="bu-note">${esc(t('Mets le jeu en plein écran fenêtré : en plein écran exclusif, aucun logiciel ne peut s’afficher par-dessus.'))}</p>`,
-        )
-      : '';
   document.addEventListener('change', (e) => {
-    const id = e.target.dataset?.de;
-    if (id === 'avis') keep({ avis: e.target.checked });
-    if (id === 'jeu') keep({ jeu: e.target.value });
-    if (id) tick();
+    if (e.target.dataset?.de === 'avis') keep({ avis: e.target.checked });
   });
 
   // ---- Comptes liés
@@ -300,5 +191,5 @@ const KumoDehors = (() => {
       save({ spotify: found });
     };
   });
-  return { ready, message, links, accounts, alertSetting, gameSetting, get state() { return { shown, game, prefs }; } };
+  return { ready, message, links, accounts, alertSetting, pane, portrait, layer, oldMode, opened: (name) => (opened[name] && !opened[name].closed ? opened[name] : null), get state() { return { prefs }; } };
 })();

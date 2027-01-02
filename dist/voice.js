@@ -21,6 +21,9 @@ const Voice = (() => {
   let ice = [];
   const peers = new Map();
   const levels = new Map();
+  const soundLevels = new Map();
+  let soundTrack = null,
+    shareSound = true;
   let shareMode = 'net',
     localMute = false,
     localDeaf = false,
@@ -75,6 +78,14 @@ const Voice = (() => {
     camera,
     showCameras,
     share,
+    soundLevel,
+    setSoundLevel,
+    get shareSound() {
+      return shareSound;
+    },
+    set shareSound(v) {
+      shareSound = v === true;
+    },
     get joinedAt() {
       return joinedAt;
     },
@@ -150,7 +161,8 @@ const Voice = (() => {
   const most = 6;
   const watching = () => {
     // Après « ~ » : v, sait recevoir une caméra ; c, la sienne est allumée ; o, il regarde celles des autres.
-    const flags = '~v' + (api.filming ? 'c' : '') + (wantCams ? 'o' : '');
+    // s, sait recevoir le son d'un partage.
+    const flags = '~vs' + (api.filming ? 'c' : '') + (wantCams ? 'o' : '');
     return '+' + [...[...watched].map((p) => p.id.slice(0, 18)), flags].join(',');
   };
   const flagsOf = (value) => (typeof value === 'string' && /~([a-z]*)/.exec(value)?.[1]) || '';
@@ -164,11 +176,12 @@ const Voice = (() => {
     const next = new Set([...peers.values()].filter((p) => live(p) && all.includes(p.user)).slice(0, most));
     if (next.size === watched.size && [...next].every((p) => watched.has(p))) return;
     watched = next;
+    mixSound();
     if (room) emit('ping');
   }
   function streams() {
-    const list = [...peers.values()].filter(live).map((p) => ({ user: p.user, track: p.track }));
-    if (api.streaming) list.unshift({ user, track: screenTrack, own: true });
+    const list = [...peers.values()].filter(live).map((p) => ({ user: p.user, track: p.track, sound: !!p.soundTrack && !p.soundTrack.muted }));
+    if (api.streaming) list.unshift({ user, track: screenTrack, own: true, viewers: viewers(), sound: !!soundTrack });
     return list;
   }
   function cameras() {
@@ -240,13 +253,107 @@ const Voice = (() => {
     // Une piste vidéo réservée dès l’offre permet de changer de source sans renégocier l’audio.
     if (!peer.video) return;
     const source = peer.subscribed ? screenTrack : null;
-    return peer.video.sender.replaceTrack(source).catch(() => {
+    sendSound(peer);
+    return peer.video.sender
+      .replaceTrack(source)
+      .then(() => source && peers.forEach(tuneDisplay))
+      .catch(() => {
       if (screenTrack) warn('Partage indisponible pour un membre du salon.');
     });
+  }
+  // Débit d'un partage : assez pour un jeu net, réparti entre les personnes qui regardent.
+  async function tuneDisplay(peer) {
+    if (!peer.subscribed || !screenTrack || !peer.video) return;
+    try {
+      const { sender } = peer.video,
+        params = sender.getParameters(),
+        want = quality[shareMode],
+        rate = Math.round(Math.min(want.rate, 18e6 / Math.max(1, viewers())));
+      if (!params.encodings?.length || (params.encodings[0].maxBitrate === rate && params.degradationPreference === want.keep)) return;
+      params.encodings[0].maxBitrate = rate;
+      params.encodings[0].maxFramerate = want.frameRate;
+      // Réseau chargé : un jeu garde sa fluidité, un texte garde sa netteté.
+      params.degradationPreference = want.keep;
+      await sender.setParameters(params);
+    } catch {
+      /* Le navigateur garde son propre débit. */
+    }
+  }
+  const viewers = () => (screenTrack ? [...peers.values()].filter((p) => p.subscribed).length : 0);
+  // ---- Son du partage : une piste à part, avec son propre volume chez ceux qui regardent.
+  function sendSound(peer) {
+    const source = peer.subscribed ? soundTrack : null;
+    if (!peer.sound || peer.sound.sender.track === source) return;
+    return peer.sound.sender
+      .replaceTrack(source)
+      .then(async () => {
+        const params = peer.sound.sender.getParameters();
+        if (!source || !params.encodings?.length) return;
+        params.encodings[0].maxBitrate = 128000;
+        await peer.sound.sender.setParameters(params);
+      })
+      .catch(() => {});
+  }
+  function stopSound() {
+    const t = soundTrack;
+    soundTrack = null;
+    if (!t) return;
+    t.stop();
+    peers.forEach(sendSound);
+    KumoStore.desktop?.shell?.('son', { on: false }).catch(() => {});
+  }
+  // Le son pris avec l'image. Celui de tout l'ordinateur contient aussi les voix de l'appel : sans filtre
+  // qui les retire, il n'est pas envoyé, sinon chacun s'entendrait en écho.
+  async function takeSound(feed) {
+    const [t] = feed.getAudioTracks();
+    if (t) {
+      const whole = feed.getVideoTracks()[0]?.getSettings().displaySurface !== 'browser' && 'displaySurface' in (feed.getVideoTracks()[0]?.getSettings() || {});
+      if (!whole || t.getSettings().restrictOwnAudio === true) return t;
+      t.stop();
+      return null;
+    }
+    const answer = await KumoStore.desktop?.shell?.('son', { on: true }).catch(() => null);
+    if (!answer?.label) return null;
+    for (let i = 0; i < 8; i++) {
+      const found = (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === 'audioinput' && d.label.includes(answer.label));
+      if (found) {
+        const own = await navigator.mediaDevices
+          .getUserMedia({ audio: { deviceId: { exact: found.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } })
+          .catch(() => null);
+        if (own) return own.getAudioTracks()[0];
+      }
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+    KumoStore.desktop.shell('son', { on: false }).catch(() => {});
+    return null;
+  }
+  function soundLevel(id) {
+    return soundLevels.get(id) ?? 100;
+  }
+  function setSoundLevel(id, value) {
+    soundLevels.set(id, Math.max(0, Math.min(100, Math.round(value))));
+    mixSound();
+  }
+  // Le son d'un partage ne joue que pour ceux qui le regardent.
+  function mixSound() {
+    for (const p of peers.values()) {
+      if (!p.soundTrack) continue;
+      const on = live(p) && watched.has(p) && !api.deaf && soundLevel(p.user) > 0;
+      if (!on && !p.soundAudio) continue;
+      if (!p.soundAudio) {
+        p.soundAudio = new Audio();
+        p.soundAudio.srcObject = new MediaStream([p.soundTrack]);
+        KumoVoiceQuality.speaker(p.soundAudio);
+      }
+      p.soundAudio.muted = !on;
+      p.soundAudio.volume = Math.min(1, (api.config.volume / 100) * (soundLevel(p.user) / 100));
+      if (on && p.soundAudio.paused) p.soundAudio.play().catch(() => {});
+    }
   }
   function stopDisplay() {
     const t = screenTrack;
     screenTrack = null;
+    stopSound();
     if (!t) return;
     t.stop();
     peers.forEach(sendDisplay);
@@ -258,7 +365,11 @@ const Voice = (() => {
     if (screenTrack && !swap) return void stopDisplay();
     return capture(swap === true);
   }
-  const quality = { fluide: { width: 1280, height: 720, frameRate: 60, hint: 'motion' }, net: { width: 1920, height: 1080, frameRate: 30, hint: 'detail' } };
+  const quality = {
+    fluide: { width: 1280, height: 720, frameRate: 60, hint: 'motion', rate: 5e6, keep: 'maintain-framerate' },
+    net: { width: 1920, height: 1080, frameRate: 30, hint: 'detail', rate: 5e6, keep: 'maintain-resolution' },
+    max: { width: 1920, height: 1080, frameRate: 60, hint: 'motion', rate: 9e6, keep: 'maintain-framerate' },
+  };
   async function capture(swap) {
     if (!room || capturePending || (screenTrack && !swap)) return false;
     if (!navigator.mediaDevices?.getDisplayMedia)
@@ -269,7 +380,9 @@ const Voice = (() => {
     try {
       const feed = await navigator.mediaDevices.getDisplayMedia({
         video: { width: { max: want.width }, height: { max: want.height }, frameRate: { ideal: want.frameRate, max: want.frameRate } },
-        audio: false,
+        // Sous Linux, l'application prend le son à part (son.cjs) : le demander ici ferait échouer le partage.
+        audio: shareSound && !(KumoStore.desktop && /Linux/.test(navigator.platform)) ? { restrictOwnAudio: true, suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
+        ...(shareSound ? { systemAudio: 'include' } : {}),
       });
       if (!room || started !== generation) {
         feed.getTracks().forEach((t) => t.stop());
@@ -283,10 +396,26 @@ const Voice = (() => {
       t.onended = () => {
         if (t === screenTrack) stopDisplay();
       };
+      stopSound();
       peers.forEach(sendDisplay);
       old?.stop();
       changed();
       update();
+      // L'image part tout de suite, le son la rejoint dès qu'il est prêt.
+      if (shareSound)
+        takeSound(feed).then((found) => {
+          if (!found) return;
+          if (t !== screenTrack || !room) {
+            found.stop();
+            return void KumoStore.desktop?.shell?.('son', { on: false }).catch(() => {});
+          }
+          soundTrack = found;
+          if ('contentHint' in found) found.contentHint = 'music';
+          found.onended = () => found === soundTrack && stopSound();
+          peers.forEach(sendSound);
+          changed();
+        });
+      else feed.getAudioTracks().forEach((x) => x.stop());
       return true;
     } catch (error) {
       if (error.name !== 'NotAllowedError' && error.name !== 'AbortError')
@@ -312,6 +441,7 @@ const Voice = (() => {
     engine?.forget(id);
     entry.pc.close();
     entry.audio.srcObject = null;
+    if (entry.soundAudio) entry.soundAudio.srcObject = null;
     if (room && ![...peers.values()].some((p) => p.user === entry.user)) effect('leave', entry.user);
     if (redraw) onChange();
   }
@@ -356,6 +486,7 @@ const Voice = (() => {
         });
       }
     }
+    mixSound();
     if (typeof KumoSoundboard !== 'undefined') KumoSoundboard.mix();
   }
   function applyAudio() {
@@ -494,7 +625,10 @@ const Voice = (() => {
   }
   function output() {
     engine?.sink();
-    for (const p of peers.values()) KumoVoiceQuality.speaker(p.audio);
+    for (const p of peers.values()) {
+      KumoVoiceQuality.speaker(p.audio);
+      if (p.soundAudio) KumoVoiceQuality.speaker(p.soundAudio);
+    }
     mix();
   }
   // Une coupure de réseau se répare sans quitter l'appel. Un seul côté relance, l'autre patiente.
@@ -567,6 +701,11 @@ const Voice = (() => {
         onChange();
         return;
       }
+      // La première ligne audio porte la voix, la deuxième le son du partage.
+      if (pc.getTransceivers().filter((t) => t.receiver.track.kind === 'audio').indexOf(e.transceiver) > 0) {
+        peer.soundTrack = e.track;
+        return mixSound();
+      }
       audio.srcObject = new MediaStream([e.track]);
       engine?.observe(peer.id, peer.user, e.track);
       mix();
@@ -624,6 +763,7 @@ const Voice = (() => {
         if (peer.subscribed !== wanted(msg.watching)) {
           peer.subscribed = wanted(msg.watching);
           sendDisplay(peer);
+          changed();
         }
         const flags = flagsOf(msg.watching);
         if (peer.wantsCam !== flags.includes('o')) {
@@ -652,6 +792,10 @@ const Voice = (() => {
             peer.cam = pc.addTransceiver('video', { direction: 'sendrecv' });
             await sendCamera(peer);
           }
+          if (flags.includes('s')) {
+            peer.sound = pc.addTransceiver('audio', { direction: 'sendrecv' });
+            await sendSound(peer);
+          }
           await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createOffer()));
           if (peers.get(id) !== peer) return;
           emit('sdp', { to: id, sdp: pc.localDescription.toJSON() });
@@ -671,6 +815,11 @@ const Voice = (() => {
           if (peer.cam) {
             peer.cam.direction = 'sendrecv';
             await sendCamera(peer);
+          }
+          peer.sound = pc.getTransceivers().filter((t) => t.receiver.track.kind === 'audio')[1];
+          if (peer.sound) {
+            peer.sound.direction = 'sendrecv';
+            await sendSound(peer);
           }
           await pc.setLocalDescription(KumoVoiceQuality.tune(await pc.createAnswer()));
           if (peers.get(id) !== peer) return;

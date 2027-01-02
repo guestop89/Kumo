@@ -141,6 +141,45 @@ class KumoDenoise {
     for (let i = 0; i < n; i++) this.output[i] += (re[i] * win[i]) / (n * 1.5);
   }
 }
+// Voix nette : réseau de neurones DeepFilterNet3 (Hendrik Schröter et al., MIT ou Apache 2.0), dans
+// assets/voix-nette.bin. Il reconnaît la voix et retire le reste, clavier compris. Une autre voix proche du micro passe encore.
+// 48 kHz seulement, 40 ms de retard. Le moteur vient de tools/voix-nette.
+class KumoNet {
+  constructor(bytes) {
+    const size = new DataView(bytes).getUint32(0, true),
+      weights = new Uint8Array(bytes, 4 + size);
+    const api = (this.api = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(bytes, 4, size))).exports);
+    const place = api.reserver(weights.length);
+    new Uint8Array(api.memory.buffer, place, weights.length).set(weights);
+    if (api.demarrer() !== weights.length) throw Error('weights');
+    api.vider();
+    // Nettoyage final léger : enlève les derniers restes entre les mots.
+    api.regler(0, 0.02);
+    this.input = new Float32Array(api.memory.buffer, api.entree(), 480);
+    this.output = new Float32Array(api.memory.buffer, api.sortie(), 480);
+    this.at = 0;
+    this.spent = this.frames = 0;
+    this.heavy = false;
+  }
+  run(block) {
+    for (let i = 0; i < block.length; i++) {
+      const x = block[i];
+      block[i] = this.output[this.at];
+      this.input[this.at] = x;
+      if (++this.at === 480) {
+        this.at = 0;
+        const start = Date.now();
+        this.api.image();
+        this.spent += Date.now() - start;
+        // Appareil trop lent : plus de la moitié du temps disponible sur deux secondes. L'autre filtre prend le relais.
+        if (++this.frames === 200) {
+          if (this.spent > 1000) this.heavy = true;
+          this.spent = this.frames = 0;
+        }
+      }
+    }
+  }
+}
 class KumoVoiceChain {
   constructor(rate, options = {}) {
     this.rate = rate;
@@ -164,6 +203,15 @@ class KumoVoiceChain {
   }
   set({ gate = 'auto', threshold = -48, clear = true, noise = 0 }) {
     Object.assign(this, { gate, threshold, clear, noise });
+  }
+  learn(bytes) {
+    if (this.rate !== 48000 || this.net) return !!this.net;
+    try {
+      this.net = new KumoNet(bytes);
+    } catch {
+      return false;
+    }
+    return true;
   }
   // Filtres du second ordre (formules RBJ).
   filter(kind, hz, q, db = 0) {
@@ -197,7 +245,8 @@ class KumoVoiceChain {
     if (this.noise) {
       if (this.work.length !== n) this.work = new Float32Array(n);
       this.work.set(input);
-      this.cleaner.run(this.work, this.noise);
+      if (this.noise > 2 && this.net && !this.net.heavy) this.net.run(this.work);
+      else this.cleaner.run(this.work, Math.min(2, this.noise));
       input = this.work;
     }
     for (let i = 0; i < n; i++) {
@@ -260,7 +309,10 @@ if (typeof registerProcessor === 'function') {
       super();
       this.chain = new KumoVoiceChain(sampleRate, processorOptions);
       this.wait = 0;
-      this.port.onmessage = ({ data }) => this.chain.set(data);
+      this.port.onmessage = ({ data }) => {
+        if (data.net) this.port.postMessage({ net: this.chain.learn(data.net) });
+        else this.chain.set(data);
+      };
     }
     process(inputs, outputs) {
       const input = inputs[0][0],
@@ -269,10 +321,10 @@ if (typeof registerProcessor === 'function') {
       this.chain.process(input, output);
       if ((this.wait -= input.length) <= 0) {
         this.wait = sampleRate * 0.05;
-        this.port.postMessage({ db: this.chain.db, open: this.chain.open });
+        this.port.postMessage({ db: this.chain.db, open: this.chain.open, clean: !!this.chain.net && !this.chain.net.heavy, heavy: !!this.chain.net?.heavy });
       }
       return true;
     }
   }
   registerProcessor('kumo-gate', KumoGate);
-} else if (typeof module !== 'undefined') module.exports = Object.assign(KumoVoiceChain, { KumoDenoise });
+} else if (typeof module !== 'undefined') module.exports = Object.assign(KumoVoiceChain, { KumoDenoise, KumoNet });

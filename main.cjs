@@ -349,7 +349,7 @@ async function installBridge() {
   ipcMain.handle('kumo:shell', async (event, action, value) => {
     if (!checked(event)) return { error: 'Fenêtre inconnue.' };
     try {
-      return await desk.handle(action, value);
+      return await desk.handle(action, value, event.sender);
     } catch (error) {
       return { error: error.code ? 'Impossible d’enregistrer ce réglage.' : error.message };
     }
@@ -457,6 +457,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_e, argv) => {
     if (!service) return;
     const action = bureau.commandOf(argv);
+    // Un partage demande un geste dans la page : la commande tapée par la personne en tient lieu.
+    if (action === 'share') return void mains().filter((w) => w.webContents.getURL() === entry).forEach((w) => bureau.share(w.webContents));
     if (action) return tell({ type: 'shell', action });
     if (argv.includes('--discret')) return;
     if (argv.includes('--new-window')) return newWindow();
@@ -482,13 +484,12 @@ if (!app.requestSingleInstanceLock()) {
           !view ||
           !trusted(view.webContents) ||
           !request.userGesture ||
-          !request.videoRequested ||
-          request.audioRequested
+          !request.videoRequested
         )
           return done(null);
         // Un seul clic : l'écran où se trouve Kumo, ou la source choisie dans l'application.
         const selected = await desk.source(view).catch(() => null);
-        done(selected && !view.isDestroyed() && trusted(view.webContents) ? { video: selected } : null);
+        done(selected && !view.isDestroyed() && trusted(view.webContents) ? { video: selected, ...(request.audioRequested && process.platform !== 'linux' ? { audio: 'loopback' } : {}) } : null);
       });
       ses.setPermissionCheckHandler(
         (page, permission, origin, details) =>

@@ -138,12 +138,10 @@ const KumoRelease = (() => {
     if (!before && !known) return;
     card(`<span class="maj-mark">${icon('Sparkles', 20)}</span><div><strong>${esc(fill('Kumo est passé en {version}', { version: currentRelease }))}</strong>
       <ul>${[
-        'Caméra en vocal',
-        'Notifications hors de Kumo',
-        'Affichage par-dessus les jeux',
-        'Zoom où tu veux',
-        'Petit nuage : 14 animations et un menu',
-        'Journal des mises à jour',
+        'Affichage en jeu refait',
+        'Voix nette',
+        'Partage d’écran avec le son',
+        'Partage en 1080p à 60 images',
       ]
         .map((x) => `<li>${esc(t(x))}</li>`)
         .join('')}</ul><div><button type="button" class="primary" data-maj="later">${esc(t('C’est noté'))}</button></div></div>`);

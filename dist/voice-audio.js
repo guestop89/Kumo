@@ -16,6 +16,16 @@ const KumoVoiceAudio = (() => {
       await Promise.race([ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1200))]);
     return ctx.state === 'running';
   }
+  let brain;
+  const network = () =>
+    (brain ||= fetch('assets/voix-nette.bin')
+      .then((r) => (r.ok || r.status === 0 ? r.arrayBuffer() : null))
+      .then((b) => (b?.byteLength > 1e6 ? b : null))
+      .catch(() => null)
+      .then((b) => {
+        if (!b) brain = null;
+        return b;
+      }));
   // Branche un micro sur la chaîne de voix. Renvoie null si l'appareil ne sait pas le faire.
   async function chain(ctx, mic, listener) {
     if (!ctx?.audioWorklet || !(await awake(ctx))) return null;
@@ -27,7 +37,18 @@ const KumoVoiceAudio = (() => {
       outputChannelCount: [1],
       processorOptions: KumoVoiceQuality.chain(),
     });
-    if (listener) gate.port.onmessage = ({ data }) => listener(data);
+    let told = false;
+    gate.port.onmessage = ({ data }) => {
+      if (data.heavy && !told) {
+        told = true;
+        notify(KumoI18n.t('Voix nette demande trop à cet appareil : le filtre léger prend le relais.'));
+      }
+      if ('db' in data) listener?.(data);
+    };
+    // Le réseau de neurones arrive dès qu'il est lu : rejoindre un vocal n'attend pas. D'ici là, le filtre simple agit.
+    const learn = () => KumoVoiceQuality.net() && !gate.taught && ((gate.taught = true), network().then((bytes) => bytes && gate.port.postMessage({ net: bytes })));
+    gate.learn = learn;
+    learn();
     const source = ctx.createMediaStreamSource(mic);
     source.connect(gate);
     return { gate, source };
@@ -69,6 +90,7 @@ const KumoVoiceAudio = (() => {
       try {
         parts = await chain(state.ctx, mic, (now) => {
           if (state.parts !== parts) return;
+          state.clean = !!now.clean;
           heard(state, now.db, now.open);
         });
       } catch {
@@ -114,7 +136,11 @@ const KumoVoiceAudio = (() => {
     next.mic.getAudioTracks()[0].enabled = state.track.enabled;
     return install(state, next);
   }
-  const tune = () => current?.parts?.gate.port.postMessage(KumoVoiceQuality.chain());
+  const tune = () => {
+    const gate = current?.parts?.gate;
+    gate?.port.postMessage(KumoVoiceQuality.chain());
+    gate?.learn();
+  };
 
   // ---- Qui parle
   function speak(state, member) {
@@ -244,6 +270,7 @@ const KumoVoiceAudio = (() => {
     },
     isSpeaking: (id) => !!current?.active.has(id),
     level: () => current?.db ?? -100,
+    clean: () => !!current?.clean && KumoVoiceQuality.net(),
     resume() {
       if (current?.ctx && current.ctx.state !== 'running') current.ctx.resume().catch(() => {});
     },

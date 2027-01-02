@@ -242,6 +242,7 @@
   margin-inline: -10px;
   padding: 12px 10px;
   background: linear-gradient(transparent, var(--raised) 34%);
+  box-shadow: 0 40px 0 var(--raised);
 }
 @media (min-width: 700px) {
   .kr-large:not(.kr-plein) .kr-scene:not(.kr-un-grand, [data-count='1'], [data-count='2']) figure { max-height: 33dvh; }
@@ -292,3 +293,11 @@
 .kr-calme, .kr-calme * { cursor: none !important; }
 .kr-calme :is(.kr-gens, .kr-grand figcaption) { opacity: 0; }
 .kr-tools [data-kr-camera][aria-pressed='true'] { background: var(--mint); color: #06251a; }
+
+/* Son d'un partage et nombre de spectateurs */
+.kr-son { display: flex; align-items: center; gap: 4px; flex: none; }
+.kr-son[hidden], .kr-vus:empty { display: none; }
+.kr-son input { width: 0; opacity: 0; accent-color: #8fb4ff; transition: width .18s, opacity .18s; }
+.kr-son:is(:hover, :focus-within) input { width: 84px; opacity: 1; }
+@media (hover: none) { .kr-son input { width: 70px; opacity: 1; } }
+.kr-vus { display: flex; align-items: center; gap: 5px; flex: none; padding: 0 9px; height: 34px; border-radius: 10px; background: #0008; font-size: .84rem; font-weight: 700; }

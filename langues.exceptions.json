@@ -1,186 +1,187 @@
 {
- "justifiees": {
-  "Motifs de pixels du serpent": [
-   "GgG.",
-   "GgG.."
-  ],
-  "Noms propres, identiques dans toutes les langues": [
-   "Snake",
-   "Kumo",
-   "AzuRT ↗",
-   "Galaxy",
-   "Liquid Frutiger",
-   "Dark Matter",
-   "Light",
-   "Save",
-   "Neko",
-   "Quicksand",
-   "Manrope",
-   "Inter",
-   "Nunito",
-   "Fraunces",
-   "Grenze Gotisch",
-   "0.8 · Alpha",
-   "DM Sans"
-  ],
-  "Noms de langues, affichés dans leur propre langue": [
-   "English",
-   "Español"
-  ],
-  "Exemples de saisie multilingues": [
-   "elle / she / they"
-  ],
-  "Étiquettes cryptographiques ou protocole, jamais affichées": [
-   "Kumo vault",
-   "Kumo coffre",
-   "Kumo identity",
-   "Kumo DM",
-   "Kumo message",
-   "Kumo compte v2|",
-   "Kumo verification|",
-   "Bearer",
-   "Failed to fetch",
-   "Kumo DM v1"
-  ],
-  "Noms de touches lus dans les événements du clavier": [
-   "Enter",
-   "Escape",
-   "Control",
-   "Shift",
-   "Alt",
-   "Meta",
-   "Dead",
-   "Unidentified",
-   "Space",
-   "Ctrl"
-  ],
-  "Vu seulement sans JavaScript, donc sans traduction possible": [
-   "Active JavaScript pour ouvrir Kumo."
-  ],
-  "Combinaisons de touches : codes internes, affichés par KumoShortcuts.show qui traduit chaque touche": [
-   "Ctrl+K",
-   "Alt+ArrowUp",
-   "Alt+ArrowDown",
-   "Alt+Shift+ArrowDown",
-   "Ctrl+Shift+M",
-   "Ctrl+Shift+D",
-   "Ctrl+",
-   "Ctrl+/",
-   "Ctrl+A Ctrl+C Ctrl+V Ctrl+X Ctrl+Z Ctrl+Y Ctrl+Shift+Z Ctrl+Shift+V Ctrl+N Ctrl+T Ctrl+W Ctrl+Q Ctrl+R Ctrl+Shift+N Ctrl+Shift+T Ctrl+Shift+W Ctrl+Enter Alt+F4 Alt+Tab Ctrl+Tab F5 F11 F12",
-   "Alt+",
-   "Shift+"
-  ],
-  "Combinaisons affichées telles quelles : mêmes touches dans toutes les langues": [
-   "Ctrl + N",
-   "Ctrl + W",
-   "Ctrl + Q"
-  ],
-  "Fragments de CSS et de sélecteurs, jamais affichés": [
-   "%, transparent)",
-   "linear-gradient(160deg,#dba6ff,#8f7bff 38%,#5a3fc0)",
-   "linear-gradient(180deg,#8a5a38,#4a281a 24%,#1c1110 60%,#2c1812)",
-   "linear-gradient(170deg,#a9cf5f,#ee3f4a 38%,#1c5a2b)",
-   "\"] .avatar",
-   "brand img, .dm-title img, .tile.home img, .st-brand img, #kumo-start img",
-   "\", sans-serif",
-   "%) brightness"
-  ],
-  "Noms techniques du code : interface du navigateur et suffixe de champ de formulaire": [
-   "Notification",
-   "Mode"
-  ],
-  "Nom initial du serveur personnel : donnée enregistrée, modifiable par le membre": [
-   "Chez"
-  ],
-  "Salons de départ écrits en base à la création, puis renommables par les membres": [
-   "recherche-équipe",
-   "Équipe 1",
-   "Équipe 2",
-   "Révisions",
-   "Canapé",
-   "idées",
-   "Réunion",
-   "Atelier",
-   "écoutes",
-   "Studio",
-   "Lounge",
-   "Présente ta communauté et ses règles.",
-   "Les nouvelles du serveur",
-   "Photos et moments partagés",
-   "Images, liens et découvertes"
-  ],
-  "Mentions imposées par les fournisseurs de GIF, à reproduire telles quelles": [
-   "Powered By GIPHY",
-   "Powered by KLIPY"
-  ],
-  "Valeurs techniques jamais affichées : chiffrement des fichiers, annulation interne, glisser-déposer, clavier, fuseau": [
-   "Kumo fichier",
-   "annulé",
-   "Files",
-   "Tab",
-   "Europe/Paris",
-   "Alt+ArrowUp Alt+ArrowDown"
-  ],
-  "Version, marque et raccourcis clavier": [
-   "Ctrl +",
-   "Ctrl+J",
-   "Frutiger Aero",
-   "0.8.2 · Alpha"
-  ],
-  "Transformations CSS non affichées": [
-   "translate(-50%,-50%) scale(1)",
-   "perspective(200px) rotateY",
-   "deg) skewY",
-   "translateY(-6px) rotate(-16deg)",
-   "translateY(10px) scale(.975)",
-   "translateY(22px) scale(.985)"
-  ],
-  "Format des noms de fichiers vocaux, raccourci et numéro de version": [
-   "Message vocal",
-   "Ctrl+Shift+F",
-   "0.8.4 · Alpha"
-  ],
-  "Noms et décor du cinéma 0.8.51": [
-   "NOT OUT YET",
-   "Blockrun",
-   "Colosse",
-   "0.9.0 · Alpha"
-  ],
-  "Transformations et dégradés CSS": [
-   "px) scaleY",
-   "linear-gradient(170deg,#ffe9a8,#8d92d6 45%,#43467f)",
-   "px,0) scaleX",
-   "px,0) translateY(-100%)"
-  ],
-  "Marques, nom propre et version 0.9.1": [
-   "Steam",
-   "Spotify",
-   "Sandy",
-   "0.9.1 · Alpha"
-  ]
- },
- "aTraduire": {
-  "badges.js": [
-   "Ancienneté inconnue",
-   "Date d’inscription non enregistrée",
-   "Au moins",
-   "Inscription le",
-   "Ancien compte suivi depuis le",
-   "Ouverture prochaine · 14 jours pour obtenir OG",
-   "OG · période terminée",
-   "Prochain palier le",
-   "Membre",
-   "Temps écoulé depuis l’inscription",
-   "La langue du profil peut être modifiée dans les paramètres.",
-   "Accès à la gestion de Kumo, réservé au fondateur.",
-   "Pour les membres qui avaient déjà un compte avant la version 0.7 Alpha.",
-   "Pour les premiers membres de Kumo, pendant les 14 jours qui suivent la réouverture. Ce badge reste ensuite sur le profil."
-  ],
-  "admin-model.js": [
-   "Chez"
-  ],
-  "space-settings.js": [
-   "Mode"
-  ]
- }
+  "justifiees": {
+    "Motifs de pixels du serpent": [
+      "GgG.",
+      "GgG.."
+    ],
+    "Noms propres, identiques dans toutes les langues": [
+      "Snake",
+      "Kumo",
+      "AzuRT ↗",
+      "Galaxy",
+      "Liquid Frutiger",
+      "Dark Matter",
+      "Light",
+      "Save",
+      "Neko",
+      "Quicksand",
+      "Manrope",
+      "Inter",
+      "Nunito",
+      "Fraunces",
+      "Grenze Gotisch",
+      "0.8 · Alpha",
+      "DM Sans"
+    ],
+    "Noms de langues, affichés dans leur propre langue": [
+      "English",
+      "Español"
+    ],
+    "Exemples de saisie multilingues": [
+      "elle / she / they"
+    ],
+    "Étiquettes cryptographiques ou protocole, jamais affichées": [
+      "Kumo vault",
+      "Kumo coffre",
+      "Kumo identity",
+      "Kumo DM",
+      "Kumo message",
+      "Kumo compte v2|",
+      "Kumo verification|",
+      "Bearer",
+      "Failed to fetch",
+      "Kumo DM v1"
+    ],
+    "Noms de touches lus dans les événements du clavier": [
+      "Enter",
+      "Escape",
+      "Control",
+      "Shift",
+      "Alt",
+      "Meta",
+      "Dead",
+      "Unidentified",
+      "Space",
+      "Ctrl"
+    ],
+    "Vu seulement sans JavaScript, donc sans traduction possible": [
+      "Active JavaScript pour ouvrir Kumo."
+    ],
+    "Combinaisons de touches : codes internes, affichés par KumoShortcuts.show qui traduit chaque touche": [
+      "Ctrl+K",
+      "Alt+ArrowUp",
+      "Alt+ArrowDown",
+      "Alt+Shift+ArrowDown",
+      "Ctrl+Shift+M",
+      "Ctrl+Shift+D",
+      "Ctrl+",
+      "Ctrl+/",
+      "Ctrl+A Ctrl+C Ctrl+V Ctrl+X Ctrl+Z Ctrl+Y Ctrl+Shift+Z Ctrl+Shift+V Ctrl+N Ctrl+T Ctrl+W Ctrl+Q Ctrl+R Ctrl+Shift+N Ctrl+Shift+T Ctrl+Shift+W Ctrl+Enter Alt+F4 Alt+Tab Ctrl+Tab F5 F11 F12",
+      "Alt+",
+      "Shift+"
+    ],
+    "Combinaisons affichées telles quelles : mêmes touches dans toutes les langues": [
+      "Ctrl + N",
+      "Ctrl + W",
+      "Ctrl + Q"
+    ],
+    "Fragments de CSS et de sélecteurs, jamais affichés": [
+      "%, transparent)",
+      "linear-gradient(160deg,#dba6ff,#8f7bff 38%,#5a3fc0)",
+      "linear-gradient(180deg,#8a5a38,#4a281a 24%,#1c1110 60%,#2c1812)",
+      "linear-gradient(170deg,#a9cf5f,#ee3f4a 38%,#1c5a2b)",
+      "\"] .avatar",
+      "brand img, .dm-title img, .tile.home img, .st-brand img, #kumo-start img",
+      "\", sans-serif",
+      "%) brightness"
+    ],
+    "Noms techniques du code : interface du navigateur et suffixe de champ de formulaire": [
+      "Notification",
+      "Mode"
+    ],
+    "Nom initial du serveur personnel : donnée enregistrée, modifiable par le membre": [
+      "Chez"
+    ],
+    "Salons de départ écrits en base à la création, puis renommables par les membres": [
+      "recherche-équipe",
+      "Équipe 1",
+      "Équipe 2",
+      "Révisions",
+      "Canapé",
+      "idées",
+      "Réunion",
+      "Atelier",
+      "écoutes",
+      "Studio",
+      "Lounge",
+      "Présente ta communauté et ses règles.",
+      "Les nouvelles du serveur",
+      "Photos et moments partagés",
+      "Images, liens et découvertes"
+    ],
+    "Mentions imposées par les fournisseurs de GIF, à reproduire telles quelles": [
+      "Powered By GIPHY",
+      "Powered by KLIPY"
+    ],
+    "Valeurs techniques jamais affichées : chiffrement des fichiers, annulation interne, glisser-déposer, clavier, fuseau": [
+      "Kumo fichier",
+      "annulé",
+      "Files",
+      "Tab",
+      "Europe/Paris",
+      "Alt+ArrowUp Alt+ArrowDown"
+    ],
+    "Version, marque et raccourcis clavier": [
+      "Ctrl +",
+      "Ctrl+J",
+      "Frutiger Aero",
+      "0.8.2 · Alpha"
+    ],
+    "Transformations CSS non affichées": [
+      "translate(-50%,-50%) scale(1)",
+      "perspective(200px) rotateY",
+      "deg) skewY",
+      "translateY(-6px) rotate(-16deg)",
+      "translateY(10px) scale(.975)",
+      "translateY(22px) scale(.985)"
+    ],
+    "Format des noms de fichiers vocaux, raccourci et numéro de version": [
+      "Message vocal",
+      "Ctrl+Shift+F",
+      "0.8.4 · Alpha"
+    ],
+    "Noms et décor du cinéma 0.8.51": [
+      "NOT OUT YET",
+      "Blockrun",
+      "Colosse",
+      "0.9.0 · Alpha"
+    ],
+    "Transformations et dégradés CSS": [
+      "px) scaleY",
+      "linear-gradient(170deg,#ffe9a8,#8d92d6 45%,#43467f)",
+      "px,0) scaleX",
+      "px,0) translateY(-100%)"
+    ],
+    "Marques, nom propre et version 0.9.2": [
+      "Steam",
+      "Spotify",
+      "Sandy",
+      "0.9.2 · Alpha",
+      "Shift+F1"
+    ]
+  },
+  "aTraduire": {
+    "badges.js": [
+      "Ancienneté inconnue",
+      "Date d’inscription non enregistrée",
+      "Au moins",
+      "Inscription le",
+      "Ancien compte suivi depuis le",
+      "Ouverture prochaine · 14 jours pour obtenir OG",
+      "OG · période terminée",
+      "Prochain palier le",
+      "Membre",
+      "Temps écoulé depuis l’inscription",
+      "La langue du profil peut être modifiée dans les paramètres.",
+      "Accès à la gestion de Kumo, réservé au fondateur.",
+      "Pour les membres qui avaient déjà un compte avant la version 0.7 Alpha.",
+      "Pour les premiers membres de Kumo, pendant les 14 jours qui suivent la réouverture. Ce badge reste ensuite sur le profil."
+    ],
+    "admin-model.js": [
+      "Chez"
+    ],
+    "space-settings.js": [
+      "Mode"
+    ]
+  }
 }

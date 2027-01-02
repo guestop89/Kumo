@@ -140,6 +140,7 @@ const KumoRoom = (() => {
         button('sound', Voice.deaf ? 'HeadphoneOff' : 'Headphones', Voice.deaf ? 'Activer le son' : 'Couper le son', '', Voice.deaf ? 'danger' : '') +
         (navigator.mediaDevices?.getDisplayMedia || Voice.streaming ? `<button class="icon" data-ka-screen="share" aria-pressed="${Voice.streaming}" title="${esc(tr('Partager mon écran'))}" aria-label="${esc(tr('Partager mon écran'))}">${icon('Monitor')}</button>` : '') +
         (navigator.mediaDevices?.getUserMedia ? `<button class="icon" data-kr-camera aria-pressed="${Voice.filming}" title="${esc(tr(Voice.filming ? 'Éteindre la caméra' : 'Allumer la caméra'))}" aria-label="${esc(tr(Voice.filming ? 'Éteindre la caméra' : 'Allumer la caméra'))}">${icon(Voice.filming ? 'Video' : 'VideoOff')}</button>` : '') +
+        (KumoVoiceQuality.processed() ? `<button class="icon" data-kr-clean aria-pressed="${KumoVoiceQuality.net()}" title="${esc(tr(KumoVoiceQuality.net() ? 'Arrêter la voix nette' : 'Activer la voix nette'))}" aria-label="${esc(tr(KumoVoiceQuality.net() ? 'Arrêter la voix nette' : 'Activer la voix nette'))}">${icon('AudioWaveform')}</button>` : '') +
         '<button class="icon" data-kr-settings title="' + esc(tr('Réglages audio')) + '" aria-label="' + esc(tr('Réglages audio')) + '">' + icon('Settings') + '</button>' +
         button('leave', 'PhoneOff', 'Raccrocher', '', 'danger')
       : `<button class="primary" ${join} ${Voice.joining ? 'disabled' : ''}>${icon('Headphones', 17)}
@@ -221,7 +222,7 @@ const KumoRoom = (() => {
         const name = person(s.user)?.name || '';
         const tool = (act, glyph, label) => `<button type="button" class="icon" data-kr-ecran="${act}" title="${esc(tr(label))}" aria-label="${esc(tr(label))}">${icon(glyph, 17)}</button>`;
         el.innerHTML = `<div class="kr-vue"><video playsinline muted autoplay></video></div><figcaption>${s.camera ? icon('Video', 15) : '<b class="kr-live">LIVE</b>'}<span class="cut" translate="no">${esc(name)}</span>
-          ${s.own && !s.camera ? tool('change', 'Monitor', 'Partager autre chose') : ''}${tool('grand', 'TvMinimalPlay', 'Mettre en grand')}${tool('plein', 'Expand', 'Plein écran')}${tool('fermer', 'X', s.own ? (s.camera ? 'Éteindre la caméra' : 'Arrêter le partage') : 'Fermer')}</figcaption>`;
+          ${s.own && !s.camera ? tool('change', 'Monitor', 'Partager autre chose') : ''}${s.camera ? '' : s.own ? '<span class="kr-vus"></span>' : `<label class="kr-son" hidden><button type="button" class="icon" data-kr-ecran="son" title="${esc(tr('Couper le son du partage'))}" aria-label="${esc(tr('Couper le son du partage'))}">${icon('Volume2', 17)}</button><input type="range" min="0" max="100" value="${Voice.soundLevel(s.user)}" aria-label="${esc(tr('Son du partage'))}"></label>`}${tool('grand', 'TvMinimalPlay', 'Mettre en grand')}${tool('plein', 'Expand', 'Plein écran')}${tool('fermer', 'X', s.own ? (s.camera ? 'Éteindre la caméra' : 'Arrêter le partage') : 'Fermer')}</figcaption>`;
         node.append(el);
         KumoZoom.attach(el.querySelector('.kr-vue'), el.querySelector('video'));
       }
@@ -230,7 +231,19 @@ const KumoRoom = (() => {
         video.srcObject = new MediaStream([s.track]);
         video.play().catch(() => {});
       }
-      const main = big === s.key;
+      const main = big === s.key,
+        seen = el.querySelector('.kr-vus'),
+        loud = el.querySelector('.kr-son');
+      if (seen) replace(seen, s.viewers ? icon('Eye', 15) + s.viewers : '');
+      if (seen) seen.title = trv('Spectateurs : {n}', { n: s.viewers });
+      if (loud) {
+        loud.hidden = !s.sound;
+        const level = Voice.soundLevel(s.user);
+        if (loud.dataset.off !== String(!level)) {
+          loud.dataset.off = !level;
+          loud.querySelector('button').innerHTML = icon(level ? 'Volume2' : 'VolumeX', 17);
+        }
+      }
       if (el.classList.contains('kr-grand') && !main) KumoZoom.of(el.querySelector('.kr-vue')).reset();
       el.classList.toggle('kr-grand', main);
     }
@@ -300,6 +313,12 @@ const KumoRoom = (() => {
       key = frame.dataset.key,
       user = Number(frame.dataset.user);
     clearTimeout(single);
+    if (e.target.closest('.kr-son') && act !== 'son') return;
+    if (act === 'son') {
+      Voice.setSoundLevel(user, Voice.soundLevel(user) ? 0 : 100);
+      frame.querySelector('.kr-son input').value = Voice.soundLevel(user);
+      return sync();
+    }
     // Double-clic : zoomer. Un seul clic attend donc un court instant avant d'agrandir.
     if (act === 'image') {
       if (e.detail > 1 || KumoZoom.of(frame.querySelector('.kr-vue')).scale > 1 || (full && big === key)) return;
@@ -315,6 +334,12 @@ const KumoRoom = (() => {
       if (user === who) return void (key.endsWith('c') ? Voice.camera() : Voice.share());
       hidden.add(key);
     } else big = big === key ? null : key;
+    sync();
+  });
+  document.addEventListener('input', (e) => {
+    const frame = e.target.matches('.kr-son input') && e.target.closest('figure');
+    if (!frame) return;
+    Voice.setSoundLevel(Number(frame.dataset.user), Number(e.target.value));
     sync();
   });
   // Page fermée : plus personne n'envoie d'image pour rien.
@@ -384,6 +409,10 @@ const KumoRoom = (() => {
     const id = panel.dataset.krPanel;
     if (b.hasAttribute('data-kr-settings')) return Voice.openSettings();
     if (b.hasAttribute('data-kr-camera')) return Voice.camera();
+    if (b.hasAttribute('data-kr-clean')) {
+      KumoVoiceQuality.toggleNet();
+      return sync();
+    }
     if (b.hasAttribute('data-kr-call')) {
       dialog.close();
       return KumoCalls.call(id);

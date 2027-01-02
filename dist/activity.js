@@ -507,6 +507,7 @@ const KumoActivity = (() => {
   });
   return {
     book: () => book,
+    customGames: () => custom,
     open,
     close,
     draw,

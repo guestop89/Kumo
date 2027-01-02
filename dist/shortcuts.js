@@ -12,6 +12,7 @@ const KumoShortcuts = (() => {
     unread: ['Prochaine discussion non lue', 'Alt+Shift+ArrowDown'],
     mic: ['Couper ou activer le micro', 'Ctrl+Shift+M'],
     sound: ['Couper ou activer le son', 'Ctrl+Shift+D'],
+    overlay: ['Ouvrir l’affichage en jeu', 'Shift+F1'],
     settings: ['Ouvrir les paramètres', 'Ctrl+,'],
     help: ['Afficher les raccourcis', 'Ctrl+/'],
   };
@@ -29,7 +30,7 @@ const KumoShortcuts = (() => {
   } catch {}
   const binding = (id) => custom[id] || actions[id][1];
   function allowed(combo) {
-    return (/^(Ctrl|Alt)\+/.test(combo) || /^F\d{1,2}$/.test(combo)) && !reserved.has(combo);
+    return (/^(Ctrl|Alt)\+/.test(combo) || /^(?:Shift\+)?F\d{1,2}$/.test(combo)) && !reserved.has(combo);
   }
   // « Ctrl+Shift+M ». Cmd vaut Ctrl sur Mac. AltGr sert à écrire, jamais à un raccourci.
   function read(e) {
@@ -98,6 +99,7 @@ const KumoShortcuts = (() => {
     unread: nextUnread,
     mic: () => $('#account [data-act=mic]')?.click(),
     sound: () => $('#account [data-act=sound]')?.click(),
+    overlay: () => KumoOverlay.toggle(),
     help,
   };
 
